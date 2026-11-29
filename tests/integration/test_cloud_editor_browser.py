@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from infragram.builders import metrics
 from infragram.catalog import (
     ARCHITECTURE_BOUNDARY_GROUPS,
     ARCHITECTURE_FRAME_PRESETS,
@@ -1123,7 +1124,9 @@ def test_drawio_shell_uses_the_shared_dark_palette_and_docked_panels(
                 "--text-canvas": "#F8F8F8",
                 "--text-secondary": "#C9C9C9",
                 "--border-color": "#424242",
-                "--wire-color": "#8A8A8A",
+                # steel blue since 2026-11-28 (was #8A8A8A, dimmer than the
+                # frames' greys): a wire's own colour, never a border's
+                "--wire-color": "#9DB0C8",
                 "--wire-selected": "#D2D2D2",
                 "--handle-color": "#BEBEBE",
                 "--accent": "#479EF5",
@@ -1399,8 +1402,9 @@ def test_palette_nodes_drag_move_connect_undo_and_delete(tmp_path: Path) -> None
             assert page.locator("[data-graph-edge]").count() == 1
             edge = page.locator("[data-graph-edge]").first
             assert edge.get_attribute("d").startswith("M")
-            # the new wire turns, with the square elbows every wire gets by default
-            assert "Q" not in edge.get_attribute("d") and edge.get_attribute("d").count("L") >= 2, (
+            # the new wire turns, with the rounded bends every wire gets by
+            # default since 2026-11-28 (square elbows before)
+            assert "Q" in edge.get_attribute("d") and edge.get_attribute("d").count("L") >= 2, (
                 edge.get_attribute("d")
             )
             terminal_geometry = page.evaluate(
@@ -2556,9 +2560,10 @@ def test_editor_png_export_keeps_the_diagram_background_transparent(tmp_path: Pa
         )
 
 
-def test_a_high_degree_node_meets_every_wire_on_a_side_at_one_point(tmp_path: Path) -> None:
-    """ADR 0006, rule 3: ten wires leaving one side share that side's one
-    connection point instead of fanning along the edge like a circuit board;
+def test_a_high_degree_node_gives_every_wire_on_a_side_its_own_point(tmp_path: Path) -> None:
+    """ADR 0006, rule 3 as amended: ten wires leaving one side each take their
+    own point on it, no more than router.port_gap apart and closer when the
+    side is short, in the order of their targets so none crosses another;
     they still reach ten separate targets."""
     sync_api = pytest.importorskip("playwright.sync_api")
     source = tmp_path / "high-degree-editor.html"
@@ -2589,8 +2594,19 @@ def test_a_high_degree_node_meets_every_wire_on_a_side_at_one_point(tmp_path: Pa
                 ])"""
             )
             assert len(ends) == 10
-            assert len({(sx, sy) for sx, sy, _, _ in ends}) == 1, (
-                "every wire leaves from the one right-side point"
+            assert len({sx for sx, _, _, _ in ends}) == 1, "every wire leaves the right side"
+            assert len({sy for _, sy, _, _ in ends}) == 10, "each from its own point"
+            api = next(
+                node
+                for node in page.evaluate("() => window.infragramEditor.getState()")["nodes"]
+                if node["id"] == "api"
+            )
+            starts = [sy for _, sy, _, _ in sorted(ends, key=lambda end: end[3])]
+            assert starts == sorted(starts), "in the order of their targets, so none crosses"
+            assert api["y"] <= starts[0] and starts[-1] <= api["y"] + api["height"]
+            gap = metrics.router()["port_gap"]
+            assert all(0 < b - a <= gap + 0.01 for a, b in zip(starts, starts[1:], strict=False)), (
+                starts
             )
             assert len({(tx, ty) for _, _, tx, ty in ends}) == 10, "and each reaches its own target"
             assert page.locator("[data-edge-terminal]").count() == 20
@@ -3329,7 +3345,10 @@ def test_connector_line_style_and_direction_edit_and_round_trip(tmp_path: Path) 
             assert changed["kind"] == "dashed"
             assert changed["direction"] == "both"
             edge = page.locator('[data-graph-edge][data-edge-id="edge-1"]')
-            assert edge.get_attribute("stroke-dasharray") == "5 4"
+            # the wire dashes from render-metrics.json (6 3 and 1.5 3 since
+            # 2026-11-28, so a broken wire never matches a frame's 5,4 or 2,3)
+            dashes = metrics.link_dashes()
+            assert edge.get_attribute("stroke-dasharray") == dashes["dashed"]
             assert edge.get_attribute("marker-start")
             assert edge.get_attribute("marker-end")
 
@@ -3357,14 +3376,14 @@ def test_connector_line_style_and_direction_edit_and_round_trip(tmp_path: Path) 
             edge = page.locator('[data-graph-edge][data-edge-id="edge-1"]')
             assert edge.get_attribute("marker-end") is None
             assert edge.get_attribute("marker-start") is None
-            assert edge.get_attribute("stroke-dasharray") == "2 3"
+            assert edge.get_attribute("stroke-dasharray") == dashes["dotted"]
 
             # Static export follows the edge: no arrowheads, dotted stroke.
             svg = page.evaluate("() => window.infragramEditor.exportSvg()")
             exported_edge = re.search(r'<path[^>]*data-edge-id="edge-1"[^>]*>', svg)
             assert exported_edge, svg[:400]
             assert "marker-" not in exported_edge.group(0)
-            assert 'stroke-dasharray="2 3"' in exported_edge.group(0)
+            assert f'stroke-dasharray="{dashes["dotted"]}"' in exported_edge.group(0)
 
             # Undo restores the previous style in one step per change.
             page.locator('[data-editor-action="undo"]').click()

@@ -23,7 +23,7 @@ library by id (`asset_ref`); both shapes converge on one validation path.
 ## manifests.py
 
 `MANIFEST_PATHS` is the single source of truth for which plugin manifests
-exist. `scripts/tools/bump-plugin-version.py` (the `infragram bump` command)
+exist. `scripts/tools/bump-plugin-version.py` (the `infragram-azure bump` command)
 writes versions and `scripts/verify/plugin-package.py` gates them — both read
 this list, so the bumper can never write a version the verifier does not
 check. `pyproject.toml` carries the same version by hand. Adding a third

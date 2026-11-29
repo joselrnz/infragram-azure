@@ -38,6 +38,7 @@ SUITES = (
     ROOT / "tests" / "integration" / "test_drill_down_browser.py",
     ROOT / "tests" / "integration" / "test_refresh_lens_browser.py",
     ROOT / "tests" / "integration" / "test_comments_browser.py",
+    ROOT / "tests" / "integration" / "test_crossing_gap_browser.py",
 )
 
 

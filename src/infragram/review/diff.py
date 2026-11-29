@@ -1,6 +1,6 @@
 """Two versions of a diagram, drawn as one picture of what changed.
 
-``infragram diff before after`` matches the two documents' elements by id --
+``infragram-azure diff before after`` matches the two documents' elements by id --
 the id a diagram file derives from a name, an import from an address --
 and draws the second with the change marks a plan uses (changes.py), so the
 picture says what the difference is the way Hava's revision compare or a

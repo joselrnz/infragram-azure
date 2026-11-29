@@ -1,7 +1,7 @@
 ---
 name: export-azure
 description: Read live Azure subscriptions through the az CLI, or redraw a saved snapshot offline, and export them as a network or resource-group diagram. Run when the user invokes it, optionally with subscriptions, a view or a snapshot.
-argument-hint: [--subscription <name-or-id>]... [--management-group <name>]... [--view network|groups|both] [--resource-group <pattern>]... [--snapshot-out estate.json | --from-snapshot estate.json] [--formats template,html,svg,png] [--force]
+argument-hint: [--subscription <name-or-id>]... [--management-group <name>]... [--grouping network|groups|both] [--resource-group <pattern>]... [--snapshot-out estate.json | --from-snapshot estate.json] [--formats template,html,svg,png] [--force]
 disable-model-invocation: true
 allowed-tools: Read Glob Bash(python:*) Bash(python3:*)
 ---

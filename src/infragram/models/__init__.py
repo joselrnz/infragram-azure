@@ -58,6 +58,10 @@ class ProviderIcon:
     #: than a file of their own (the shared primitives). None means read
     #: ``path``.
     markup: str | None = None
+    #: For a brand mark, the brand colour its artwork is painted in (the
+    #: gallery's ``Colour:`` line); a dark canvas draws it lifted where the
+    #: ground would swallow it (Theme.brand_mark). Empty for other artwork.
+    brand: str = ""
 
 
 @dataclass(frozen=True)

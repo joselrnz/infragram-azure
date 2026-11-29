@@ -17,6 +17,7 @@
     project.presentation = {...(project.presentation || {}), display: state.canvas.displayMode || 'card'};
     project.presentation.crossings = crossingStyle();
     project.presentation.frame_lines = state.canvas.frameLines || 'thin';
+    project.presentation.title_block = state.canvas.titleBlock !== false;
     project.layers = state.layers.map(item => ({
       id: item.id,
       name: item.name,
@@ -26,8 +27,12 @@
       locked: Boolean(item.locked),
       order: Number(item.order) || 0,
     }));
-    const connections = new Map(state.nodes.map(node => [node.id, []]));
-    const edgeStyles = new Map(state.nodes.map(node => [node.id, {}]));
+    // A wire aimed at a frame goes back as the frame's (sourceFrame,
+    // targetFrame): a frame that leads a wire carries the connection.
+    const connections = new Map([...state.nodes, ...state.boundaries].map(item => [item.id, []]));
+    const edgeStyles = new Map([...state.nodes, ...state.boundaries].map(item => [item.id, {}]));
+    const fromId = edge => (edge.sourceFrame && connections.has(edge.sourceFrame) ? edge.sourceFrame : edge.source);
+    const toId = edge => (edge.targetFrame && boundaryById(edge.targetFrame) ? edge.targetFrame : edge.target);
     state.edges.forEach(edge => {
       const placement = edge.labelPlacement?.mode === 'manual'
         && Number.isFinite(Number(edge.labelPlacement.dx))
@@ -38,8 +43,8 @@
             dy: Number(edge.labelPlacement.dy),
           }
         : null;
-      connections.get(edge.source)?.push({
-        target: edge.target,
+      connections.get(fromId(edge))?.push({
+        target: toId(edge),
         kind: edge.kind || 'solid',
         label: edge.label || '',
         ...(edgeDirection(edge) !== 'forward' ? {direction: edgeDirection(edge)} : {}),
@@ -57,9 +62,9 @@
         ...(edge.sourcePort && edge.sourcePort !== 'auto' ? {source_port: edge.sourcePort} : {}),
         ...(edge.targetPort && edge.targetPort !== 'auto' ? {target_port: edge.targetPort} : {}),
       };
-      if (!edgeStyles.has(edge.source)) return;
+      if (!edgeStyles.has(fromId(edge))) return;
       if (!edge.style && !Object.keys(pinned).length) return;
-      edgeStyles.get(edge.source)[edge.target] = {...clone(edge.style || {}), ...pinned};
+      edgeStyles.get(fromId(edge))[toId(edge)] = {...clone(edge.style || {}), ...pinned};
     });
     // What the editor does not model comes back from the document it opened:
     // an element's role (the hub a drawing centres on) and the root's own id,
@@ -133,7 +138,10 @@
           'labelTracking', 'labelCase', 'pad',
         ].filter(key => boundary[key] !== undefined).map(key => [key, clone(boundary[key])])),
         ...(boundary.style ? {editor_style: clone(boundary.style)} : {}),
+        ...(Object.keys(edgeStyles.get(boundary.id) || {}).length
+          ? {editor_edge_styles: edgeStyles.get(boundary.id)} : {}),
       },
+      ...((connections.get(boundary.id) || []).length ? {connections: connections.get(boundary.id)} : {}),
       // Corner badges go back as the document's badges, artwork left out:
       // the icon reference is enough to draw them again.
       ...((boundary.badges || []).length ? {badges: boundary.badges.map(badge => ({

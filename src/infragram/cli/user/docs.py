@@ -1,4 +1,4 @@
-"""``infragram docs``: the reference documents the skill ships, from the
+"""``infragram-azure docs``: the reference documents the skill ships, from the
 command line.
 
 The references (``compose.md``, ``frames.md``, ``export.md``, one per
@@ -76,7 +76,7 @@ def resolve(name: str) -> Reference | None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="infragram docs",
+        prog="infragram-azure docs",
         description="List the reference documents the skill ships, with what each is about; "
         "name one to print it (compose, frames, providers/aws, or just aws).",
     )
@@ -107,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
         near = difflib.get_close_matches(key, names, n=3) or difflib.get_close_matches(
             f"providers/{key}", names, n=3
         )
-        hint = f"; did you mean {', '.join(near)}?" if near else "; infragram docs lists them"
+        hint = f"; did you mean {', '.join(near)}?" if near else "; infragram-azure docs lists them"
         print(f"ERROR: no reference {options.name!r}{hint}", file=sys.stderr)
         return 2
     if options.path:

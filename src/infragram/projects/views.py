@@ -18,7 +18,7 @@ stands at the top of the picture instead.
 The result is a project document like any other, so every export, the
 checker and the editor read it unchanged.
 
-``infragram views`` lists what can be named; :func:`views_json` is that list
+``infragram-azure views`` lists what can be named; :func:`views_json` is that list
 as one JSON object (``views --json``).
 """
 
@@ -209,7 +209,7 @@ def resolve(project: CloudProject, name: str) -> View:
     near = difflib.get_close_matches(wanted, known, n=4, cutoff=0.5)
     hint = f"; did you mean {', '.join(near)}?" if near else ""
     raise ViewError(
-        f"no view or frame {wanted!r}{hint} (`infragram views <diagram>` lists them; a rule is "
+        f"no view or frame {wanted!r}{hint} (`infragram-azure views <diagram>` lists them; a rule is "
         f"{', '.join(f'{kind}:...' for kind in SHORTHANDS[:3])})"
     )
 

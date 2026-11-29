@@ -8,7 +8,7 @@ published or downloaded (uv runs ``--offline``, from its cache):
 - the packages are built as a release builds them (``build:packages``);
 - Claude Code installs the repository as a marketplace, the unpacked npm
   package as one, and the plugin the wheel carries through
-  ``infragram plugin:install claude`` after ``uv tool install``; each time
+  ``infragram-azure plugin:install claude`` after ``uv tool install``; each time
   ``claude plugin details`` must list the seven skills, the reviewer agent,
   the check hook and the MCP server;
 - Codex installs the repository as a marketplace, enabled, with its MCP
@@ -124,7 +124,7 @@ def claude_install(
         ("skills", found == SKILLS),
         ("the reviewer agent", "diagram-reviewer" in text),
         ("the check hook", re.search(r"Hooks \(1\)\s+PostToolUse", text) is not None),
-        ("the MCP server", re.search(r"MCP servers \(1\)\s+infragram", text) is not None),
+        ("the MCP server", re.search(r"MCP servers \(1\)\s+infragram-azure", text) is not None),
     ]
     missing = [name for name, ok in wanted if not ok]
     if missing:
@@ -196,7 +196,7 @@ def hook_and_server(copy: Path, scratch: Path) -> list[str]:
         },
     ]
     done = _run(
-        [uvx, "--offline", "--from", str(copy), "infragram", "mcp"],
+        [uvx, "--offline", "--from", str(copy), "infragram-azure", "mcp"],
         cwd=work,
         stdin="".join(json.dumps(message) + "\n" for message in messages),
     )
@@ -249,14 +249,14 @@ def codex_install(codex: str, home: Path) -> str | None:
     entry = next((item for item in installed if item.get("pluginId") == ID), None)
     if entry is None or not entry.get("enabled"):
         return f"codex plugin list does not show {ID} installed and enabled"
-    if "infragram" not in names:
-        return f"codex mcp list does not show the infragram server ({names})"
+    if "infragram-azure" not in names:
+        return f"codex mcp list does not show the infragram-azure server ({names})"
     return None
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="infragram verify:install", description=__doc__.split("\n\n")[0]
+        prog="infragram-azure verify:install", description=__doc__.split("\n\n")[0]
     )
     parser.add_argument(
         "--keep",
@@ -314,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
                     UV_TOOL_BIN_DIR=str(scratch / "uv-bin"),
                 )
                 done = _run([uv, "tool", "install", "--offline", str(wheel)], env=tools)
-                command = next(iter(sorted((scratch / "uv-bin").glob("infragram*"))), None)
+                command = next(iter(sorted((scratch / "uv-bin").glob("infragram-azure*"))), None)
                 if done.returncode or command is None:
                     failures.append(f"uv tool install of the wheel failed\n{_tail(done)}")
                 else:
@@ -328,7 +328,7 @@ def main(argv: list[str] | None = None) -> int:
                         failures.append(f"Claude Code from the wheel (plugin:install): {failure}")
                         if failure
                         else passed.append(
-                            "Claude Code from the wheel through infragram plugin:install"
+                            "Claude Code from the wheel through infragram-azure plugin:install"
                         )
                     )
             elif uv is None:

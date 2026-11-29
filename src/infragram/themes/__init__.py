@@ -88,10 +88,44 @@ class Theme(Mapping):
         return self.step or self.link
 
     def step_mark(self, second: bool = False) -> StepMark:
-        """The main flow's mark (a circle, numbered), or the second flow's."""
+        """The main flow's mark (a circle, numbered), or the second flow's.
+
+        On a dark palette the flow's colour is lifted, hue kept, until the
+        badge holds ``step.dark_contrast`` (render-metrics.json) against the
+        ground: the vendors' dark step colours (AWS's squid ink) all but
+        vanished there once a caption lost the grey chip it sat on."""
         if not second:
-            return StepMark(color=self.step_color)
-        return self.step_second or StepMark(color=self.step_color, shape="square")
+            mark = StepMark(color=self.step_color)
+        else:
+            mark = self.step_second or StepMark(color=self.step_color, shape="square")
+        if not self.dark:
+            return mark
+        from ..builders import metrics
+        from ..builders.ink import legible
+
+        lifted = legible(mark.color, self.paper, float(metrics.step()["dark_contrast"]))
+        return mark.model_copy(update={"color": lifted})
+
+    def brand_mark(self, colour: str) -> str:
+        """The colour a brand mark painted ``colour`` is drawn in here.
+
+        On paper, the brand's colour as the gallery records it (already
+        darkened to hold ``brand.light_contrast`` on white where it did not).
+        On a dark palette it is lifted, hue kept, until it holds
+        ``brand.dark_contrast`` (render-metrics.json) against the ground, the
+        way a step's colour is (:meth:`step_mark`): Helm's navy, Confluence's
+        and AWS's slate stood near 1.3:1 there. The ground is the lighter of
+        the canvas and a card's face, the two a mark is drawn on, so it holds
+        on both. A colour that already holds it comes back unchanged."""
+        if not self.dark:
+            return colour
+        from ..builders import metrics
+        from ..builders.ink import legible
+        from .colour import relative_luminance
+
+        ground = max(self.paper, self.paper_2, key=lambda c: relative_luminance(c) or 0.0)
+        lifted = legible(colour, ground, float(metrics.brand().dark_contrast))
+        return colour if lifted == colour else lifted.upper()
 
     @classmethod
     def from_colors(

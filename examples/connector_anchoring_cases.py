@@ -13,7 +13,7 @@ Run from any directory::
     PYTHONPATH="<plugin root>/src" python examples/connector_anchoring_cases.py
 
 which writes ``dist/anchoring-cases/<case>.html|svg|png`` for the five cases.
-``infragram compose`` on this file exports the five cases in one picture,
+``infragram-azure compose`` on this file exports the five cases in one picture,
 each in its own frame.
 """
 

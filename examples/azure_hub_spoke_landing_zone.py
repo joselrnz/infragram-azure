@@ -179,7 +179,7 @@ with Diagram(TITLE, DESCRIPTION, slug=SLUG) as diagram:
     firewall >> Edge("firewall logs", dotted=True) >> logs
     logs >> Edge(dotted=True) >> sentinel
     defender >> Edge(dotted=True) >> prod_sql
-    policy >> Edge("deny public IPs · require tags", dotted=True) >> prod_vmss
+    policy >> Edge("deny public IPs · require tags", dotted=True, arrives="left") >> prod_vmss
     policy >> Edge("allowed SKUs · auto-shutdown", dotted=True) >> dev_vms
     vault >> Edge("backup", dotted=True) >> prod_vmss
     prod_vmss >> Edge(dotted=True) >> workload_identity

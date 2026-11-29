@@ -15,7 +15,10 @@ In a project document a frame is an element whose `component` is
 ## Artwork
 
 A frame draws as an outlined region with a solid, provider-colored tab holding
-a small icon and the frame's name. The icon resolves in three tiers:
+a small icon, and the frame's name beside it. A plain `Group(...)` (kind
+`group`) draws no tab and no icon: it is a quiet dashed outline with its name
+just inside the top-left corner, because a glyph on it said nothing. Every
+other frame's icon resolves in three tiers:
 
 1. an official vendor icon named by the library's theme (Azure ships one for
    every boundary but the availability zone);
@@ -97,8 +100,8 @@ an orange key on an orange tab and cyan chevrons on a blue tab all
 disappeared. Both renderers read the same field, and
 `tests/unit/test_badge_tabs.py` renders every badged frame to check that the
 tab is the colour the theme says and that the badge's main colours stand apart
-from it. Every frame seats a tab, so a badge is never drawn as a loose sticker beside
-the title.
+from it. Every badged frame seats a tab, so a badge is never drawn as a loose
+sticker beside the title; a plain `Group` has neither tab nor badge.
 
 **Where the tab sits** is half the stroke width inside the frame corner, so
 its outer sides lie on the border's inner edge and the border stays whole.
@@ -137,9 +140,9 @@ deciding to, and a new frame fails the suite until its badge is decided
 either way.
 
 **Line weight** is one rule for every library: a frame border is 1.0 px
-unless the theme declares a width for that kind; the house metrics keep
-1.8 px for an outermost cloud boundary. No shipped theme declares a weight,
-so every frame draws at the same 1.0 rather than a heavier default -- crisp
+unless the theme declares a width for that kind, the outermost cloud
+boundary included: it is no heavier than the VNet inside it. No shipped
+theme declares a weight, so every frame draws at the same 1.0 rather than a heavier default -- crisp
 at every whole export scale, and identical in both renderers.
 
 ## The icon and the frame
@@ -186,18 +189,25 @@ reads it:
   invents (organization, folder, project, region, zone, cluster, namespace,
   node pool, security zone, group, environment, DMZ, ...) draw `5,4` and real
   perimeters draw solid.
-- **Line weight**: `boundaries.widths[kind]`, else 1.8 px for a cloud, else
-  1.0 px.
+- **Line weight**: `boundaries.widths[kind]`, else 1.0 px, a cloud
+  included.
 - **Corners** are square unless `boundaries.radii[kind]` rounds them.
-- **The tab**: every frame seats one, half the stroke inside the corner. It
+- **The tab**: every frame but a plain `Group` (kind `group`,
+  `frame.bare_kinds`) seats one, half the stroke inside the corner; a plain
+  group's title sits `frame.bare_label_x` (8 px) inside the border on the
+  tab's baseline. A `Group` given an icon of its own keeps a tab. The tab
   holds the theme's badge for the kind (`boundaries.icons[kind]`), else the
   generic glyph for the kind from `assets/catalog/frame-glyphs.json`, the
   same file the editor draws from. `boundaries.tab_fill` decides whether the
   tab is the frame's colour with a paper glyph (`frame`, Kubernetes and the
   core frames) or paper with the glyph in the frame's colour (`paper`, Azure).
-- **The caption** is set in the sans face, authored case, weight 500, no
-  tracking, in a readable darkening of the frame's colour; a theme may still
-  choose mono uppercase.
+- **The caption** is set in the sans face, authored case, 13 px semibold
+  (`frame.label_size`, `frame.label_weight`: one step larger than a card's
+  name), no tracking, in the frame's colour moved just far enough to hold
+  4.5:1 against what it sits on (the paper, or the paper under the frame's
+  tint): darker on a light canvas, lighter on a dark one. A grey frame's
+  caption takes the theme's ink (`ink.legible`). A theme may still choose
+  mono uppercase.
 - **The numbers** both renderers share -- tab 20, glyph 16 with a 2 px inset,
   5 px to the caption, baseline at tab / 2 + size / 2.8 -- live in
   `assets/catalog/render-metrics.json` under `frame`.

@@ -101,7 +101,7 @@ def _inventory_component_ids() -> set[str]:
 @pytest.mark.parametrize("spec", CUSTOM_COMPONENT_SPECS, ids=lambda spec: spec[0])
 def test_every_shipped_custom_component_reaches_the_inventory(spec) -> None:
     """A boundary belonging to no library is still a component the product
-    ships; dropping it made `infragram check` reject honest documents."""
+    ships; dropping it made `infragram-azure check` reject honest documents."""
     assert f"infragram:{spec[0]}" in _inventory_component_ids()
 
 
@@ -127,7 +127,7 @@ def test_the_catalog_offers_the_platform_card_the_sidebar_offers() -> None:
 
 
 def test_every_shipped_template_qualifies() -> None:
-    """`infragram compose` must accept every document the product ships."""
+    """`infragram-azure compose` must accept every document the product ships."""
     from infragram import compose
 
     failures = []

@@ -37,14 +37,21 @@ diagram file you write, and hands any problem back to you: fix it before
 exporting. In Claude Code, the `diagram-reviewer` agent reviews a finished
 diagram read-only; use it before the user shares one. The user's own
 commands (`compose`, `export-project`, `export-azure`, `import`, `discover`,
-`check`, `check-terraform`) run the same launcher. The plugin's `infragram`
+`check`, `check-terraform`) run the same launcher. The plugin's `infragram-azure`
 MCP server offers the same work as tools (`compose`, `compose_source` for a
 host without file tools, `export_project`, `export_set`, `export_azure`,
 `check`, `verify_render`, `check_policy`, `check_terraform`, `diff`,
 `costs`, `views`, `import_terraform`, `import_diagram`, `discover`,
 `new_diagram`, `layout_save`, `draw_recipe`), plus `list_templates`,
 `list_examples`, `recipes`, `docs` and `find_components`. Where there is no
-shell, call those, under the same rules.
+shell, call those, under the same rules. The tools take the common export
+options by name (`formats`, `theme`, `display`, `size`, `view`, `no_title`,
+`preview`) and the rest in one `export` object (`scale`, `background`,
+`prices`, `renderer`...). Relative paths are read against the server's work
+folder (`--workdir`, else `INFRAGRAM_WORKDIR`) and answers give absolute
+paths. To fix a diagram, send it to the same file again: a file the server
+wrote and nobody changed is replaced without `force`; pass `force` only when
+the user asked to replace a file someone else wrote or edited.
 
 ## When to use this skill
 
@@ -70,16 +77,16 @@ never a bill.
 1. **Choose the starting point.** Use one of the four templates in `assets/templates/cloud/`, compose a Python diagram, import an existing diagram or Terraform, or read Azure/Kubernetes inventory.
 2. **Read the relevant reference.** Load [compose.md](references/compose.md) before writing Python. Open only the provider references used by the diagram: [Azure](references/providers/azure.md), [Kubernetes](references/providers/kubernetes.md), [Databricks](references/providers/databricks.md).
 3. **Model containment.** Frames describe ownership, location and networks. Azure uses tenant → management group → subscription → resource group → VNet → subnet; Kubernetes uses cluster → namespace → workload; Databricks uses account → workspace → compute, with Unity Catalog beside it. Read [frames.md](references/frames.md).
-4. **Export and check.** `infragram compose diagram.py` or `infragram export:project project.infragram.json` uses the shared exporter. Select `--formats template,html,svg,png,drawio,terraform,terraform-modules` as needed. PNG and browser rendering need Playwright/Chromium; `--renderer static` provides a local SVG path. Use `--verify` and inspect visual artifacts at their intended size.
+4. **Export and check.** `infragram-azure compose diagram.py` or `infragram-azure export:project project.infragram.json` uses the shared exporter. Select `--formats template,html,svg,png,drawio,terraform,terraform-modules` as needed. PNG and browser rendering need Playwright/Chromium; `--renderer static` provides a local SVG path. Use `--verify` and inspect visual artifacts at their intended size.
 5. **Deliver the editable source and artifacts.** Report their paths and relevant validation. The HTML opens from disk with no server and supports component editing, frames, routing, layers, views and downloads.
 
 ## Import and discovery
 
-- **Azure inventory:** `infragram export:azure -s Production -s Connectivity --view both --snapshot-out estate.json`. Reuse the read with `--from-snapshot estate.json`. Network placement follows ARM IDs; unknown resource types remain generic cards. Plumbing, managed groups and property-reference wires are configurable. The same read takes the last 14 days of changes and the Defender for Cloud and Azure Policy findings onto the cards (`--no-changes`, `--no-findings` skip them). See [azure-import.md](references/azure-import.md).
-- **Terraform-oriented discovery:** `infragram discover:azure --source resource-graph` writes the editable Python diagram and report, including supported NSG traffic-rule relationships.
-- **Kubernetes:** `infragram discover:kubernetes --context production` reads through the current kubectl session.
-- **Terraform:** `infragram import:terraform <folder-or-plan-or-state>` reads declarations and plan actions, including drift. See [terraform.md](references/terraform.md).
-- **Other diagrams:** `infragram import:diagram <file>` supports draw.io, Mermaid, PlantUML, Excalidraw and Visio. Review the import report's matches and guesses.
+- **Azure inventory:** `infragram-azure export:azure -s Production -s Connectivity --grouping both --snapshot-out estate.json`. Reuse the read with `--from-snapshot estate.json`. Network placement follows ARM IDs; unknown resource types remain generic cards. Plumbing, managed groups and property-reference wires are configurable. The same read takes the last 14 days of changes and the Defender for Cloud and Azure Policy findings onto the cards (`--no-changes`, `--no-findings` skip them). See [azure-import.md](references/azure-import.md).
+- **Terraform-oriented discovery:** `infragram-azure discover:azure --source resource-graph` writes the editable Python diagram and report, including supported NSG traffic-rule relationships.
+- **Kubernetes:** `infragram-azure discover:kubernetes --context production` reads through the current kubectl session.
+- **Terraform:** `infragram-azure import:terraform <folder-or-plan-or-state>` reads declarations and plan actions, including drift. See [terraform.md](references/terraform.md).
+- **Other diagrams:** `infragram-azure import:diagram <file>` supports draw.io, Mermaid, PlantUML, Excalidraw and Visio. Review the import report's matches and guesses.
 
 Discovery reads through the user's existing CLI session and never changes the deployed estate. A saved snapshot supports offline replay.
 
@@ -91,7 +98,7 @@ Azure exports include approximate monthly list-price costs from shipped tables. 
 
 The `terraform` and `terraform-modules` formats write Azure skeletons with variables and omissions to review. `check:terraform` validates and plans against mocked providers. Never automatically apply or deploy infrastructure. Azure is the supported Terraform provider; Kubernetes and Databricks remain diagram libraries.
 
-`infragram mcp` exposes authoring, imports, reviews, pricing and exports over stdio. Its `export_azure` tool retains multi-subscription selection, both inventory views and snapshot replay.
+`infragram-azure mcp` exposes authoring, imports, reviews, pricing and exports over stdio. Its `export_azure` tool retains multi-subscription selection, both inventory views and snapshot replay.
 
 ## Fixed rules
 

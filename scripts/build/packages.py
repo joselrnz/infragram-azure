@@ -6,7 +6,7 @@
   (``claude plugin install infragram-azure@npm``), Codex marketplaces and
   Pi (``pi install npm:infragram-azure``) install;
 - the wheel and the sdist: the Python package, which carries the plugin
-  whole (``infragram plugin:install`` registers it with an agent).
+  whole (``infragram-azure plugin:install`` registers it with an agent).
 
 A tool that is not on the PATH is named and its package skipped: npm for the
 npm package, uv for the sdist (pip builds the wheel without it).
@@ -63,7 +63,7 @@ def build(out: Path) -> tuple[list[Path], list[str]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="infragram build:packages", description=__doc__.split("\n\n")[0]
+        prog="infragram-azure build:packages", description=__doc__.split("\n\n")[0]
     )
     parser.add_argument(
         "--out",

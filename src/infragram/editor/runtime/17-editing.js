@@ -50,7 +50,8 @@
       componentQualifiedId: component.qualifiedId || `${componentProvider}:${component.id}`,
       name: component.name || component.id, detail: component.detail || '',
       category: component.category || 'custom', type: 'service',
-      iconUri: component.iconUri || '', focal: false, width, height, displayMode,
+      iconUri: component.iconUri || '', ...(component.iconDark ? {iconDark: clone(component.iconDark)} : {}),
+      focal: false, width, height, displayMode,
       tier: component.tier || 'service', defaultDisplay: displayMode,
       boundaryId: container?.id || null,
       layerId: ensureProviderLayer(layerProvider),
@@ -147,6 +148,7 @@
     detail: definition.subtitle,
     category: definition.categoryId,
     iconUri: definition.iconUri,
+    ...(definition.iconDark ? {iconDark: clone(definition.iconDark)} : {}),
     componentKind: definition.componentKind,
     boundaryKind: definition.boundaryKind,
     frameGroup: definition.frameGroup || '',
@@ -267,7 +269,7 @@
         if (connection.kind === 'dashed') {
           edge.kind = 'dashed';
           edge.dash = connection.dash || EDGE_DASHES.dashed;
-          edge.width = Number(connection.width) || 1.2;
+          edge.width = Number(connection.width) || WIRE_WIDTH;
         }
       }
       addedEdgeIds.push(edgeId);
@@ -294,7 +296,7 @@
     if (record) checkpoint();
     const edge = {
       id: uniqueId(`edge-${source}-${target}`), source, target, sourcePort, targetPort,
-      kind: 'solid', direction: 'forward', label: '', paint: '#3E3E3E', width: 1.4,
+      kind: 'solid', direction: 'forward', label: '', paint: '#3E3E3E', width: WIRE_WIDTH,
       dash: null, markerId: 'infragram-editor-arrow',
     };
     state.edges.push(edge);
@@ -486,6 +488,8 @@
     checkpoint();
     edge[end] = nodeId;
     edge[portKey] = port;
+    // dropped on a card, the end is that card's, no longer a frame's border
+    delete edge[end === 'target' ? 'targetFrame' : 'sourceFrame'];
     delete edge.waypoints;
     persist();
     renderGraph();

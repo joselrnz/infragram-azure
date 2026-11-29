@@ -1,31 +1,33 @@
 {
-  "description": "The numbers both renderers must agree on. A document is drawn twice: by the Python renderer in builders/, and by the editor runtime inside an exported page. They are separate implementations of one picture, so anything that decides where a wire runs, how a mark is sized or where a line of text sits lives here and is read by both. The editor's values are canonical, because every exported SVG and PNG comes from the editor. The card, icon_node and text numbers for type are the editor's own, still typed into the runtime's 14-shapes.js until its next port reads them from here; the browser gate tests/integration/test_renderer_parity_browser.py holds the two pictures equal meanwhile. Change a number here and both pictures follow; the golden pictures will move, which is the point.",
+  "description": "The numbers both renderers must agree on. A document is drawn twice: by the Python renderer in builders/, and by the editor runtime inside an exported page. They are separate implementations of one picture, so anything that decides where a wire runs, how a mark is sized or where a line of text sits lives here and is read by both. The editor's values are canonical, because every exported SVG and PNG comes from the editor. The runtime reads the card and icon_node numbers from here too (14-shapes.js CARD and ICON_NODE); the browser gate tests/integration/test_renderer_parity_browser.py holds the two pictures equal. Change a number here and both pictures follow; the golden pictures will move, which is the point.",
   "router": {
     "clearance": 12,
     "stub": 20,
-    "lane": 16.0,
     "margin": 48,
     "turn_cost": 90,
-    "radius": 8,
-    "straighten": 4,
-    "max_obstacles": 48,
-    "grid": 4,
-    "corners": {
-      "default": "sharp",
-      "rounded": 8,
-      "sharp": 0,
-      "curved": 48,
-      "note": "How a wire turns a corner, per wire: the largest radius of the bend. sharp, a hard square elbow, is the house default; rounded equals router.radius; curved widens every bend as far as its legs allow. Legs stay horizontal and vertical in every style, so the picture rules still hold."
-    },
-    "note": "clearance: how far a wire stays off a card; stub: the straight run out of a side before it may turn; margin: how far outside the content a detour may go; turn_cost: pixels charged per corner; straighten: ports this close to one line are put on one line; max_obstacles: the nearest cards a search considers before falling back to all of them; grid: the lattice the plain dog-leg's middle snaps to; rail: how near a frame's border a wire runs along it; rail_cost: pixels charged per pixel run along a border, on top of its length; rail_run: how far along a border the plain path may run before the search is asked for a way off it; cross_cost: pixels charged for each border crossed of a frame that holds neither end of the wire, so a wire goes around a group it has nothing to do with when the way around is not much longer; spread: how far apart wires that run along one line are drawn, inside the room the cards and frame borders either side leave; spread_min: the narrowest such spacing worth drawing, below which the wires stay together. Both routers search only when the plain path hits something, from the sides the nodes' relative position infers, and try the other sides in the order right, left, bottom, top when the facing ones are boxed in.",
+    "radius": 6,
     "crossing_radius": 8,
     "crossing_clearance": 3,
-    "rail": 4,
+    "crossing_gap": 3,
+    "straighten": 16,
+    "max_obstacles": 48,
+    "grid": 4,
+    "rail": 10,
     "rail_cost": 3,
     "rail_run": 24,
     "cross_cost": 250,
-    "spread": 8,
-    "spread_min": 4
+    "spread": 12,
+    "spread_min": 4,
+    "port_gap": 16,
+    "jog": 32,
+    "corners": {
+      "default": "rounded",
+      "rounded": 6,
+      "sharp": 0,
+      "curved": 48,
+      "note": "How a wire turns a corner, per wire: the largest radius of the bend, never more than half the shorter leg either side of it, and never into an arrowhead's shaft. rounded, a 6 px bend, is the house default (it equals router.radius): a routed wire reads as one continuous path and never as a frame's square corner; sharp is a hard square elbow; curved widens every bend as far as its legs allow. Legs stay horizontal and vertical in every style, so the picture rules still hold. draw.io carries the bend as rounded=1 with arcSize twice the radius."
+    },
+    "note": "clearance: how far a wire stays off a card; stub: the straight run out of a side before it may turn; margin: how far outside the content a detour may go; turn_cost: pixels charged per corner; straighten: ports this close to one line are put on one line; max_obstacles: the nearest cards a search considers before falling back to all of them; grid: the lattice the plain dog-leg's middle snaps to; rail: how near a frame's border a wire runs along it; rail_cost: pixels charged per pixel run along a border, on top of its length; rail_run: how far along a border the plain path may run before the search is asked for a way off it; cross_cost: pixels charged for each border crossed of a frame that holds neither end of the wire, so a wire goes around a group it has nothing to do with when the way around is not much longer; spread: how far apart wires that run along one line are drawn, inside the room the cards and frame borders either side leave; spread_min: the narrowest such spacing worth drawing, below which the wires stay together. port_gap: how far apart wires that meet one side of one card, glyph or frame are set, each at its own point about the side's middle and ordered so they do not cross, closer when the side's usable stretch is short. crossing_gap: at a gap crossing (presentation.crossings gap, the default), how far the wire drawn later breaks either side of the earlier wire's stroke, so the crossing reads as a line jump; the gap keeps a pixel off the broken run's ends and an arrowhead's shaft off the wire's own ends, and a wire that ends or turns on another is left whole (builders/crossings.py gap_plan, the runtime's gapPlan; draw.io jumpStyle=gap with jumpSize 2 * crossing_gap + the wire's width). crossing_radius and crossing_clearance are the bridge style's. rail is also how near a lone run may lie to a border before spread moves it a step off, and spread is the clear step between wires on one line or on lines closer than a step, and between a wire and a border it runs along: a group is first laid a full step apart and a step off every border, together, nearest where it ran, across a border if the room is there and the wires cross no more borders than they did; only where no such room is found is the step narrowed to the room the borders leave, never under spread_min. The search also lays a lane one clearance either side of every border between a wire's two ends, so a wire between two frames has a lane clear of both. jog: where a searched route's end leg is shorter than this and the run after it steps sideways with the next leg going on the same way (a Z), the run is slid along the end leg, every grid px between a stub off either end of the Z, to where it keeps farthest from the borders it runs along and from the card it leaves (up to a stub away), nearest the Z's middle, never into a box (routing.py ease_jogs, the runtime's easeJogs). straighten also moves an end only within its side's usable stretch. Both routers search only when the plain path hits something, from the sides the nodes' relative position infers, and try the other sides in the order right, left, bottom, top when the facing ones are boxed in."
   },
   "icon_node": {
     "width": 144,
@@ -37,15 +39,25 @@
     "caption_gap": 16,
     "caption_pad": 8,
     "caption_min_chars": 6,
-    "detail_size": 10,
-    "detail_gap": 31,
-    "detail_advance": 5.8,
+    "detail_size": 11,
+    "detail_gap": 32,
+    "detail_advance": 6.4,
     "detail_min_height": 108,
     "note": "A bare glyph with its caption beneath. The glyph square is min(glyph, width - 8, (captioned ? height - 34 : height) - 8), centred across and seated glyph_top below the top when the node is at least caption_min_height tall (captioned), else centred. The name sits caption_gap below the square in the title type, cut to max(caption_min_chars, (width - caption_pad) / (size * text.advance)) characters; the detail sits detail_gap below the square at detail_size, cut to (width - caption_pad) / detail_advance characters, and only on a node at least detail_min_height tall. An icon node grows to max(name * 12 * text.advance, detail * detail_advance) + 16, ceiled to 4, up to max_width."
   },
   "link_dashes": {
-    "dashed": "5 4",
-    "dotted": "2 3"
+    "dashed": "6 3",
+    "dotted": "1.5 3"
+  },
+  "caption": {
+    "own_margin": 4,
+    "note": "A caption names the wire it sits beside only when every other wire is farther: in the placement's first pass the other wires keep off the chip by the farther of WIRE_KEEP (8) and the chip's own distance to its wire plus own_margin; where no spot holds that, the passes before this rule follow (WIRE_KEEP alone, then only out of the chip). A caption between two wires the same distance off read as either's. Read by builders/captions.py (OWN_MARGIN) and the runtime (14-shapes.js keptBox)."
+  },
+  "link_widths": {
+    "solid": 1.5,
+    "dotted": 1.5,
+    "dashed": 1.5,
+    "note": "A wire's stroke by kind, where a theme or the wire sets none: half a pixel heavier than a frame's 1 px border, every kind alike, so a wire reads as a wire beside a frame of the same colour. The editor's fallback for a wire that carries no width is solid. link_dashes, beside it, is a wire's dash by kind where a theme sets none: neither pattern matches a dashed or dotted frame border (5,4 and 2,3 at 1 px), so a broken wire never reads as a frame's edge."
   },
   "frame": {
     "tab": 20,
@@ -72,17 +84,23 @@
       "dmz"
     ],
     "widths": {
-      "cloud": 1.8
+      "cloud": 1.0
     },
     "line_scales": {
       "thin": 1,
       "medium": 1.75,
       "thick": 2.5
     },
-    "note": "The badge tab in a frame's corner: the square, the glyph inside it (inset icon_inset from the tab's edges), the gap before the caption, and the divisor that places the caption baseline (y = tab / 2 + label size / divisor). The tab seats half the frame's stroke inside the corner so the border stays whole. label_advance, label_pad and label_min are the one estimate of a title's width both routers keep wires out of: max(label_min, characters * label size * label_advance + label_pad) + tab, clamped to the frame's width (ClusterStyle.title_width and the runtime's boundaryLabelBox); the advance is the one the shipped checker measures text with. Read by ClusterStyle and by the runtime's FRAME.",
+    "note": "The badge tab in a frame's corner: the square, the glyph inside it (inset icon_inset from the tab's edges), the gap before the caption, and the divisor that places the caption baseline (y = tab / 2 + label size / divisor). On a paper tab, a glyph narrower than its square (Azure's subscription key) pulls the caption in by the air its ink leaves on its right, in whole pixels (frame_style.title_pull, the runtime's labelPull), so every caption starts about icon_inset + label_gap from the ink before it. The tab seats half the frame's stroke inside the corner so the border stays whole. label_advance, label_pad and label_min are the one estimate of a title's width both routers keep wires out of: max(label_min, characters * label size * label_advance + label_pad) + tab, clamped to the frame's width (ClusterStyle.title_width and the runtime's boundaryLabelBox); the advance is the one the shipped checker measures text with. Read by ClusterStyle and by the runtime's FRAME. label_size and label_weight set every frame's title: semibold and one step larger than a card's name, so a frame reads as a heading over what it holds. bare_kinds draw no tab and no glyph: a plain Group means nothing a glyph could say, so it is a quiet dashed outline with its title bare_label_x in from its left border, on the tab's baseline; its title's obstacle keeps the tab's width all the same. widths: the outermost cloud is drawn no heavier than the VPC inside it.",
     "label_advance": 0.58,
     "label_pad": 12,
-    "label_min": 48
+    "label_min": 48,
+    "label_size": 13,
+    "label_weight": 600,
+    "bare_kinds": [
+      "group"
+    ],
+    "bare_label_x": 8
   },
   "flag": {
     "label": "Unused",
@@ -104,30 +122,61 @@
     "height": 40,
     "note": "The provider mark's band below the drawing: the mark is `height` tall, sits `gap` below the lowest frame or card, left-aligned with the content, and the picture extends to hold it. Read by the Python layout (Canvas.mark_gap, Style.mark_height), by the editor's export (MARK), and never drawn over."
   },
+  "title_block": {
+    "title_size": 22,
+    "title_weight": 600,
+    "title_line": 28,
+    "title_advance": 0.6,
+    "title_lines": 2,
+    "desc_size": 13,
+    "desc_line": 18,
+    "desc_advance": 0.58,
+    "desc_gap": 4,
+    "desc_lines": 3,
+    "gap": 24,
+    "min_width": 480,
+    "scale_width": 1200,
+    "max_scale": 1.5,
+    "edge": 24,
+    "note": "The title and description an exported picture carries above the drawing (Presentation.title_block): left-aligned with the drawing's left edge, its last line `gap` above the drawing's top. The title is `title_size` px at `title_weight` in the theme's ink, one `title_line` a line; the description sits `desc_gap` below it in the secondary text colour, `desc_size` px, one `desc_line` a line. Both wrap by word to the drawing's width (at least `min_width`), counting `title_advance` and `desc_advance` em a character, to at most `title_lines` and `desc_lines` lines, the last cut with an ellipsis. On a drawing wider than `scale_width` every number grows with it, by width / scale_width floored to a hundredth and at most `max_scale`, each product floored to a whole pixel. On a fixed-size canvas the block keeps `edge` clear of the top and drops lines it has no room for, so a size preset never grows. Read by the Python renderer (builders/title_block.py) and the editor's export (TITLE_BLOCK)."
+  },
   "card": {
     "width": 208,
     "max_width": 416,
-    "note": "A card is 208 wide and 64 tall in both renderers. Python grows one to its text when the canvas is sized to its content, up to max_width; the editor draws the width it is given and never grows a card itself, because a person can widen one by hand. Inside: the icon (icon square, icon_x in, centred down), or without artwork a blank tile (blank square, blank_x in) carrying the name's first letter; the name at text_x, title_dy from the middle, in the title type; the detail at text_x, detail_dy from the middle, at detail_size. The name is cut to max(min_chars, max(min_room, width - text_x - text_end) / (title_size * text.advance)) characters and the detail to max(min_chars, max(min_room, width - text_x - text_end) / detail_advance).",
-    "height": 64,
-    "icon": 32,
-    "icon_x": 14,
-    "blank": 28,
-    "blank_x": 16,
-    "text_x": 54,
+    "note": "A card is 48 tall in both renderers, and 208 wide unless Python sizes it: on a canvas sized to its content Python makes a card as wide as its text needs, from min_width up to max_width; on a fixed canvas it keeps width. The editor draws the width it is given and never grows a card itself, because a person can widen one by hand. Inside: the icon (icon square, icon_x in, centred down), or without artwork a blank tile (blank square, blank_x in) carrying the name's first letter; the name at text_x, title_dy from the middle, in the title type; the detail at text_x, detail_dy from the middle, at detail_size. The name is cut to max(min_chars, max(min_room, width - text_x - text_end) / (title_size * text.advance)) characters and the detail to max(min_chars, max(min_room, width - text_x - text_end) / detail_advance). Every one of these numbers is read by both renderers.",
+    "height": 48,
+    "icon": 24,
+    "icon_x": 12,
+    "blank": 24,
+    "blank_x": 12,
+    "text_x": 46,
     "text_end": 12,
     "title_size": 12,
     "title_weight": 600,
-    "title_dy": -2,
-    "detail_size": 9,
-    "detail_dy": 14,
-    "detail_advance": 5.2,
+    "title_dy": -3,
+    "detail_size": 11,
+    "detail_dy": 12,
+    "detail_advance": 6.4,
     "min_chars": 8,
-    "min_room": 48
+    "min_room": 48,
+    "min_width": 128
   },
   "text": {
     "family": "Inter",
     "advance": 0.58,
     "note": "The face every card, caption and wire label is set in (embedded in each export from assets/fonts), and the one width estimate: advance em per character, the same number the shipped checker measures text with."
+  },
+  "brand": {
+    "light_contrast": 3,
+    "dark_contrast": 3,
+    "note": "A brand mark is drawn in the brand's own colour (scripts/build/icons.py BRAND_COLOURS), and a graphic needs 3:1 against the ground it sits on. A brand colour under light_contrast on white paper is darkened, hue and saturation kept, to the first lightness that holds it: the gallery records the adjusted colour beside the brand's own (Hadoop's #66CCFF stood 1.8:1 on white). On a dark canvas a brand colour under dark_contrast is lifted the same way a step's colour is, until it holds dark_contrast against the ground (Theme.brand_mark), instead of having its lightness turned over: Helm's navy read as a pale lavender. The page carries the lifted colour (iconDark) worked out by Theme.brand_mark, and the editor paints it in place of the brand's on a dark canvas. Read by scripts/build/icons.py, the Python renderer (builders/render.py) and the editor state (editor/state.py, editor/sidebar.py)."
+  },
+  "state": {
+    "standby": 0.55,
+    "off": 0.22,
+    "swatch": 16,
+    "glyph": "M3 2h10a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM3 9h10a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1zM5 4.5h.01M5 11.5h.01",
+    "note": "How a component that is not serving is drawn (attributes.state): its artwork at this opacity, its name and detail at full strength so they still read. standby is running but taking no traffic (a warm copy, a replica); off is provisioned or described but not running until something starts it (a pilot light's app tier). live, the default, draws as ever. A legend entry keyed state:<name> shows a small server, glyph (a path in a 16 px box) drawn swatch px wide in the ink at the state's opacity, so a reader sees what off looks like. Read by the Python renderer (builders/render.py) and the editor (STATE in 03-metrics.js)."
   },
   "step": {
     "lead": 26,
@@ -140,7 +189,8 @@
     "list_size": 12,
     "list_radius": 11,
     "list_pad": 14,
-    "note": "A wire's step: a circle `radius` wide in the theme's step colour, `inset` from the left of its caption's chip, which is `chip` tall and reaches `lead` further left than the caption's text so both routers, the chip and the checker count it; the number is `number_size` px, bold, white. The step list is a panel `list_gap` right of the drawing, `list_pad` inside, a step a `list_row`, its text `list_size` px beside a circle `list_radius` wide. Read by the Python renderer (builders/captions.py, render.py) and the editor (STEP)."
+    "dark_contrast": 3,
+    "note": "A wire's step: a circle `radius` wide in the theme's step colour, `inset` from the left of its caption's chip, which is `chip` tall and reaches `lead` further left than the caption's text so both routers, the chip and the checker count it; the number is `number_size` px, bold, white. The step list is a panel `list_gap` right of the drawing, `list_pad` inside, a step a `list_row`, its text `list_size` px beside a circle `list_radius` wide. On a dark canvas a flow's colour is lifted, hue kept, until the badge holds dark_contrast against the ground (the 3:1 a graphic needs): AWS's #232f3e circle stood 1.3:1 on the near-black ground once captions lost their grey chips. The page carries both looks (stepMarks, stepMarksDark), worked out by Theme.step_mark. Read by the Python renderer (builders/captions.py, render.py) and the editor (STEP)."
   },
   "panel": {
     "pad_x": 10,
@@ -150,15 +200,15 @@
     "title_size": 12,
     "title_weight": 700,
     "title_line": 16,
-    "detail_size": 9,
-    "detail_line": 12,
-    "detail_advance": 5.2,
-    "cell_title_size": 10.5,
+    "detail_size": 11,
+    "detail_line": 14,
+    "detail_advance": 6.4,
+    "cell_title_size": 12,
     "cell_title_weight": 600,
-    "cell_title_line": 14,
-    "cell_size": 8.5,
-    "cell_line": 11,
-    "cell_advance": 4.9,
+    "cell_title_line": 16,
+    "cell_size": 11,
+    "cell_line": 14,
+    "cell_advance": 6.4,
     "cell_pad_x": 8,
     "cell_pad_y": 6,
     "icon": 20,
@@ -170,7 +220,10 @@
     "hex_inset": 20,
     "ellipse_pad": 26,
     "ellipse_pad_y": 8,
-    "note": "A panel is a card that says more than a name and a detail line: several detail lines (a detail with line breaks), compartments (attributes.sections: rows of cells, each a title, lines and a tone), or a shape other than the rectangle (attributes.shape: ellipse, hexagon, note). Python sizes it once (builders/panels.py) and both renderers draw it from these numbers. The heading (the name, title_size at title_weight, one title_line) and the detail lines (detail_size, one detail_line each) stand centred between pad_x margins, pad_top under the top and pad_bottom over the first compartment. A row of cells follows the heading under a rule; each cell takes a share of the width in proportion to what its own text needs (floored, the last cell takes the rest), its title (cell_title_size, cell_title_line) and lines (cell_size, cell_line) centred within cell_pad_x, cell_pad_y above and below. A row is as tall as its tallest cell. Baselines sit at a line box's middle plus 0.35 of the type size. An ellipse is ellipse_pad wider each side and ellipse_pad_y taller each end; a hexagon hex_inset wider each side; a note folds its top-right corner fold px. Text past min_width..max_width is cut with an ellipsis. A card with artwork keeps an icon square (icon) at icon_x, icon_y and the heading reserves its lane on both sides."
+    "meter_dot": 9,
+    "meter_gap": 6,
+    "meter_line": 18,
+    "note": "A panel is a card that says more than a name and a detail line: several detail lines (a detail with line breaks), compartments (attributes.sections: rows of cells, each a title, lines and a tone), or a shape other than the rectangle (attributes.shape: ellipse, hexagon, note). Python sizes it once (builders/panels.py) and both renderers draw it from these numbers. The heading (the name, title_size at title_weight, one title_line) and the detail lines (detail_size, one detail_line each) stand centred between pad_x margins, pad_top under the top and pad_bottom over the first compartment. A row of cells follows the heading under a rule; each cell takes a share of the width in proportion to what its own text needs (floored, the last cell takes the rest), its title (cell_title_size, cell_title_line) and lines (cell_size, cell_line) centred within cell_pad_x, cell_pad_y above and below. A row is as tall as its tallest cell. Baselines sit at a line box's middle plus 0.35 of the type size. An ellipse is ellipse_pad wider each side and ellipse_pad_y taller each end; a hexagon hex_inset wider each side; a note folds its top-right corner fold px. Text past min_width..max_width is cut with an ellipsis. A cell may carry a meter (a value of a scale, cell.meter [value, of]): a line meter_line tall under its lines, `of` dots meter_dot wide and meter_gap apart, centred, the first `value` filled in the ink and the rest outlined in the detail ink. A card with artwork keeps an icon square (icon) at icon_x, icon_y and the heading reserves its lane on both sides."
   },
   "tones": {
     "edge": {

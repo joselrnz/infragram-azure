@@ -18,7 +18,7 @@ python "<skill>/scripts/infragram.py" export:project <project.infragram.json> [o
 The document and the output directory resolve against the directory you are
 in, so a diagram for another project is exported from that project's folder.
 A copy installed with `uv tool install` (or `pip install`) runs the same
-command as `infragram export:project ...`; the wheel carries the skill's
+command as `infragram-azure export:project ...`; the wheel carries the skill's
 assets, so it needs no plugin folder.
 
 | Option | Values | Default | What it does |
@@ -35,11 +35,13 @@ assets, so it needs no plugin folder.
 | `--verify` | | off | run the shipped checker over every file written |
 | `--drawio-icons` | `native`, `embedded` | `native` | with `drawio`: draw.io's own Azure and Kubernetes stencils where one matches, Infragram's artwork elsewhere; `embedded` draws Infragram's artwork everywhere |
 | `--no-embed` | | off | leave the SVG and PNG bare; by default each carries its document, so `export:project picture.png` redraws it |
-| `--size` | `fit` or a preset (below) | `fit` | the canvas the SVG and PNG are drawn on: `fit` crops them to the drawing; a preset (`slide-16x9`, `social-og` ...) centres the drawing on that canvas and scales it to fit |
+| `--size` | `fit` or a preset (below) | `fit` | the canvas the SVG and PNG are drawn on: `fit` crops them to the drawing; a preset (`slide-16x9`, `social-og` ...) centres the drawing on that canvas, filling it up to the preset's margin, and a `NOTE` says when its smallest text comes out under 9 px there, naming frames to draw on their own with `--view` |
 | `--renderer` | `editor`, `static` | `editor` | what draws the SVG and PNG: the editor runtime in a browser (the static renderer steps in, with a note, when it cannot), or the static renderer on purpose, which needs no browser for the SVG |
 | `--routing` | `around`, `direct` | `around` | how the wires run in the SVG and PNG: around the cards, or straight from port to port as the editor's routing switch draws them |
+| `--crossings` | `gap`, `bridge`, `plain` | the document's (`gap` unless it says otherwise) | how two unconnected wires cross in the SVG, PNG, page and draw.io, in place of the document's `presentation.crossings`: `gap` breaks the later wire either side of the other (a line jump), `bridge` hops a level wire over an upright one with a semicircle, `plain` marks nothing |
 | `--terraform-zip` | | off | with `terraform` or `terraform-modules`: each skeleton as `<slug>-terraform.zip`, laid out as the page's Download menu gives it, instead of a folder |
 | `--title` | text | the document's | the title the exported diagram carries |
+| `--no-title` | | off | leave the title and description off the SVG, PNG and draw.io (below); saved in the document as `presentation.title_block: false` |
 | `--status` | text | the document's | where the drawing stands, saved as metadata (below) |
 | `--offline` | | off | kept for older scripts: a render never loads anything from another machine |
 | `--timeout` | seconds | 120 | how long a page may take to draw; the same as `INFRAGRAM_RENDER_TIMEOUT_MS` |
@@ -57,6 +59,25 @@ own stencils where the name matches exactly (944 of them), which keeps the
 file small and lets draw.io restyle them and export them to Visio; the rest
 carry Infragram's artwork. Every element keeps `infragram_component`, so
 `import:drawio` reads the file back as the same components.
+
+**The title above the drawing.** Every SVG, PNG and draw.io file carries
+the diagram's title and its one-line description above the drawing, so a
+picture pasted into a document, a ticket or a chat says what it shows. The
+title is set in the theme's ink at a heading size (22 px, growing with a
+drawing wider than 1200 px up to 1.5 times), the description under it in the
+secondary text colour; both are left-aligned with the drawing's left edge and
+wrap to its width, at most two lines of title and three of description. A
+description that only repeats the title is left out. The draw.io file has
+them as two text cells, which `import:drawio` reads back as notes. On a
+document whose `presentation.size` is a fixed preset the block takes only the
+room above the drawing, dropping the description before it would grow the
+canvas; `--size` scales the whole picture, title included, to fill its canvas.
+Turn it off with `--no-title`, `Diagram(..., title_block=False)`,
+`presentation.title_block: false`, or the page's **Include title** box in
+Download; the page saves the
+choice into the document it downloads, so the next export keeps it. With the
+page's **Diagram title** set to **Below**, the title is drawn under the
+drawing instead, not twice. `--title` changes the text the block shows.
 
 Every SVG and PNG carries the document it was drawn from (a `<metadata>`
 element in the SVG, an `iTXt` chunk in the PNG), so a picture found in a
@@ -78,8 +99,10 @@ that finds nothing says so.
 
 **Looks.** `project` follows the document's `presentation.display` (`icon`
 unless the document says `card`) and keeps the look an author set on any one
-component. `card` is the titled box; `icon` is the bare vendor mark with its
-caption beneath, as reference architectures are drawn; either one applies to
+component. `card` is the titled box: a 24 px icon beside the name and the
+detail, 48 px tall and as wide as its text when the picture is sized to its
+content; `icon` is the bare vendor mark with its caption beneath, as
+reference architectures are drawn; either one applies to
 every component, including ones switched by hand, as the inspector's
 **Components** row does. `both` with `--write-looks both` writes both looks,
 each laid out for itself: the cards under the plain names and the icons as
@@ -93,7 +116,10 @@ look is asked for, and the page opens in another look for one visit with
 what the editor opens in; `dark` and `darker` are for a dark slide or page.
 A dark picture is drawn from the canvas colours the editor paints with, by
 the static renderer too, so an export on a machine with no browser is dark
-as asked. The page also takes `?theme=light` and `?grid=1` (the grid opens hidden) in its address.
+as asked. On a dark canvas a frame's tint is a light, less saturated version
+of its colour, artwork drawn in a dark ink is drawn light, and colourful
+artwork with dark details (GitLab's lettering) has only those details drawn
+light. The page also takes `?theme=light` and `?grid=1` (the grid opens hidden) in its address.
 `--background paper` is the theme's own ground; `transparent` takes the
 colour of whatever the picture is placed on.
 
@@ -103,16 +129,16 @@ colour of whatever the picture is placed on.
 written as `<slug>-<view>.*`. One diagram file then serves every reader.
 
 ```bash
-infragram views landing-zone.py                       # what can be named
-infragram compose landing-zone.py --view rg-prod-app  # one resource group
-infragram compose landing-zone.py --view "name:*prod*"
-infragram compose landing-zone.py --view all          # every declared view
+infragram-azure views landing-zone.py                        # what can be named
+infragram-azure compose landing-zone.py --view rg-prod-app   # one resource group
+infragram-azure compose landing-zone.py --view "name:*prod*"
+infragram-azure compose landing-zone.py --view all           # every declared view
 ```
 
 - **A level.** Name any frame, by id or caption: a subscription, a resource
   group, a VNet, a VPC, a namespace. The picture is that frame and what is
   in it, with nothing around it. Nothing has to be declared. Two frames with
-  one caption are told apart by id, which `infragram views` lists.
+  one caption are told apart by id, which `infragram-azure views` lists.
 - **A rule.** `tag:env=prod`, `category:networking`, `name:*-prod-*` (a
   naming convention), `id:<element>`. The frames the matching components sit
   in are drawn around them.
@@ -137,7 +163,7 @@ python "<skill>/scripts/infragram.py" check <directory>
 For a `.svg` the checker reads the picture: wires orthogonal, none through a
 card's text, a glyph, a frame title or a card it does not join, none running
 along a frame's border (within 3 px for 24 px or more), no caption on another
-caption, a card or a frame's border, every caption's chip within 12 px of a
+caption, a card or a frame's border, every caption's box within 12 px of a
 wire, everything -- wires too -- inside the viewBox. It holds the
 picture to its document -- every declared connection drawn exactly once, with
 the arrowheads (`forward`, `both`, `none`) and line kind (`solid`, `dashed`,
@@ -263,7 +289,7 @@ rows `import:terraform` writes. An element drawn from several resources is
 priced at their sum, and Infracost's price wins where `--prices` priced
 the same element. The popup names the breakdown as the source.
 
-**Adding it up.** `infragram costs <document|diagram.py|page>` prices the
+**Adding it up.** `infragram-azure costs <document|diagram.py|page>` prices the
 diagram as an export does and adds it up -- the total, each frame's (everything priced
 inside it, however deep) and each component's -- and `--csv FILE` writes
 the same as one row each (`kind` is component, frame, undrawn or diagram).

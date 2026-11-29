@@ -1,4 +1,4 @@
-"""``infragram import:terraform`` and ``infragram discover:<cloud>``: a diagram of
+"""``infragram-azure import:terraform`` and ``infragram discover:<cloud>``: a diagram of
 what already exists.
 
 Both end the same way: the estate is drawn (:func:`infragram.estate.draw`),
@@ -190,7 +190,7 @@ def write_drawing(
 # ------------------------------------------------------------ import:terraform
 def _terraform_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="infragram import:terraform",
+        prog="infragram-azure import:terraform",
         description="Draw what a Terraform configuration, plan or state declares: an editable "
         "diagram file, a report of every resource, and the diagram exported.",
     )
@@ -257,7 +257,7 @@ def import_terraform(argv: list[str] | None = None) -> int:
 # ------------------------------------------------------------ discover:<cloud>
 def _discover_parser(cloud: str, where: str) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog=f"infragram discover:{cloud}",
+        prog=f"infragram-azure discover:{cloud}",
         description=f"Draw a live {where} estate, read-only through its CLI as you are signed in: "
         "an editable diagram file, a report of every resource, and the diagram exported.",
     )

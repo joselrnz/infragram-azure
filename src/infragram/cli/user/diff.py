@@ -1,4 +1,4 @@
-"""``infragram diff <before> <after>``: what changed between two versions of
+"""``infragram-azure diff <before> <after>``: what changed between two versions of
 a diagram, written out and drawn (infragram/review/diff.py).
 
 For a pipeline: ``--json`` prints the report as one JSON document and keeps
@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     from .import_estate import shown
 
     parser = argparse.ArgumentParser(
-        prog="infragram diff",
+        prog="infragram-azure diff",
         description="What changed between two versions of a diagram: elements and wires added, "
         "changed and removed, written out and drawn on the second with the marks a "
         "Terraform plan uses. Either side may be a .infragram.json, a diagram file, "

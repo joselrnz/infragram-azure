@@ -22,10 +22,27 @@ from html import escape
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..catalog import ink
 from ..catalog.ink import on_dark
 from ..paths import skill_assets
-from .ink import readable as readable_ink, rgba
+from . import metrics
+from .ink import blend, legible, rgba, saturation, softened
 from .scene import ClusterStyle
+
+_FRAME = metrics.frame()
+#: Kinds drawn with no tab and no glyph (render-metrics.json ``frame``).
+BARE_KINDS = frozenset(_FRAME["bare_kinds"])
+#: How far in from the left border a bare frame's title starts.
+BARE_LABEL_X = int(_FRAME["bare_label_x"])
+#: Below this saturation a frame's colour is a grey, and its title takes the
+#: theme's ink: a grey title read as a disabled one.
+NEUTRAL = 0.2
+#: A tinted frame on a dark canvas: its hue lightened to this lightness, with
+#: this share of its saturation, at this alpha. The paper tint laid on a near
+#: black ground turned a teal subnet slate and a green one olive.
+DARK_TINT_LIGHTNESS = 0.7
+DARK_TINT_KEEP = 0.5
+DARK_TINT_ALPHA = 0.14
 
 
 class FramePaint(BaseModel):
@@ -57,6 +74,14 @@ class FramePaint(BaseModel):
     label_tracking: str
     label_case: str
     pad: int
+    #: No tab and no glyph: a plain grouping, whose glyph said nothing. Its
+    #: title sits ``BARE_LABEL_X`` in from the border on the tab's baseline.
+    bare: bool = False
+    #: What a tinted frame's inside looks like as one opaque colour: its tint
+    #: laid over the paper; "" for a frame with no fill. A caption on a
+    #: tinted frame takes it as its halo, so the letters keep off the wire
+    #: without a box of the paper round them (``captions.ground_at``).
+    ground: str = ""
 
 
 def frame_paint(
@@ -75,19 +100,35 @@ def frame_paint(
     else:
         stroke = rgba(theme[cs.border_role], cs.border_at(depth))
     declared_fill = cs.fill_for(kind)
+    paper = theme["paper"]
+    dark = getattr(theme, "dark", False)
+    # What the title is read against: the paper, or the paper under the tint.
+    ground = paper
     if declared_fill and declared_fill != "none":
         fill_paint = theme.get(declared_fill, declared_fill)
-        fill = rgba(fill_paint, cs.fill_tint)
+        alpha = cs.fill_tint
+        if dark:
+            # A clean light tint of the hue, not the paper tint on black.
+            fill_paint = softened(fill_paint, DARK_TINT_LIGHTNESS, DARK_TINT_KEEP)
+            alpha = DARK_TINT_ALPHA
+        fill = rgba(fill_paint, alpha)
+        ground = blend(fill_paint, alpha, paper)
     else:
         fill = "none"
-    paper = theme["paper"]
     # A library's own colour on a dark ground: kept while it can be seen,
     # lifted when it cannot (catalog/ink.py on_dark). Without this an AWS
     # cloud frame is navy on near-black -- a border and a title drawn where
     # nobody can read them -- in the picture and on the canvas alike.
-    if getattr(theme, "dark", False):
+    if dark:
         stroke = on_dark(stroke, paper)
+    # The title is a heading in readable ink: the frame's own hue where it
+    # has one, moved just far enough from what it sits on to hold 4.5:1 --
+    # darker on paper, lighter on a dark canvas -- and the theme's ink where
+    # the frame's colour is a grey.
+    coloured = bool(declared) and saturation(stroke) >= NEUTRAL
+    label_color = legible(stroke if coloured else theme["ink"], ground)
     paper_tab = cs.tab_fill == "paper"
+    badge = cs.icon_for(kind)
     return FramePaint(
         stroke=stroke,
         fill=fill,
@@ -95,17 +136,21 @@ def frame_paint(
         width=cs.width_for(kind),
         radius=cs.radius_for(kind),
         tab=cs.tab,
-        tab_fill=paper if paper_tab else stroke,
+        # a paper tab is the ground it sits on: the paper, or a tinted frame's
+        # tint over it, so it never shows as a light patch on the tint
+        tab_fill=ground if paper_tab else stroke,
         glyph_ink=stroke if paper_tab else paper,
         paper_tab=paper_tab,
-        badge=cs.icon_for(kind),
-        label_color=readable_ink(stroke) if declared else theme["soft"],
+        badge=badge,
+        label_color=label_color,
         label_font=cs.label_font,
         label_size=cs.label_size,
         label_weight=cs.label_weight,
         label_tracking=cs.label_tracking,
         label_case=cs.label_case,
         pad=cs.pad,
+        bare=kind in BARE_KINDS and not badge,
+        ground=ground if fill != "none" else "",
     )
 
 
@@ -148,6 +193,36 @@ def frame_glyph_svg(kind: str, paint: str) -> str:
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{doc.view_box}" {_glyph_style(paint)}>'
         f"{frame_glyph_body(kind)}</svg>"
     )
+
+
+def title_pull(artwork: bytes | None, glyph: float, *, paper_tab: bool = True) -> int:
+    """How far a frame's title moves toward its tab glyph, in whole pixels:
+    the air the glyph's artwork leaves on its right inside its square
+    (catalog/ink.py, the right inset of its ink).
+
+    The title starts ``label_gap`` after the tab, which reads right beside a
+    glyph that fills its square. A narrow one -- Azure's subscription key,
+    10 of its 16 px wide -- left half again that space before the title, so
+    the title moves in by the glyph's own air and every title starts about
+    as far from the ink before it. A glyph that fills its square, or one the
+    table does not know, moves nothing. Both renderers read this number:
+    builders/render.py for the picture, the editor through the frame's
+    ``labelPull`` (editor/artwork.py, runtime 14-shapes.js).
+
+    Only on a paper tab, where the glyph's ink is the first thing drawn
+    before the title. A tab painted the frame's colour (Databricks') is a
+    solid square whatever glyph sits in it: the square's edge is what the
+    title is read against, and pulling the title in crowded it against the
+    square."""
+    if not paper_tab:
+        return 0
+    insets = ink.profile(artwork)
+    return round(glyph * insets[1]) if insets else 0
+
+
+def frame_glyph_artwork(kind: str) -> bytes:
+    """The generic glyph's artwork, the one both renderers measure its ink on."""
+    return frame_glyph_svg(kind, "currentColor").encode("utf-8")
 
 
 def frame_glyph_symbol_id(kind: str) -> str:

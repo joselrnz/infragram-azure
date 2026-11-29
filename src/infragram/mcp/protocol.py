@@ -34,14 +34,27 @@ Databricks components, and writes and reads Azure Terraform.
   draw what already exists (discover reads a live account or cluster, read-only, through the
   cloud's own CLI or kubectl as the user is signed in); diff draws what changed between two
   versions.
-- export_azure draws Azure Resource Graph inventory in network and resource-group views,
-  across selected subscriptions, and saves or replays raw snapshots without Azure access.
+- export_azure draws Azure Resource Graph inventory in network and resource-group views
+  (grouping), across selected subscriptions, and saves or replays raw snapshots without
+  Azure access. Every other tool's view draws one frame.
 - layout_save keeps what the user moved in the editor beside the diagram file.
 - recipes lists the 3D items drawn by spec and draw_recipe draws one; docs reads a reference.
 - The references (infragram://references/...) explain the authoring form, frames, exports and
   Terraform; read compose.md before writing a diagram file.
-Paths are relative to the folder the server runs in. Never pass force unless the user asked to
-replace files."""
+- Every export draws the diagram's title and description above it; no_title leaves them off.
+- Rarely needed export options (scale, background, prices, renderer...) go in the export object.
+Relative paths are read against the work folder, {workdir} (set with --workdir or
+INFRAGRAM_WORKDIR); absolute paths work too, and results name files by absolute path. To fix a
+diagram, send it again to the same file: a file this server wrote, unchanged since, is replaced
+without force. Pass force only when the user asked to replace a file someone else wrote or
+edited."""
+
+
+def instructions() -> str:
+    """The instructions, naming the work folder in use."""
+    from .workdir import workdir
+
+    return INSTRUCTIONS.replace("{workdir}", str(workdir()))
 
 
 # ------------------------------------------------------------ the protocol
@@ -81,11 +94,11 @@ def handle(message: Any) -> dict[str, Any] | None:
                     "prompts": {"listChanged": False},
                 },
                 "serverInfo": {
-                    "name": "infragram",
-                    "title": "Infragram Architect",
+                    "name": "infragram-azure",
+                    "title": "Infragram Azure",
                     "version": package_version(),
                 },
-                "instructions": INSTRUCTIONS,
+                "instructions": instructions(),
             },
         )
     if method == "ping":

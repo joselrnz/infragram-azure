@@ -1,4 +1,4 @@
-"""``infragram check:policy``: what a reviewer would stop in a diagram, and
+"""``infragram-azure check:policy``: what a reviewer would stop in a diagram, and
 what Checkov or Trivy find in a Terraform folder when one is installed.
 
 A diagram -- a ``.infragram.json`` document, a diagram file, or a page or
@@ -36,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     from .diff import load_any
 
     parser = argparse.ArgumentParser(
-        prog="infragram check:policy",
+        prog="infragram-azure check:policy",
         description="Check a diagram against the policy rules (a database in a public subnet, "
         "the internet reaching a database or a private subnet, SSH, RDP or every port open "
         "to the internet), and a Terraform folder with Checkov or Trivy when installed.",

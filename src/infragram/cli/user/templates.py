@@ -1,11 +1,11 @@
-"""``infragram templates``: the shipped reference diagrams, as documents.
+"""``infragram-azure templates``: the shipped reference diagrams, as documents.
 
-Beside the example diagram files (``infragram new --list``) the skill ships
+Beside the example diagram files (``infragram-azure new --list``) the skill ships
 reference diagrams as ``.infragram.json`` documents: a Site-to-Site VPN, an
 AKS baseline, a campus LAN, a SOC. :func:`templates` reads them where the
 installed copy keeps them (:func:`infragram.paths.skill_assets`) and counts
 what each draws the way the inventory does, so the listing is what ships,
-not what a generated file last said. ``infragram new --template NAME``
+not what a generated file last said. ``infragram-azure new --template NAME``
 starts a document of the user's own from one.
 """
 
@@ -117,9 +117,9 @@ def summary(template: Template) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="infragram templates",
+        prog="infragram-azure templates",
         description="List the shipped reference diagrams (.infragram.json documents): the name "
-        "`infragram new --template NAME` takes, the title, the libraries each draws with, and "
+        "`infragram-azure new --template NAME` takes, the title, the libraries each draws with, and "
         "how many elements and connections it holds.",
     )
     parser.add_argument(

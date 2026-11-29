@@ -51,7 +51,7 @@ deterministic, recolorable badges.
 2. Write `themes/<slug>.json` (fields above) and a normalized
    `themes/marks/<slug>.svg`; list `<slug>.json` in `themes/catalog.json`.
 3. Rebuild and check: `infragram build:examples build:index`, then
-   `infragram test:catalog test:providers`.
+   `infragram-azure test:catalog test:providers`.
 
 Azure boundary changes belong in `azure.json` under `boundaries`, not in an
 example build script. `build_topology(..., theme="azure")` merges that preset

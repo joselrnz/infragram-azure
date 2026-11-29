@@ -39,7 +39,8 @@ Role = Literal["ink", "muted", "soft", "accent", "link", "paper", "paper_2"]
 class LinkStyle(BaseModel):
     """How one class of link is drawn."""
 
-    width: float = 1.2
+    #: A kind a theme names with no width draws at a plain wire's.
+    width: float = metrics.link_widths()["solid"]
     dash: str | None = None
     role: Role = "muted"
     #: A literal hex, for link kinds whose colour *is* the meaning -- a
@@ -56,6 +57,7 @@ _ICON = metrics.icon_node()
 GLYPH_TOP = int(_ICON.get("glyph_top", 4))
 _CARD = metrics.card()
 _DASHES = metrics.link_dashes()
+_WIDTHS = metrics.link_widths()
 _FRAME = metrics.frame()
 _MARK = metrics.mark()
 _TEXT = metrics.text()
@@ -193,13 +195,16 @@ class ClusterStyle(BaseModel):
     fill_tint: float = 0.10
     #: Border alpha per nesting level, deepest value reused beyond the last.
     border_alphas: tuple[float, ...] = (0.45, 0.52, 0.60, 0.68, 0.76)
-    label_size: float = 10
+    #: A frame's title is a heading over what it holds: one step larger than
+    #: a card's name and semibold (render-metrics.json ``frame``), in both
+    #: renderers.
+    label_size: float = _FRAME["label_size"]
     #: Captions are set the way the vendor decks set them -- the UI face,
-    #: authored case, medium weight -- in both renderers. A theme may still
-    #: choose the mono uppercase house style.
+    #: authored case -- in both renderers. A theme may still choose the mono
+    #: uppercase house style.
     label_font: Literal["mono", "sans"] = "sans"
     label_case: Literal["upper", "preserve"] = "preserve"
-    label_weight: int | None = 500
+    label_weight: int | None = _FRAME["label_weight"]
     label_tracking: str = "0"
     #: Advance per character, as a multiple of the label size: the one the
     #: shipped checker measures text with, read from render-metrics.json so
@@ -312,9 +317,9 @@ class Style(BaseModel):
     router: Router = Field(default_factory=Router)
     links: dict[str, LinkStyle] = Field(
         default_factory=lambda: {
-            "solid": LinkStyle(width=1.4, role="accent"),
-            "dotted": LinkStyle(width=1.2, dash=_DASHES["dotted"], role="muted"),
-            "dashed": LinkStyle(width=1.0, dash=_DASHES["dashed"], role="soft"),
+            "solid": LinkStyle(width=_WIDTHS["solid"], role="accent"),
+            "dotted": LinkStyle(width=_WIDTHS["dotted"], dash=_DASHES["dotted"], role="muted"),
+            "dashed": LinkStyle(width=_WIDTHS["dashed"], dash=_DASHES["dashed"], role="soft"),
         }
     )
     #: Every text in a drawing is set in Inter, the face the editor's
@@ -370,6 +375,9 @@ class Node(BaseModel):
     #: A resource the estate keeps without using carries a tag in its
     #: top-right corner (render-metrics.json ``flag``).
     flagged: bool = False
+    #: ``standby`` or ``off``: the component is not serving, and its artwork
+    #: is drawn faint (render-metrics.json ``state``). Empty is live.
+    state: str = ""
     #: Several detail lines, compartments or a shape (builders/panels.py):
     #: None for a plain card.
     panel: Panel | None = None
@@ -377,6 +385,9 @@ class Node(BaseModel):
     height: int | None = None
     x: int = 0
     y: int = 0
+    #: Sized to its own text by ``resolve`` on a canvas sized to its content,
+    #: so a column may even it out with its siblings.
+    _fitted: bool = PrivateAttr(default=False)
 
     model_config = {"arbitrary_types_allowed": True}
 
@@ -444,6 +455,10 @@ class Node(BaseModel):
         ceiling = max(style.node.max_width, style.node.width)
         if ceiling <= style.node.width or not style.canvas.fit:
             return
+        # On a canvas sized to its content a card is as wide as its text,
+        # from the card's own floor: a short name in a 208 px card left the
+        # card mostly empty and the picture far wider than it needed to be.
+        floor = min(style.node.width, _CARD.get("min_width") or style.node.width)
         # Mirrors the runtime: both lines start after the icon lane and keep
         # the same margin clear of the right edge.
         end = _CARD["text_end"]
@@ -453,7 +468,8 @@ class Node(BaseModel):
         # it first threw away the fraction that pushes a card onto the next
         # 4 px step, so text measured to fit was drawn one character short.
         needed = max(title, detail)
-        self.width = min(ceiling, max(self.width, math.ceil(needed / 4) * 4))
+        self.width = min(ceiling, max(floor, math.ceil(needed / 4) * 4))
+        self._fitted = True
 
     def measure(self, style: Style) -> tuple[int, int]:
         self.resolve(style)
@@ -617,6 +633,11 @@ class Cluster(BaseModel):
     #: The same for two children one above the other: room for the
     #: caption's height beside the wire between them.
     _lift: dict[tuple[int, int], int] = PrivateAttr(default_factory=dict)
+    #: This row is one row of a table (``_align_table``): each child's
+    #: slot width and the gap after each slot, shared with its sibling rows.
+    _table: tuple[list[int], list[int]] | None = PrivateAttr(default=None)
+    #: The width a table's column asks of this frame: at least this wide.
+    _stretch: int = PrivateAttr(default=0)
 
     @property
     def arranged(self) -> Flow:
@@ -665,6 +686,18 @@ class Cluster(BaseModel):
         gap, pad = style.canvas.gap, style.cluster.pad
         top = pad + (style.cluster.header if self.label else 0)
         self._cols = 0 if self.wrap > 0 else self._grid_columns(sizes, style, top)
+        if not self._cols and self.wrap <= 0 and self.flow != "row":
+            # Cards sized to their own text, stacked in a column, take the
+            # widest one's width: a column of ragged cards read as a list
+            # someone forgot to align.
+            fitted = [c for c in self.children if isinstance(c, Node) and c._fitted]
+            if len(fitted) > 1:
+                widest = max(c.width or 0 for c in fitted)
+                for card in fitted:
+                    card.width = widest
+                sizes = [child.measure(style) for child in self.children]
+            if not self.auto and _align_table(self.children, style):
+                sizes = [child.measure(style) for child in self.children]
         if self.wrap > 0:
             rows = self._grid_rows(sizes, gap)
             inner_w = max(width for width, _, _ in rows)
@@ -673,6 +706,10 @@ class Cluster(BaseModel):
             col_ws, row_hs = _grid_tracks(sizes, self._cols)
             inner_w = sum(col_ws) + sum(self._across(gap, len(col_ws)))
             inner_h = sum(row_hs) + sum(self._down(gap, len(row_hs), self._cols))
+        elif self.flow == "row" and self._table is not None:
+            widths, gaps = self._table
+            inner_w = sum(widths) + sum(gaps)
+            inner_h = max(h for _, h in sizes)
         elif self.flow == "row":
             inner_w = sum(w for w, _ in sizes) + sum(self._across(gap, len(sizes)))
             inner_h = max(h for _, h in sizes)
@@ -680,7 +717,10 @@ class Cluster(BaseModel):
             inner_w = max(w for w, _ in sizes)
             inner_h = sum(h for _, h in sizes) + sum(self._down(gap, len(sizes), 1))
         self.width = max(
-            inner_w + pad * 2, self._title_width(style) + pad, self._corner_min_width(style)
+            inner_w + pad * 2,
+            self._title_width(style) + pad,
+            self._corner_min_width(style),
+            self._stretch,
         )
         self.height = inner_h + top + pad
         return self.width, self.height
@@ -841,6 +881,16 @@ class Cluster(BaseModel):
                     child, cell_x + (col_ws[col] - w) // 2, cell_y + (row_hs[row] - h) // 2, style
                 )
             return
+        if self.flow == "row" and self._table is not None:
+            # one row of a table: each child centred in its column's slot,
+            # the slots where every sibling row has them
+            widths, slot_gaps = self._table
+            cx = x + pad + (inner_w - sum(widths) - sum(slot_gaps)) // 2
+            for index, child in enumerate(self.children):
+                w, h = child.measure(style)
+                _place_child(child, cx + (widths[index] - w) // 2, top + (inner_h - h) // 2, style)
+                cx += widths[index] + ([*slot_gaps, 0][index])
+            return
         gaps = [*self._across(gap, len(self.children)), 0]
         downs = [*self._down(gap, len(self.children), 1), 0]
         for index, child in enumerate(self.children):
@@ -861,6 +911,54 @@ class Cluster(BaseModel):
         for child in self.children:
             if isinstance(child, Cluster):
                 yield from child.clusters()
+
+
+def _align_table(rows: list[Node | Cluster], style: Style) -> bool:
+    """Lay a column of like rows out as a table; whether it did.
+
+    Rows the author declared (``.row()``), stacked in a column, each
+    holding the same number of children of the same kinds -- the five
+    strategies of a comparison, a region over its standby -- were each
+    laid out on their own, so a frame started further right in one row
+    than the next and the rows came out different widths. As a table every
+    row has its children in the same slots: a slot is as wide as its widest
+    child, the gap after it as wide as any row asks there (a caption's
+    room), and a frame or a card in it takes the slot's width, so the rows
+    share their width and their columns. Anything less alike lays out as
+    before.
+    """
+    if len(rows) < 2 or not all(
+        # a wrapped row lays out as rows of its own (Cluster.wrap): never a table's row
+        isinstance(row, Cluster) and row.flow == "row" and not row.auto and row.wrap <= 0
+        for row in rows
+    ):
+        return False
+    table = [row for row in rows if isinstance(row, Cluster)]
+    count = len(table[0].children)
+    if count < 2 or any(len(row.children) != count for row in table):
+        return False
+    if any(
+        type(child) is not type(first)
+        for row in table
+        for child, first in zip(row.children, table[0].children, strict=True)
+    ):
+        return False
+    for row in table:
+        row._table = None
+        row.measure(style)
+    if any(row._cols for row in table):
+        return False
+    gap = style.canvas.gap
+    widths = [max(row.children[index].measure(style)[0] for row in table) for index in range(count)]
+    gaps = [max(row._across(gap, count)[index] for row in table) for index in range(count - 1)]
+    for row in table:
+        for index, child in enumerate(row.children):
+            if isinstance(child, Cluster):
+                child._stretch = widths[index]
+            elif not child.icon_only and (child.panel is not None or child._fitted):
+                child.width = widths[index]
+        row._table = (widths, gaps)
+    return True
 
 
 def _grid_tracks(sizes: list[tuple[int, int]], cols: int) -> tuple[list[int], list[int]]:
@@ -916,6 +1014,13 @@ class Link(BaseModel):
 
     source: Node
     target: Node
+    #: The frame an end was aimed at (``a >> Edge() >> group``), when the
+    #: other end stands outside it: that end is drawn on the frame's border,
+    #: not on a card inside it. ``source``/``target`` still name a card in the
+    #: frame (the one nearest the other end), which the editor's selection
+    #: and the draw.io export use; the wire itself meets the border.
+    source_frame: Cluster | None = None
+    target_frame: Cluster | None = None
     label: str = ""
     kind: str = "solid"
     #: The head shape (``arrowheads.json``) and the bend style
@@ -990,9 +1095,13 @@ class Scene(BaseModel):
     status: str = ""
     notes: tuple[str, ...] = ()
     drawn_on: str = ""
-    crossings: str = "plain"
+    crossings: str = "gap"
     #: How heavy every frame's border draws; see FRAME_LINES.
     frame_lines: str = "thin"
+    #: Whether the picture carries its title and description above the
+    #: drawing (builders/title_block.py; Presentation.title_block). Off for
+    #: a scene built by hand; an export turns it on from the document.
+    title_block: bool = False
     style: Style = Field(default_factory=Style)
     root: Cluster = Field(default_factory=lambda: Cluster(flow="row", depth=-1))
     links: list[Link] = Field(default_factory=list)
@@ -1125,7 +1234,8 @@ def _reserve_caption_room(scene: Scene) -> None:
     frame's border, or far off its wire. The two children are the ones the
     wire's ends sit in, under the nearest frame that holds both -- the top
     level too, whose ``cluster_gap`` is wide but not as wide as every
-    caption once it keeps off both borders.
+    caption once it keeps off both borders. Where several captioned wires
+    join one pair, the corridor grows a port gap for each beyond the first.
     """
     parents: dict[int, tuple[Cluster, int]] = {}
     for cluster in scene.root.clusters():
@@ -1140,6 +1250,30 @@ def _reserve_caption_room(scene: Scene) -> None:
             found.append((cluster, index))
             item = cluster
         return found
+
+    def pair_of(link) -> tuple[Cluster, tuple[int, int]] | None:
+        theirs = {id(cluster): index for cluster, index in holders(link.target)}
+        for cluster, index in holders(link.source):
+            other = theirs.get(id(cluster))
+            if other is None:
+                continue
+            if other == index:
+                return None
+            return cluster, (min(index, other), max(index, other))
+        return None
+
+    # Every captioned wire between the same two children takes a lane of the
+    # corridor between them: one caption's room, and a port gap more for
+    # each wire beyond the first. Several captioned wires sharing a corridor
+    # sized for one left no spot off the others (the self-hosted CI/CD
+    # example drawn as cards had a wire through a caption nine times there).
+    lanes: dict[tuple[int, tuple[int, int]], int] = {}
+    for link in scene.links:
+        found = pair_of(link) if link.label else None
+        if found is not None:
+            key = (id(found[0]), found[1])
+            lanes[key] = lanes.get(key, 0) + 1
+    lane = float(metrics.router().get("port_gap", 16))
 
     for link in scene.links:
         if not link.label:
@@ -1161,6 +1295,9 @@ def _reserve_caption_room(scene: Scene) -> None:
                 if isinstance(lower, Cluster) and lower.label:
                     lift += math.ceil(scene.style.cluster.label_size)
                 pair = (min(index, other), max(index, other))
+                extra = math.ceil(lane * (lanes.get((id(cluster), pair), 1) - 1))
+                room += extra
+                lift += extra
                 cluster._widen[pair] = max(cluster._widen.get(pair, 0), room)
                 cluster._lift[pair] = max(cluster._lift.get(pair, 0), lift)
             break
@@ -1175,6 +1312,9 @@ def place(scene: Scene) -> Scene:
     style, canvas = scene.style, scene.style.canvas
     _reserve_caption_room(scene)
     sizes = [child.measure(style) for child in scene.root.children]
+    stacked_table = scene.root.flow == "column" and not scene.root.auto
+    if stacked_table and _align_table(scene.root.children, style):
+        sizes = [child.measure(style) for child in scene.root.children]
     # The root's children sit side by side unless the diagram stacked them
     # (``Diagram(direction="down")`` sets the root cluster's flow to column).
     stacked = scene.root.flow == "column"
@@ -1192,10 +1332,23 @@ def place(scene: Scene) -> Scene:
         total_w = sum(w for w, _ in sizes) + sum(across)
         total_h = max((h for _, h in sizes), default=0)
 
+    content_top = canvas.content_top
     if canvas.fit:
         # Tight framing: the canvas is the content plus one margin, so a
         # small diagram does not float in a 1200-wide field.
         scene.width = total_w + canvas.fit_margin * 2
+        block = _title_block(scene, total_w)
+        if block is not None:
+            # The title and description stand above the drawing: the band
+            # above it holds them, and a title wider than a narrow drawing
+            # widens the canvas rather than running off its edge. The band
+            # grows by whole steps of four grid cells, so the drawing moves
+            # down without landing anywhere else on the editor's grid, where
+            # a half cell rounds by parity (``on_grid``) and would nudge
+            # cards against each other and reroute their wires.
+            needed = canvas.fit_margin + block.height + block.gap - content_top
+            content_top += math.ceil(max(0, needed) / (GRID * 4)) * GRID * 4
+            scene.width = max(total_w, math.ceil(block.width)) + canvas.fit_margin * 2
         footer = canvas.fit_margin
         if getattr(scene.theme, "mark", ""):
             # The provider mark has a band of its own below the drawing, so
@@ -1209,17 +1362,18 @@ def place(scene: Scene) -> Scene:
                 footer,
                 canvas.legend_offset + style.mark_height + style.mark_legend_gap + canvas.gap,
             )
-        scene.height = canvas.content_top + total_h + footer
+        scene.height = content_top + total_h + footer
     else:
         scene.width = max(canvas.width, total_w + canvas.margin_x * 2)
         content_h = canvas.content_bottom - canvas.content_top
         scene.height = canvas.height + max(0, total_h - content_h)
 
     content_h = canvas.content_bottom - canvas.content_top
-    # Horizontal centring is on the outermost extent, always.
-    x = (scene.width - total_w) // 2
+    # Horizontal centring is on the outermost extent; a canvas sized to its
+    # content starts the drawing one margin in, under its title.
+    x = canvas.fit_margin if canvas.fit else (scene.width - total_w) // 2
     band_mid = (
-        canvas.content_top + total_h // 2
+        content_top + total_h // 2
         if canvas.fit
         else canvas.content_top + max(content_h, total_h) // 2
     )
@@ -1246,6 +1400,16 @@ def place(scene: Scene) -> Scene:
         _place_child(child, x, band_mid - h // 2, style)
         x += w + ([*across, 0][index])
     return scene
+
+
+def _title_block(scene: Scene, width: float):
+    """The title block a drawing ``width`` wide carries, for the room the
+    layout keeps above it; None when the scene carries none."""
+    if not scene.title_block:
+        return None
+    from .title_block import lay_out
+
+    return lay_out(scene.title, scene.desc, left=0, top=0, width=width)
 
 
 def glyph_square(node: Node, style: Style | None = None) -> tuple[float, float, float]:

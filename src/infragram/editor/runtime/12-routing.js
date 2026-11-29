@@ -20,6 +20,7 @@
     crossCost: Number.isFinite(METRICS.router.cross_cost) ? METRICS.router.cross_cost : 0, // per border crossed of a frame holding neither end
     spread: Number.isFinite(METRICS.router.spread) ? METRICS.router.spread : 8,           // wires on one line drawn this far apart
     spreadMin: Number.isFinite(METRICS.router.spread_min) ? METRICS.router.spread_min : 4, // narrower than this, they stay together
+    portGap: Number.isFinite(METRICS.router.port_gap) ? METRICS.router.port_gap : 16,     // wires sharing a side meet it this far apart
   };
 
   // A frame's borders, as the router sees them: a wire may cross one, but
@@ -153,11 +154,26 @@
     const spanRight = Math.max(start.x, end.x);
     const spanTop = Math.min(start.y, end.y);
     const spanBottom = Math.max(start.y, end.y);
+    // One clearance either side of every border that reaches across the span
+    // between the two points: a wire that has to run between two frames, or
+    // around one, has a lane clear of the borders (routing.py _lanes).
+    // A border's or a fence's lane within a pixel of a lane already laid is
+    // left out: two lanes that close make a step a tidied route drops, and
+    // the run between them slopes.
+    const lay = (lanes, value) => {
+      if ([...lanes].every(lane => Math.abs(value - lane) >= 1)) lanes.add(value);
+    };
+    rails.forEach(rail => {
+      const lanes = rail.axis === 'h' ? ys : xs;
+      const across = rail.axis === 'h' ? rail.lo <= spanRight && rail.hi >= spanLeft : rail.lo <= spanBottom && rail.hi >= spanTop;
+      if (!across) return;
+      [rail.at - ROUTE.clearance, rail.at + ROUTE.clearance].forEach(value => lay(lanes, value));
+    });
     fences.forEach(fence => {
       if (fence.left <= spanRight && fence.right >= spanLeft && fence.top <= spanBottom && fence.bottom >= spanTop) {
         [ROUTE.clearance, 2 * ROUTE.clearance].forEach(gap => {
-          xs.add(fence.left - gap); xs.add(fence.right + gap);
-          ys.add(fence.top - gap); ys.add(fence.bottom + gap);
+          lay(xs, fence.left - gap); lay(xs, fence.right + gap);
+          lay(ys, fence.top - gap); lay(ys, fence.bottom + gap);
         });
       }
     });
@@ -301,7 +317,7 @@
   // the lower lanes. A group stays as it was if a moved wire would enter a
   // box or leave a card along a leg shorter than ROUTE.clearance. A null
   // wire (shaped by hand) is not spread and comes back null.
-  const spreadWires = (wires, boxes, rails) => {
+  const spreadWires = (wires, boxes, rails, captioned = []) => {
     const sign = value => (value > 0) - (value < 0);
     const entered = wire => {
       let count = 0;
@@ -333,7 +349,7 @@
       for (let q = p + 1; q < runs.length; q += 1) {
         const one = runs[p];
         const other = runs[q];
-        if (one[0] === other[0] && one[4] !== other[4] && Math.abs(one[1] - other[1]) < 0.5
+        if (one[0] === other[0] && one[4] !== other[4] && Math.abs(one[1] - other[1]) < ROUTE.spread - 0.5
             && Math.min(one[3], other[3]) - Math.max(one[2], other[2]) > 1) {
           const a = top(p);
           const b = top(q);
@@ -348,24 +364,34 @@
       groups.get(key).push(i);
     });
     for (const members of groups.values()) {
-      const [axis, at] = runs[members[0]];
+      // runs on one line, or on lines closer than a step: about their middle
+      const [axis] = runs[members[0]];
+      const at = (Math.min(...members.map(i => runs[i][1])) + Math.max(...members.map(i => runs[i][1]))) / 2;
       const lo = Math.min(...members.map(i => runs[i][2]));
       const hi = Math.max(...members.map(i => runs[i][3]));
-      let low = at - ROUTE.margin;
-      let high = at + ROUTE.margin;
+      const count = members.length;
+      // the cards either side bound the room hard; the frames' borders are
+      // lines a lane keeps a step off, on either side of them
+      const wide = ROUTE.margin + ROUTE.spread * count;
+      let boxLow = at - wide;
+      let boxHigh = at + wide;
       for (const box of boxes) {
         if (axis === 'v' && box.bottom > lo && box.top < hi) {
-          if (box.right <= at) low = Math.max(low, box.right);
-          else if (box.left >= at) high = Math.min(high, box.left);
+          if (box.right <= at) boxLow = Math.max(boxLow, box.right);
+          else if (box.left >= at) boxHigh = Math.min(boxHigh, box.left);
         } else if (axis === 'h' && box.right > lo && box.left < hi) {
-          if (box.bottom <= at) low = Math.max(low, box.bottom);
-          else if (box.top >= at) high = Math.min(high, box.top);
+          if (box.bottom <= at) boxLow = Math.max(boxLow, box.bottom);
+          else if (box.top >= at) boxHigh = Math.min(boxHigh, box.top);
         }
       }
+      let low = Math.max(boxLow, at - ROUTE.margin);
+      let high = Math.min(boxHigh, at + ROUTE.margin);
       let hugged = false;
       const under = [];
+      const lines = [];
       for (const rail of rails) {
         if (rail.axis === axis && rail.hi > lo && rail.lo < hi) {
+          lines.push(rail.at);
           hugged = hugged || Math.abs(rail.at - at) <= ROUTE.rail;
           if (Math.abs(rail.at - at) < 0.5) under.push(rail.at);
           else if (rail.at < at) low = Math.max(low, rail.at);
@@ -373,14 +399,6 @@
         }
       }
       if (new Set(members.map(i => runs[i][4])).size < 2 && !hugged) continue;
-      // a border right under the run bounds the side with less room
-      for (const line of under) {
-        if (high - at >= at - low) low = Math.max(low, line);
-        else high = Math.min(high, line);
-      }
-      const count = members.length;
-      const step = Math.min(ROUTE.spread, (high - low) / (count + 1));
-      if (step < ROUTE.spreadMin) continue;
       const turn = i => {
         const [, line, , , w, k] = runs[i];
         const wire = out[w];
@@ -388,36 +406,161 @@
           ? sign(wire[k - 1].x - line) + sign(wire[k + 2].x - line)
           : sign(wire[k - 1].y - line) + sign(wire[k + 2].y - line);
       };
-      const ordered = members.slice().sort((a, b) => turn(a) - turn(b) || a - b);
-      const first = at - step * (count - 1) / 2;
-      const last = first + step * (count - 1);
-      let shift = 0;
-      if (first < low + step) shift = low + step - first;
-      else if (last > high - step) shift = high - step - last;
-      const moved = new Map();
-      let fits = true;
-      ordered.forEach((i, j) => {
-        const [, , , , w, k] = runs[i];
-        const wire = moved.get(w) || out[w].map(point => ({x: point.x, y: point.y}));
-        const place = first + step * j + shift;
-        for (const n of [k, k + 1]) {
-          wire[n] = axis === 'v' ? {x: place, y: wire[n].y} : {x: wire[n].x, y: place};
+      // of the wires that turn the same way, one with a caption takes the
+      // outer lane, where its caption has room off the others (routing.py
+      // lane_order)
+      const outer = i => (captioned[runs[i][4]] ? Math.sign(turn(i)) : 0);
+      // runs on lines of their own keep their order
+      const ordered = members.slice().sort((a, b) => runs[a][1] - runs[b][1] || turn(a) - turn(b) || outer(a) - outer(b) || a - b);
+      // The group's wires with their runs on places, or null when a moved
+      // wire would enter a box, cross more borders than it did, or leave a
+      // card along a leg shorter than ROUTE.clearance.
+      const lay = places => {
+        const moved = new Map();
+        ordered.forEach((i, j) => {
+          const [, , , , w, k] = runs[i];
+          const wire = moved.get(w) || out[w].map(point => ({x: point.x, y: point.y}));
+          for (const n of [k, k + 1]) {
+            wire[n] = axis === 'v' ? {x: places[j], y: wire[n].y} : {x: wire[n].x, y: places[j]};
+          }
+          moved.set(w, wire);
+        });
+        for (const [w, wire] of moved) {
+          const was = out[w];
+          const ends = [[wire[0], wire[1], was[0], was[1]],
+            [wire[wire.length - 1], wire[wire.length - 2], was[was.length - 1], was[was.length - 2]]];
+          for (const [a, b, c, d] of ends) {
+            if (Math.abs(b.x - a.x) + Math.abs(b.y - a.y) < ROUTE.clearance
+                || sign(b.x - a.x) !== sign(d.x - c.x) || sign(b.y - a.y) !== sign(d.y - c.y)) return null;
+          }
+          if (entered(wire) > entered(was)) return null;
+          if (bordersCrossed(wire, rails) > bordersCrossed(was, rails)) return null;
         }
-        moved.set(w, wire);
-      });
-      for (const [w, wire] of moved) {
-        const was = out[w];
-        const ends = [[wire[0], wire[1], was[0], was[1]],
-          [wire[wire.length - 1], wire[wire.length - 2], was[was.length - 1], was[was.length - 2]]];
-        for (const [a, b, c, d] of ends) {
-          if (Math.abs(b.x - a.x) + Math.abs(b.y - a.y) < ROUTE.clearance
-              || sign(b.x - a.x) !== sign(d.x - c.x) || sign(b.y - a.y) !== sign(d.y - c.y)) fits = false;
-        }
-        if (entered(wire) > entered(was)) fits = false;
+        return moved;
+      };
+      // First the full step, every lane a step off each border, the group
+      // kept together nearest where it ran: across a border if the room is
+      // there (routing.py spread).
+      let laid = null;
+      const gap = ROUTE.spread;
+      const width = gap * (count - 1);
+      let free = [[boxLow + gap, boxHigh - gap]];
+      for (const line of lines.slice().sort((a, b) => a - b)) {
+        free = free.flatMap(([a, b]) => [[a, Math.min(b, line - gap)], [Math.max(a, line + gap), b]])
+          .filter(piece => piece[1] - piece[0] >= -1e-9);
       }
-      if (fits) moved.forEach((wire, w) => { out[w] = wire; });
+      let best = null;
+      for (const [a, b] of free) {
+        if (b - a + 1e-9 < width) continue;
+        const centre = Math.min(Math.max(at, a + width / 2), b - width / 2);
+        if (best === null || Math.abs(centre - at) < Math.abs(best - at)) best = centre;
+      }
+      if (best !== null) {
+        const first = best - width / 2;
+        laid = lay(ordered.map((_, j) => first + gap * j));
+      }
+      if (laid === null) {
+        // Else the room the borders leave about the line, the step narrowed
+        // to fit it, never under ROUTE.spreadMin.
+        for (const line of under) {
+          if (high - at >= at - low) low = Math.max(low, line);
+          else high = Math.min(high, line);
+        }
+        const step = Math.min(gap, (high - low) / (count + 1));
+        if (step < ROUTE.spreadMin) continue;
+        const first = at - step * (count - 1) / 2;
+        const last = first + step * (count - 1);
+        let shift = 0;
+        if (first < low + step) shift = low + step - first;
+        else if (last > high - step) shift = high - step - last;
+        laid = lay(ordered.map((_, j) => first + step * j + shift));
+      }
+      if (laid !== null) laid.forEach((wire, w) => { out[w] = wire; });
     }
     return out.map(wire => (wire ? tidyCorners(wire) : null));
+  };
+
+  // A searched route with its end jogs eased (routing.py ease_jogs). Where a
+  // route's end leg is shorter than router.jog and the run after it is
+  // sideways with the next leg going on the same way (a Z), the run is slid
+  // along the end leg's axis, every router.grid px between a stub off either
+  // end of the Z, to where it keeps farthest from the borders it runs along
+  // (rails parallel to it over its span) and from the card it leaves,
+  // counted up to a stub away, and of those nearest the Z's middle; never
+  // where a moved segment enters a box or the Z runs farther along a border
+  // than it did. The start is eased first, then the end.
+  const easeJogs = (points, boxes, rails) => {
+    const jog = Number.isFinite(METRICS.router.jog) ? METRICS.router.jog : 32;
+    const grid = Number.isFinite(METRICS.router.grid) ? METRICS.router.grid : 4;
+    let pts = points.slice();
+    for (const end of [0, 1]) {
+      if (pts.length < 4) break;
+      let seq = end === 0 ? pts : pts.slice().reverse();
+      const [p0, p1, p2, p3] = seq;
+      const upright = Math.abs(p0.x - p1.x) < 0.01 && Math.abs(p2.x - p3.x) < 0.01 && Math.abs(p1.y - p2.y) < 0.01;
+      const level = Math.abs(p0.y - p1.y) < 0.01 && Math.abs(p2.y - p3.y) < 0.01 && Math.abs(p1.x - p2.x) < 0.01;
+      if (!(upright || level)) continue;
+      const [a0, a1, a3] = upright ? [p0.y, p1.y, p3.y] : [p0.x, p1.x, p3.x];
+      const lead = a1 - a0;
+      const follow = a3 - (upright ? p2.y : p2.x);
+      if (!(Math.abs(lead) < jog && lead * follow > 0)) continue;
+      const way = lead > 0 ? 1 : -1;
+      const low = a0 + way * ROUTE.stub;
+      const high = a3 - way * ROUTE.stub;
+      if ((high - low) * way < 0) continue;
+      const across = upright ? [Math.min(p1.x, p2.x), Math.max(p1.x, p2.x)] : [Math.min(p1.y, p2.y), Math.max(p1.y, p2.y)];
+      // the borders the run lies along, and the card its end leg leaves
+      const lines = [...rails.filter(rail => rail.axis === (upright ? 'h' : 'v') && rail.lo < across[1] && rail.hi > across[0])
+        .map(rail => rail.at), a0];
+      const room = value => Math.min(ROUTE.stub, ...lines.map(line => Math.abs(value - line)));
+      const place = value => (upright
+        ? [p0, {x: p1.x, y: value}, {x: p2.x, y: value}, p3]
+        : [p0, {x: value, y: p1.y}, {x: value, y: p2.y}, p3]);
+      // how far the Z runs along a border: never farther than it did
+      const along = corners => corners.slice(1).reduce((sum, point, index) => sum + railRun(rails, corners[index], point), 0);
+      const wasAlong = along([p0, p1, p2, p3]);
+      const clear = corners => along(corners) <= wasAlong + 0.01 && !corners.some((point, index) => index > 0
+        && boxes.some(box => segmentBlocked(box, corners[index - 1], point)));
+      const middle = (a0 + a3) / 2;
+      let best = a1;
+      let bestRoom = room(a1);
+      const steps = Math.trunc(Math.abs(high - low) / grid);
+      for (let k = 0; k <= steps; k += 1) {
+        const value = low + way * grid * k;
+        const here = room(value);
+        if (here < bestRoom || (here === bestRoom && Math.abs(value - middle) >= Math.abs(best - middle))) continue;
+        if (clear(place(value))) {
+          best = value;
+          bestRoom = here;
+        }
+      }
+      if (best !== a1) {
+        seq = [...place(best), ...seq.slice(4)];
+        pts = end === 0 ? seq : seq.slice().reverse();
+      }
+    }
+    return pts;
+  };
+
+  // How many times a wire crosses a border: a segment across a rail's line,
+  // strictly within the rail's stretch and past the segment's ends
+  // (routing.py _borders_crossed).
+  const bordersCrossed = (wire, rails) => {
+    let count = 0;
+    for (let k = 0; k + 1 < wire.length; k += 1) {
+      const a = wire[k];
+      const b = wire[k + 1];
+      if (Math.abs(a.y - b.y) < 0.01) {
+        const lo = Math.min(a.x, b.x);
+        const hi = Math.max(a.x, b.x);
+        for (const rail of rails) if (rail.axis === 'v' && lo < rail.at && rail.at < hi && rail.lo < a.y && a.y < rail.hi) count += 1;
+      } else if (Math.abs(a.x - b.x) < 0.01) {
+        const lo = Math.min(a.y, b.y);
+        const hi = Math.max(a.y, b.y);
+        for (const rail of rails) if (rail.axis === 'h' && lo < rail.at && rail.at < hi && rail.lo < a.x && a.x < rail.hi) count += 1;
+      }
+    }
+    return count;
   };
 
   // Drop repeats, then collapse runs that continue along one axis.
@@ -455,7 +598,7 @@
     const label = boundary.labelCase === 'upper'
       ? String(boundary.name || '').toLocaleUpperCase() : String(boundary.name || '');
     if (!label) return null;
-    const labelSize = boundary.labelSize || 10;
+    const labelSize = boundary.labelSize || FRAME.labelSize;
     const tab = boundary.tab || FRAME.tab;
     // One formula with ClusterStyle.title_width, on the numbers both
     // renderers read: max(label_min, characters * size * label_advance +
@@ -538,10 +681,9 @@
     if (drag?.type === 'node' && (drag.nodePositions?.[item.edge.source] || drag.nodePositions?.[item.edge.target])) {
       return finish(simple);
     }
-    const pinned = Array.isArray(item.edge.waypoints) && item.edge.waypoints.length;
-    const manual = pinned
+    const manual = Array.isArray(item.edge.waypoints) && item.edge.waypoints.length
       ? item.edge.waypoints.filter(point => Number.isFinite(point?.x) && Number.isFinite(point?.y))
-      : laneCorner(item.sourcePoint, item.targetPoint, parallelLane(item));
+      : null;
     if (manual && manual.length) {
       // The cards a bent wire must still miss: everything but its own two.
       const between = [
@@ -553,21 +695,12 @@
         item.sourcePort, item.targetPort, manual,
         (a, b) => between.some(box => segmentBlocked(box, a, b)));
       const corners = tidyCorners(seatEnds(item, item, bent));
-      // An automatic parallel lane is only a preference: if its elbows
-      // cross an obstacle, use the normal search and lane spreading below.
-      // Explicit waypoints stay pinned and the picture checker judges them.
-      const fences = pinned ? [] : fenceBoxes(routeContext.frames, item.source, item.target);
-      const clear = pinned || !corners.some((point, index) => index > 0
-        && (between.some(box => segmentBlocked(box, corners[index - 1], point))
-          || railRun(routeContext.rails, corners[index - 1], point) >= ROUTE.railRun
-          || fenceCrossings(fences, corners[index - 1], point)));
-      if (clear) {
-        item.shaped = true;
-        item.plainRoute = false;
-        item.routeCorners = corners;
-        item.rawCorners = null;
-        return finish(roundedPath(corners, heads, bend) || simple);
-      }
+      // Pinned waypoints are the author's: the picture checker judges them.
+      item.shaped = true;
+      item.plainRoute = false;
+      item.routeCorners = corners;
+      item.rawCorners = null;
+      return finish(roundedPath(corners, heads, bend) || simple);
     }
     // What is cached is a drawn path, so everything that draws it belongs in
     // the key: move a card and the ends change, restyle a wire and its heads
@@ -576,7 +709,7 @@
     const cacheKey = [item.edge.id, item.sourcePoint.x, item.sourcePoint.y,
       item.targetPoint.x, item.targetPoint.y, item.sourcePort, item.targetPort,
       edgeArrow(item.edge), edgeCorners(item.edge), edgeDirection(item.edge),
-      Number(item.edge.style?.width) || item.edge.width || 1.4].join('|');
+      Number(item.edge.style?.width) || item.edge.width || WIRE_WIDTH].join('|');
     item.shaped = false;
     item.routeKey = cacheKey;
     // A route may have moved the wire's ends to other sides of its cards, so
@@ -667,7 +800,7 @@
           const near = nearestObstacles(a, b, boxes);
           const found = routeCorners(a, b, near === boxes ? boxes : [...near, ...own], walls, searchedRails, fences)
             || (near === boxes ? null : routeCorners(a, b, boxes, walls, searchedRails, fences));
-          return found ? tidyCorners([start, ...found, end]) : null;
+          return found ? tidyCorners(easeJogs(tidyCorners([start, ...found, end]), boxes, searchedRails)) : null;
         };
         corners = routeSides(item.sourcePoint, item.sourcePort, item.targetPoint, item.targetPort);
         if (!corners) {
@@ -675,20 +808,32 @@
           // author left on auto, horizontal pairs first because they read
           // best, and keep the first pair that routes clear. A side is never
           // paired with itself: that wire would wrap around the node.
+          // A wire inferredSides turned off facing sides too close to hold
+          // its head goes back to those first, before it tries a detour;
+          // every other wire tries them in this order (builders/render.py
+          // _other_facing and _turned).
           const sides = ['right', 'left', 'bottom', 'top'];
           const sourceSides = item.edge.sourcePort === 'auto' ? sides : [item.sourcePort];
           const targetSides = item.edge.targetPort === 'auto' ? sides : [item.targetPort];
-          outer: for (const out of sourceSides) {
-            for (const into of targetSides) {
-              if ((out === item.sourcePort && into === item.targetPort) || out === into) continue;
-              const start = out === item.sourcePort ? item.sourcePoint : portPoint(item.source, out);
-              const end = into === item.targetPort ? item.targetPoint : portPoint(item.target, into);
-              const found = routeSides(start, out, end, into);
-              if (found) {
-                corners = found;
-                Object.assign(ends, {sourcePoint: start, targetPoint: end, sourcePort: out, targetPort: into});
-                break outer;
-              }
+          const pairs = sourceSides.flatMap(out => targetSides.map(into => [out, into]))
+            .filter(([out, into]) => !(out === item.sourcePort && into === item.targetPort) && out !== into);
+          const centre = node => ({x: node.x + node.width / 2, y: node.y + node.height / 2});
+          const [from, to] = [centre(item.source), centre(item.target)];
+          const other = ['left', 'right'].includes(item.sourcePort)
+            ? (to.y - from.y >= 0 ? ['bottom', 'top'] : ['top', 'bottom'])
+            : (to.x - from.x >= 0 ? ['right', 'left'] : ['left', 'right']);
+          const turned = (Math.abs(to.x - from.x) >= Math.abs(to.y - from.y))
+            !== ['left', 'right'].includes(item.sourcePort);
+          const first = pairs.findIndex(([out, into]) => out === other[0] && into === other[1]);
+          if (turned && first > 0) pairs.unshift(...pairs.splice(first, 1));
+          for (const [out, into] of pairs) {
+            const start = out === item.sourcePort ? item.sourcePoint : portPoint(item.source, out);
+            const end = into === item.targetPort ? item.targetPoint : portPoint(item.target, into);
+            const found = routeSides(start, out, end, into);
+            if (found) {
+              corners = found;
+              Object.assign(ends, {sourcePoint: start, targetPoint: end, sourcePort: out, targetPort: into});
+              break;
             }
           }
         }
@@ -719,7 +864,7 @@
         .filter(Boolean)
         .map(box => inflated(box, 0)),
     ];
-    const spread = spreadWires(wires, boxes, routeContext.rails);
+    const spread = spreadWires(wires, boxes, routeContext.rails, edges.map(item => Boolean(item.edge.label)));
     edges.forEach((item, index) => {
       const corners = spread[index];
       const was = wires[index];
@@ -783,29 +928,6 @@
   const STUB_OUT = {
     left: {x: -1, y: 0}, right: {x: 1, y: 0}, top: {x: 0, y: -1}, bottom: {x: 0, y: 1},
   };
-  // Wires that join the same two components share both anchors -- a side
-  // has one connection point -- so they would draw one on top of
-  // another. Each takes a lane of its own through the middle instead, which
-  // is a bend the router puts there rather than the reader.
-  const parallelLane = item => {
-    const pair = [item.edge.source, item.edge.target].sort().join('\u0000');
-    // Only the wires actually drawn share the lanes; one whose layer is hidden
-    // is not there to be drawn on top of, and the static renderer counts the
-    // same way (it is given the links it built).
-    const siblings = state.edges.filter(edge => [edge.source, edge.target].sort().join('\u0000') === pair
-      && nodeIsVisible(nodeById(edge.source)) && nodeIsVisible(nodeById(edge.target)));
-    if (siblings.length < 2) return 0;
-    const index = siblings.findIndex(edge => edge.id === item.edge.id);
-    return (index - (siblings.length - 1) / 2) * METRICS.router.lane;
-  };
-  const laneCorner = (start, end, offset) => {
-    if (!offset) return [];
-    const middle = {x: (start.x + end.x) / 2, y: (start.y + end.y) / 2};
-    return Math.abs(end.x - start.x) >= Math.abs(end.y - start.y)
-      ? [{x: middle.x, y: middle.y + offset}]
-      : [{x: middle.x + offset, y: middle.y}];
-  };
-
   const bentCorners = (start, end, sourcePort, targetPort, points, blocked = () => false) => {
     const stub = METRICS.router.stub;
     const away = STUB_OUT[sourcePort] || STUB_OUT.right;
@@ -855,11 +977,15 @@
   };
 
   // Crossings alter only the final ink, after routing, lanes and captions.
-  // Horizontal wires hop upward; a transparent mask separates the vertical
-  // wire at the arc's crown. builders/crossings.py follows the same policy.
-  const crossingStyle = () => (
-    (state.canvas.crossings || generatedState.canvas.crossings) === 'bridge' ? 'bridge' : 'plain'
-  );
+  // gap, the house default: the wire drawn later breaks either side of the
+  // earlier one (a line jump, as draw.io's jumpStyle=gap). bridge: horizontal
+  // wires hop upward; a transparent mask separates the vertical wire at the
+  // arc's crown. builders/crossings.py follows the same policy.
+  const CROSSING_STYLES = ['gap', 'bridge', 'plain'];
+  const crossingStyle = () => {
+    const chosen = state.canvas.crossings || generatedState.canvas.crossings;
+    return CROSSING_STYLES.includes(chosen) ? chosen : 'gap';
+  };
   const crossingSegments = (path, wire) => {
     if ([...(path.match(/[A-Za-z]/g) || [])].some(letter => !'MLQHVeE'.includes(letter))) return [];
     let point = [0, 0];
@@ -876,7 +1002,60 @@
     }
     return segments;
   };
-  const crossingPlan = (wires, obstacles = []) => {
+  // A gap at every strict interior crossing of a level and an upright run of
+  // two wires, in the wire drawn later (the higher index): its stroke masked
+  // router.crossing_gap px either side of the earlier wire's stroke. Only
+  // where the gap clears the broken run's ends by a pixel -- by an
+  // arrowhead's shaft more at either end of the wire, where it meets a card
+  // -- and the earlier wire runs on past it: a wire that ends on another, or
+  // turns where it meets it, is a junction (builders/crossings.py gap_plan).
+  const gapPlan = wires => {
+    const gap = Number(METRICS.router.crossing_gap);
+    const shaft = Number(ARROWHEADS.shaft);
+    const segments = wires.flatMap(([path], index) => crossingSegments(path, index));
+    const ends = new Map();
+    segments.forEach(segment => {
+      const [first] = ends.get(segment.wire) || [segment];
+      ends.set(segment.wire, [first, segment]);
+    });
+    const meetsCard = (segment, value, along) => {
+      const [first, last] = ends.get(segment.wire);
+      if (segment === first && Math.abs(first.a[along] - value) < 0.01) return true;
+      return segment === last && Math.abs(last.b[along] - value) < 0.01;
+    };
+    const horizontal = segments.filter(segment => segment.a[1] === segment.b[1]);
+    const vertical = segments.filter(segment => segment.a[0] === segment.b[0]);
+    const masks = new Map(), counts = new Map();
+    for (const h of horizontal) {
+      for (const v of vertical) {
+        if (h.wire === v.wire) continue;
+        const x = v.a[0], y = h.a[1];
+        const [broken, over] = h.wire > v.wire ? [h, v] : [v, h];
+        const along = broken === h ? 0 : 1;
+        const at = [x, y][along];
+        const reach = wires[over.wire][1] / 2 + gap;
+        const low = Math.min(broken.a[along], broken.b[along]);
+        const high = Math.max(broken.a[along], broken.b[along]);
+        const nearLow = reach + 1 + (meetsCard(broken, low, along) ? shaft : 0);
+        const nearHigh = reach + 1 + (meetsCard(broken, high, along) ? shaft : 0);
+        if (!(low + nearLow < at && at < high - nearHigh)) continue;
+        const across = 1 - along;
+        const crossAt = [x, y][across];
+        const side = wires[broken.wire][1] / 2 + 1;
+        if (!(Math.min(over.a[across], over.b[across]) + side < crossAt
+          && crossAt < Math.max(over.a[across], over.b[across]) - side)) continue;
+        const rect = broken === h
+          ? [x - reach, y - side, 2 * reach, 2 * side]
+          : [x - side, y - reach, 2 * side, 2 * reach];
+        if (!masks.has(broken.wire)) masks.set(broken.wire, []);
+        masks.get(broken.wire).push(rect);
+        counts.set(broken.wire, (counts.get(broken.wire) || 0) + 1);
+      }
+    }
+    return {paths: wires.map(([path]) => path), masks, counts};
+  };
+  const crossingPlan = (wires, obstacles = [], style = 'bridge') => {
+    if (style === 'gap') return gapPlan(wires);
     const radius = METRICS.router.crossing_radius;
     const padding = METRICS.router.crossing_clearance;
     const segments = wires.flatMap(([path], index) => crossingSegments(path, index));
@@ -931,14 +1110,15 @@
   const applyCrossings = items => {
     defs.querySelectorAll('[data-crossing-mask]').forEach(mask => mask.remove());
     // A full draw already put down plain paths; Plain adds no extra work.
-    if (crossingStyle() !== 'bridge') return;
+    const style = crossingStyle();
+    if (style === 'plain') return;
     const paths = items.map(item => connectorPath(item));
-    const obstacles = state.nodes.filter(nodeIsVisible).flatMap(ownBoxes);
+    const obstacles = style === 'gap' ? [] : state.nodes.filter(nodeIsVisible).flatMap(ownBoxes);
     state.boundaries.filter(boundaryIsVisible).forEach(boundary => {
       [boundaryLabelBox(boundary), boundaryBadgeBox(boundary)].filter(Boolean)
         .forEach(box => obstacles.push(inflated(box,0)));
     });
-    const matrix = diagram.getCTM();
+    const matrix = style === 'gap' ? null : diagram.getCTM();
     if (matrix) {
       const inverse = matrix.inverse();
       diagram.querySelectorAll('[data-edge-label]').forEach(element => {
@@ -951,7 +1131,7 @@
       });
     }
     const plan = crossingPlan(items.map((item,index) => [paths[index],
-      Number(item.edge.style?.width) || item.edge.width || 1.4]), obstacles);
+      Number(item.edge.style?.width) || item.edge.width || WIRE_WIDTH]), obstacles, style);
     items.forEach((item,index) => {
       const id = CSS.escape(item.edge.id);
       const wire = diagram.querySelector(`[data-graph-edge][data-edge-id="${id}"]`);
@@ -965,7 +1145,10 @@
       if (plan.counts.has(index)) wire.dataset.crossingCount = String(plan.counts.get(index));
       if (plan.masks.has(index)) {
         const maskId = `infragram-crossing-${index}`;
-        const circles = plan.masks.get(index).map(([x,y,r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#000"/>`).join('');
+        // a bridge's underpass is a circle, a gap a rectangle across the wire
+        const circles = plan.masks.get(index).map(shape => (shape.length === 3
+          ? `<circle cx="${shape[0]}" cy="${shape[1]}" r="${shape[2]}" fill="#000"/>`
+          : `<rect x="${shape[0]}" y="${shape[1]}" width="${shape[2]}" height="${shape[3]}" fill="#000"/>`)).join('');
         defs.insertAdjacentHTML('beforeend', `<mask data-crossing-mask id="${maskId}" maskUnits="userSpaceOnUse" x="0" y="0" width="${state.canvas.width}" height="${state.canvas.height}" style="mask-type:luminance"><rect width="${state.canvas.width}" height="${state.canvas.height}" fill="#fff"/>${circles}</mask>`);
         wire.setAttribute('mask',`url(#${maskId})`);
       }

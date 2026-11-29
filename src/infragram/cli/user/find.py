@@ -1,4 +1,4 @@
-"""``infragram find``: which class to import for a component, by the words an
+"""``infragram-azure find``: which class to import for a component, by the words an
 architect uses ("s3", "aks", "load balancer", "vpc"), best match first.
 
 The same search answers the MCP server's ``find_components``
@@ -27,7 +27,7 @@ DEFAULT_LIMIT = 20
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="infragram find",
+        prog="infragram-azure find",
         description="Find the node and frame classes a diagram file imports, by words in their "
         "name, service, icon or the names architects use for them; best match first. The "
         "patterns that match (infragram.patterns: MultiAZ, Guardrails, DirectConnectUplink, "

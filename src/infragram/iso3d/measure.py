@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import base64
 
-from ..catalog.ink import EDGE_LEVELS, EDGE_LINES, EDGE_NONE, SIDES
+from ..catalog.ink import DARK_PART, EDGE_LEVELS, EDGE_LINES, EDGE_NONE, SIDES
 
 SIZE = 128  # raster size per icon; insets are stored as fractions of it
 ALPHA = 64  # a pixel counts as ink above this alpha
@@ -111,20 +111,25 @@ async (entries) => {
     // How dark the artwork is: the mean relative luminance of its opaque
     // pixels. Artwork below DARK_INK (catalog/ink.py) cannot hold 3:1
     // against a dark canvas, and both renderers draw it light there.
-    let total = 0, lit = 0;
+    // And how much of it is a dark part: the share of its opaque pixels whose
+    // luma, on the encoded values, is at most DARK_PART (catalog/ink.py) --
+    // the test the renderers' dark-parts filter applies pixel by pixel.
+    let total = 0, lit = 0, shade = 0;
     const linear = (value) => { const c = value / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
     for (let i = 0; i < data.length; i += 4) {
       if (data[i + 3] <= alpha) continue;
       total += 0.2126 * linear(data[i]) + 0.7152 * linear(data[i + 1]) + 0.0722 * linear(data[i + 2]);
+      if ((0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255 <= DARK_PART_LUMA) shade += 1;
       lit += 1;
     }
     const result = Object.values(edges).every(side => side.every(depth => depth === -1)) ? null : edges;
     if (result && lit) result.tone = Math.round((total / lit) * 1000) / 1000;
+    if (result && lit) result.parts = Math.round((shade / lit) * 1000) / 1000;
     out[key] = result;
   }
   return out;
 }
-"""
+""".replace("DARK_PART_LUMA", f"{DARK_PART:g}")
 
 
 def summarise(edges: dict[str, list[int]]) -> tuple[list[float], str]:

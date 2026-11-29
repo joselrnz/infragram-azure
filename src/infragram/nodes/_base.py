@@ -343,8 +343,30 @@ class Element(TopologyElement):
         self.attributes["shape"] = name
         return self
 
+    def state(self, name: str) -> Element:
+        """Say whether this component is serving: ``live`` (the default),
+        ``standby`` (running, taking no traffic: a warm copy, a replica) or
+        ``off`` (there, but not running until something starts it). A
+        standby or off component's artwork is drawn faint, its name at full
+        strength; ``Diagram(legend=[("state:off", "off until failover")])``
+        says what each means."""
+        from ..builders.metrics import STATES
+
+        if name not in STATES:
+            raise ValueError(f"{self.name!r}: state is one of {', '.join(STATES)}, not {name!r}")
+        if name == "live":
+            self.attributes.pop("state", None)
+        else:
+            self.attributes["state"] = name
+        return self
+
     def section(
-        self, title: str = "", *lines: str, tone: str = "", beside: bool = False
+        self,
+        title: str = "",
+        *lines: str,
+        tone: str = "",
+        beside: bool = False,
+        meter: tuple[int, int] | None = None,
     ) -> Element:
         """Add a compartment under the box's name: a title and lines, on a
         tone of its own if given. ``beside=True`` stands it beside the one
@@ -354,18 +376,25 @@ class Element(TopologyElement):
             lb.section("Gateway backends", "health-checked targets", tone="private", beside=True)
             lb.section("Direct origin access must fail", tone="blocker")
 
+        ``meter=(2, 5)`` adds a value on a scale under the lines, drawn as
+        dots, the first two of five filled: a cost, a risk, a maturity::
+
+            box.section("Cost", meter=(2, 5))
+
         The box grows to what it carries, and draws so in the editor and in
         every export.
         """
-        from ..builders.panels import BOXED, check_tone
+        from ..builders.panels import BOXED, check_meter, check_tone
 
         if self.attributes.get("shape", "rect") not in BOXED:
             raise ValueError(f"{self.name!r}: a {self.attributes['shape']} carries no compartments")
-        if not title and not lines:
-            raise ValueError(f"{self.name!r}: a compartment needs a title or a line")
-        cell = {"title": str(title), "lines": [str(line) for line in lines]}
+        if not title and not lines and meter is None:
+            raise ValueError(f"{self.name!r}: a compartment needs a title, a line or a meter")
+        cell: dict[str, Any] = {"title": str(title), "lines": [str(line) for line in lines]}
         if tone:
             cell["tone"] = check_tone(tone, repr(self.name))
+        if meter is not None:
+            cell["meter"] = list(check_meter(tuple(meter), repr(self.name)) or ())
         rows = self.attributes.setdefault("sections", [])
         if beside and rows:
             rows[-1].append(cell)

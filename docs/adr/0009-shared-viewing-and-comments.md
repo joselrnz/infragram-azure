@@ -15,13 +15,13 @@ What Infragram is today constrains the answer (ADR 0003):
 
 - An exported page is one HTML file. It carries its editor, libraries, fonts
   and document (`<script id="infragram-project">`), works from `file://`, and
-  loads nothing remote. `infragram check` fails a page that does.
+  loads nothing remote. `infragram-azure check` fails a page that does.
 - The editor keeps its working copy in the browser's local storage, under the
   document's slug. Nothing is sent anywhere.
 - Every card, frame and wire has an id. An id survives a rename in the editor.
   A Python diagram derives an id from the name unless it passes `id=`, so
   renaming the card in the Python file changes its id.
-- A document is a file in a repository, and `infragram diff` already draws what
+- A document is a file in a repository, and `infragram-azure diff` already draws what
   changed between two versions of it.
 
 ## The questions, and the options for each
@@ -70,7 +70,7 @@ Take A and B together, and leave C out.
 
 - Comments are data in a file: `<slug>.comments.json`, versioned, beside the
   `.infragram.json`. `export:project` carries the file into the page, as it
-  carries the document, and `infragram check` validates it.
+  carries the document, and `infragram-azure check` validates it.
 - Viewing is a static page. A CI job exports the page and publishes it to
   Pages, and the link is the shared copy.
 - Writing a comment happens in the page: it is kept locally, then

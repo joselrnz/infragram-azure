@@ -663,8 +663,10 @@ def generate_images(inventory: dict, providers, payload) -> list[Path]:
                     x, y, row_height = origin, y + row_height + gap, 0
                 px = int((x - origin + PNG_CONTENT_MARGIN - 3) * 4)
                 py = int((y - origin + PNG_CONTENT_MARGIN - 3) * 4)
+                # the tab and 1 px past it, not the title: a title beside a narrow
+                # glyph starts as little as 2 px after the tab (frame_style.title_pull)
                 tiles.append(
-                    (display[group], component, sheet.crop((px, py, px + 27 * 4, py + 27 * 4)))
+                    (display[group], component, sheet.crop((px, py, px + 24 * 4, py + 27 * 4)))
                 )
                 x += 560
                 row_height = max(row_height, height)

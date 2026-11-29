@@ -28,7 +28,7 @@ The MIT license is reproduced in full at https://github.com/primer/octicons/blob
 
 - **License:** CC0 1.0 Universal (Public Domain Dedication)
 - **Upstream:** https://github.com/simple-icons/simple-icons
-- **Used in:** filled brand silhouettes in `skills/infragram-azure/references/primitive-icons.md` and `skills/infragram-azure/assets/icons.html` (DigitalOcean, Kubernetes, Google Cloud, PostgreSQL, Nginx, Gitea, Keycloak, MinIO, Apache NiFi, Apache Airflow, Trino, Apache Superset, Jupyter, Python, R, and the self-hosted platform marks listed under "Self-hosted platforms" in the same gallery: Pi-hole, AdGuard Home, WireGuard, OpenVPN, Authelia, authentik, Vaultwarden, Portainer, Rancher, Longhorn, Forgejo, Salt, Rundeck, TrueNAS, Home Assistant, Mattermost, Rocket.Chat, Matrix, Jitsi, Coder, Syncthing, Paperless-ngx, BookStack, Wiki.js, GitBook, Elasticsearch, Kibana, Logstash, OpenSearch, Icinga, Checkmk, Uptime Kuma, Netdata, Nginx Proxy Manager, QEMU, VirtualBox, Nutanix, Veeam, BorgBackup, Talend, Apache Hadoop, Apache Spark, Snowflake, Cloudera, Teradata, MicroStrategy, Qlik, SAP, and the network and hardware vendor marks Cisco, Juniper Networks, Fortinet, Palo Alto Networks, Ubiquiti, F5, SonicWall, NETGEAR, TP-Link, Huawei, Dell, Supermicro, and the enterprise platform marks Red Hat, Red Hat OpenShift, SUSE, openSUSE, Rocky Linux, AlmaLinux, FreeBSD, Fedora, Citrix, NetApp, Hitachi, Veritas, Okta, Auth0, Qualys, Fastly, Atlassian, Jira, Confluence, Bitbucket, Zoom, Asterisk, HashiCorp, Vagrant, Packer, Chef, Octopus Deploy, Sonatype, Podman, Helm, ownCloud, Seafile, openmediavault, Unraid, Synology, QNAP, Timescale, MQTT, PagerDuty, Opsgenie, Wireshark, Kali Linux, Snort, Apache CloudStack, OpenNebula, HP, Intel, Roundcube, and the second platform batch 1Password, Airbyte, Alpine Linux, AnyDesk, Apache Guacamole, Apache Parquet, Apache Pulsar, ArangoDB, Arch Linux, Arduino, Backstage, BigBlueButton, Burp Suite, Camunda, Dependabot, Dovecot, Drupal, ERPNext, ESPHome, Falco, Fluent Bit, Frigate, Gitpod, GraphQL, HubSpot, Jellyfin, KeePassXC, LangChain, Lenovo, Meilisearch, Metasploit, Milvus, n8n, NixOS, Node-RED, NVIDIA, Odoo, Ollama, OpenBSD, openHAB, OpenWrt, Parrot Security, Raspberry Pi, rclone, Renovate, Rook, RustDesk, ScyllaDB, Shopify, Snyk, SonarQube Server, strongSwan, Sumo Logic, Tailscale, Talos Linux, TeamViewer, Thunderbird, TiDB, VictoriaMetrics, VirusTotal, Vitess, WebAssembly, WooCommerce, Yubico, Zapier, Zendesk, ZeroTier, Zigbee, macOS). Each mark remains its owner's trademark; its presence is a drawing capability, not an endorsement.
+- **Used in:** filled brand silhouettes in `skills/infragram-azure/references/primitive-icons.md` and `skills/infragram-azure/assets/icons.html` (DigitalOcean, Kubernetes, Google Cloud, PostgreSQL, Nginx, Gitea, Keycloak, MinIO, Apache NiFi, Apache Airflow, Trino, Apache Superset, Jupyter, Python, R, and the self-hosted platform marks listed under "Self-hosted platforms" in the same gallery: Pi-hole, AdGuard Home, WireGuard, OpenVPN, Authelia, authentik, Vaultwarden, Portainer, Rancher, Longhorn, Forgejo, Salt, Rundeck, TrueNAS, Home Assistant, Mattermost, Rocket.Chat, Matrix, Jitsi, Coder, Syncthing, Paperless-ngx, BookStack, Wiki.js, GitBook, Elasticsearch, Kibana, Logstash, OpenSearch, Icinga, Checkmk, Uptime Kuma, Netdata, Nginx Proxy Manager, QEMU, VirtualBox, Nutanix, Veeam, BorgBackup, Talend, Apache Hadoop, Apache Spark, Snowflake, Cloudera, Teradata, MicroStrategy, Qlik, SAP, and the network and hardware vendor marks Cisco, Juniper Networks, Fortinet, Palo Alto Networks, Ubiquiti, F5, SonicWall, NETGEAR, TP-Link, Huawei, Dell, Supermicro, and the enterprise platform marks Red Hat, Red Hat OpenShift, SUSE, openSUSE, Rocky Linux, AlmaLinux, FreeBSD, Fedora, Citrix, NetApp, Hitachi, Veritas, Okta, Auth0, Qualys, Fastly, Atlassian, Jira, Confluence, Bitbucket, Zoom, Asterisk, HashiCorp, Vagrant, Packer, Chef, Octopus Deploy, Sonatype, Podman, Helm, ownCloud, Seafile, openmediavault, Unraid, Synology, QNAP, Timescale, MQTT, PagerDuty, Opsgenie, Wireshark, Kali Linux, Snort, Apache CloudStack, OpenNebula, HP, Intel, Roundcube, and the second platform batch 1Password, Airbyte, Alpine Linux, AnyDesk, Apache Guacamole, Apache Parquet, Apache Pulsar, ArangoDB, Arch Linux, Arduino, Backstage, BigBlueButton, Burp Suite, Camunda, Dependabot, Dovecot, Drupal, ERPNext, ESPHome, Falco, Fluent Bit, Frigate, Gitpod, GraphQL, HubSpot, Jellyfin, KeePassXC, LangChain, Lenovo, Meilisearch, Metasploit, Milvus, n8n, NixOS, Node-RED, NVIDIA, Odoo, Ollama, OpenBSD, openHAB, OpenWrt, Parrot Security, Raspberry Pi, rclone, Renovate, Rook, RustDesk, ScyllaDB, Shopify, Snyk, SonarQube Server, strongSwan, Sumo Logic, Tailscale, Talos Linux, TeamViewer, Thunderbird, TiDB, VictoriaMetrics, VirusTotal, Vitess, WebAssembly, WooCommerce, Yubico, Zapier, Zendesk, ZeroTier, Zigbee, macOS, and the AI vendor marks Anthropic, Claude, Google Gemini, Perplexity, Google and LangGraph). Each mark remains its owner's trademark; its presence is a drawing capability, not an endorsement.
 
 The CC0 dedication is reproduced in full at https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md.
 
@@ -64,8 +64,8 @@ These files are provider artwork, not relicensed under Infragram Azure's MIT lic
 
 ## Project logos
 
-Two brand marks no icon library carries are taken from the project's own
-repository, pinned to a commit, and kept unmodified in
+Brand marks no current icon library release carries are taken from a
+pinned upstream file, and kept unmodified in
 `scripts/vendor/icons/official/` (the table is `OFFICIAL` in
 `scripts/build/icons.py`). The gallery draws each in one colour; Redpanda's
 white panda becomes a cut-out of its disc.
@@ -85,10 +85,16 @@ white panda becomes a cut-out of its disc.
     use only; it is **not** relicensed under Infragram Azure's MIT
     license, and Redpanda Data's trademark terms apply. If Redpanda objects
     or clarifies terms that exclude this use, remove it.
+- **OpenAI** — `icons/openai.svg` from
+  https://github.com/simple-icons/simple-icons at commit
+  `3fd92a7d0656c3d780bccdf7b5a3e9b9991dd6e5` (release 13.21.0; current
+  releases no longer carry it). The file is CC0 1.0 like the rest of Simple
+  Icons; the mark is OpenAI's trademark and is drawn only to name the
+  service in architecture diagrams. If OpenAI objects to this use, remove it.
 
 ## One-off sourced icons
 
-None besides the two project logos above. Five glyphs were once fetched straight from vendor pages -- Apache Hop,
+None besides the project logos above. Five glyphs were once fetched straight from vendor pages -- Apache Hop,
 Pentaho, Dagster, SAS and Stata -- and carried no established redistribution
 grant. No licence-clean brand mark exists for any of the five, so each now
 carries a generic Tabler glyph describing what the tool does rather than a

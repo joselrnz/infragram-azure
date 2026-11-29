@@ -43,6 +43,7 @@ from infragram.catalog.ink import (  # noqa: E402  # noqa: E402
     DARK_INK,
     EDGE_LINES,
     artwork_key,
+    dark_parts,
     load_table,
     table_path,
     tone_key,
@@ -72,9 +73,26 @@ def ports() -> dict[str, dict[str, float]]:
     }
 
 
+def frame_glyphs() -> dict[str, bytes]:
+    """Every generic frame glyph (assets/catalog/frame-glyphs.json, the
+    plain box included) as the renderers measure it for a frame title's
+    pull (builders/frame_style.py title_pull), keyed by its artwork hash.
+    Only its profile is kept: it is no node's artwork, so no wire is seated
+    on it and it is never drawn light on a dark canvas by the ink table."""
+    from infragram.builders.frame_style import _glyphs, frame_glyph_artwork
+
+    kinds = [*sorted(_glyphs().glyphs), ""]  # "" draws the default box
+    found: dict[str, bytes] = {}
+    for kind in kinds:
+        data = frame_glyph_artwork(kind)
+        found[artwork_key(data)] = measurable(data)
+    return found
+
+
 def artworks() -> dict[str, bytes]:
     """Every icon the skill ships, keyed by its artwork hash. The key is of
-    the shipped bytes; only the copy that is measured gains a namespace."""
+    the shipped bytes; only the copy that is measured gains a namespace.
+    The generic frame glyphs come last (frame_glyphs)."""
     from infragram.catalog.components import primitive_icon_svg
     from infragram.catalog.specs import SHARED_PRIMITIVE_SPECS
 
@@ -88,11 +106,14 @@ def artworks() -> dict[str, bytes]:
         except KeyError:
             continue
         found[artwork_key(data)] = measurable(data)
+    for key, data in frame_glyphs().items():
+        found.setdefault(key, data)
     return found
 
 
 def build() -> int:
     items = artworks()
+    glyphs = set(frame_glyphs())
     measured = measure(items)
     # Only icons with air worth crossing: a mark that fills its square needs
     # no entry, and leaving it out keeps the shipped table small.
@@ -103,17 +124,25 @@ def build() -> int:
     # profile is keyed by shape: two colours of one drawing share a profile
     # and read differently on a dark ground.
     tones: dict[str, float] = {}
+    # Colourful artwork with dark details -- a brand mark's dark lettering --
+    # and how much of it they are: those parts alone are drawn light there.
+    parts: dict[str, float] = {}
     for key, value in sorted(measured.items()):
         if value is None:
             continue
         profile, code = entries_for(value)
         if profile is not None:
             profiles[key] = profile
+        if key in glyphs:
+            continue
         if code is not None:
             edges[key] = code
         tone = value.get("tone")
         if tone is not None and tone < DARK_INK:
             tones[tone_key(items[key])] = tone
+        share = dark_parts(tone, value.get("parts"))
+        if share is not None:
+            parts[tone_key(items[key])] = share
     missing = [key for key, value in measured.items() if value is None]
     table = {
         "description": (
@@ -124,12 +153,16 @@ def build() -> int:
             "of the artwork's shape (first 12 hex digits); an icon that fills its square has no entry. "
             "Both renderers seat a wire's end on the ink and the checker holds them to it. "
             "'ports' is where a side's connection point sits for the drawings the rule places badly, as a "
-            "fraction along the side, set by hand in scripts/tools/ink-profiles.py (a person's body, not the neck)."
+            "fraction along the side, set by hand in scripts/tools/ink-profiles.py (a person's body, not the neck). "
+            "'tones' is the mean luminance of artwork too dark for a dark canvas, drawn light there; 'parts' is "
+            "the share of dark details in colourful artwork, whose dark details alone are drawn light there; "
+            "both are keyed by the artwork with its colours kept."
         ),
         "lines": EDGE_LINES,
         "profiles": profiles,
         "edges": edges,
         "tones": tones,
+        "parts": parts,
         "ports": ports(),
     }
     table_path().write_text(
@@ -146,18 +179,24 @@ def build() -> int:
 def check() -> int:
     table = load_table()
     items = artworks()
+    glyphs = set(frame_glyphs())
     measured = measure(items)
     stale = []
     for key, value in measured.items():
         if value is None:
             continue
         profile, code = entries_for(value)
+        if key in glyphs:
+            if table.profiles.get(key) != profile:
+                stale.append(key)
+            continue
         tone = value.get("tone")
         dark = tone if tone is not None and tone < DARK_INK else None
         if (
             table.profiles.get(key) != profile
             or table.edges.get(key) != code
             or table.tones.get(tone_key(items[key])) != dark
+            or table.parts.get(tone_key(items[key])) != dark_parts(tone, value.get("parts"))
         ):
             stale.append(key)
     if stale:

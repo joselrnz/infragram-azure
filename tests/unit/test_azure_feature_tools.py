@@ -230,7 +230,7 @@ def test_mcp_exports_both_views_from_a_snapshot_without_azure(
         _BY_NAME["export_azure"],
         {
             "from_snapshot": str(source),
-            "view": "both",
+            "grouping": "both",
             "formats": "template",
             "output_dir": str(output),
             "verify": True,

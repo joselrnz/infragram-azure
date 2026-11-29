@@ -354,7 +354,17 @@ def _page(model: ET.Element, *, title: str, origin: str, page: str | None) -> Sk
         or cell.get("infragram_role") == "caption"
         or (holder is not None and holder.get("infragram_role") == "caption")
     }
-    annotations = legend_roots | caption_roots
+    # The title block an export carries above the drawing (exports/drawio.py,
+    # the editor's exportDrawio): the title and the description, as notes.
+    block_roles = {"title": "Title", "description": "Description"}
+    block_roots: dict[str, str] = {}
+    for cell, holder in cells:
+        role = cell.get("infragram_role") or (
+            holder.get("infragram_role") if holder is not None else None
+        )
+        if role in block_roles:
+            block_roots[cell.get("id", "")] = block_roles[role]
+    annotations = legend_roots | caption_roots | set(block_roots)
     while True:
         descendants = {
             cell.get("id", "") for cell, _ in cells if cell.get("parent") in annotations
@@ -391,7 +401,9 @@ def _page(model: ET.Element, *, title: str, origin: str, page: str | None) -> Sk
             label, _ = _label(cell, holder)
             text = " ".join(part for part in split_label(label) if part)
             if text and cell_id not in legend_roots and cell.get("visible") != "0":
-                prefix = "Title" if cell_id in caption_roots else "Legend"
+                prefix = block_roots.get(cell_id) or (
+                    "Title" if cell_id in caption_roots else "Legend"
+                )
                 sketch.notes.append(f"{prefix}: {text}")
             continue
         if cell_id in top or cell_id in layers or cell.get("visible") == "0":

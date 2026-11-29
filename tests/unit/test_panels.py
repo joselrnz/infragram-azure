@@ -164,6 +164,26 @@ def test_cells_share_a_row_by_what_they_need_and_fill_it() -> None:
     assert all(width == int(width) for width in widths[:-1])
 
 
+def test_cells_share_a_row_equally_when_their_text_fits() -> None:
+    """Two cells split their row down the middle whatever they say, so the
+    same row in cards side by side (the DR example's RTO and RPO) lines up
+    from card to card instead of moving with its words."""
+    row = (panels.Cell("RTO", ("tens of minutes",)), panels.Cell("RPO", ("minutes",)))
+    assert panels.cell_widths(row, 224) == [112, 112]
+    three = (panels.Cell("A"), panels.Cell("Bee"), panels.Cell("C"))
+    assert panels.cell_widths(three, 301) == [100, 100, 101]
+
+
+def test_cells_take_shares_by_their_text_only_when_an_equal_one_would_cut_it() -> None:
+    row = (panels.Cell("RTO", ("tens of minutes",)), panels.Cell("RPO", ("minutes",)))
+    needs = [panels.cell_need(cell) for cell in row]
+    width = 2 * needs[0] - 2  # half of it is a little short of the first cell's text
+    widths = panels.cell_widths(row, width)
+    assert widths != [width // 2, width - width // 2]
+    assert all(share >= need for share, need in zip(widths, needs, strict=True))
+    assert sum(widths) == width
+
+
 def test_a_panel_says_what_is_wrong() -> None:
     with pytest.raises(ValueError, match="unknown tone"):
         Box("x").tone("loud")
@@ -173,7 +193,7 @@ def test_a_panel_says_what_is_wrong() -> None:
         Box("x").shape("ellipse").section("cell")
     with pytest.raises(ValueError, match="carries no compartments"):
         Box("x").section("cell").shape("hexagon")
-    with pytest.raises(ValueError, match="needs a title or a line"):
+    with pytest.raises(ValueError, match="needs a title, a line or a meter"):
         Box("x").section()
     with pytest.raises(ValueError, match="unknown tone"):
         Diagram("t", tones={"loud": "?"})

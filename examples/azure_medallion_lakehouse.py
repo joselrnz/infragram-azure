@@ -63,7 +63,7 @@ with Diagram(
     line_of_business >> Edge("change feed") >> bus
     stream >> Edge("land raw") >> bronze
     bus >> Edge("land raw") >> bronze
-    bronze >> Edge("clean · conform") >> spark
+    bronze >> Edge("clean · conform", leaves="left") >> spark
     spark >> Edge("write Delta") >> silver
     silver >> Edge("model") >> warehouse
     warehouse >> Edge("publish") >> gold

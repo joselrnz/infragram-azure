@@ -88,7 +88,7 @@ surfaces at the line that made it:
   after a change. `plan.export(dir, formats=..., display=...)` exports it
   through `compose.export`; `Blueprint.export_many([plans], dir, concurrency=2)`
   exports several at once and requires one theme across them. A file may expose
-  `PROJECT = plan` or `PROJECTS = [plan_a, plan_b]` for `infragram compose`.
+  `PROJECT = plan` or `PROJECTS = [plan_a, plan_b]` for `infragram-azure compose`.
 
 ## Display: cards or icons
 

@@ -222,6 +222,7 @@ with Diagram(
         >> Edge(
             "publish",
             step=7,
+            arrives="left",
             says="Handlers publish OrderShipped to this region's Event Grid topic",
         )
         >> east["grid"]
@@ -241,8 +242,8 @@ with Diagram(
         >> databricks
     )
     databricks >> Edge("ABFS", dotted=True) >> lake
-    east["aks"] >> Edge("SDK · nearest region", dotted=True) >> cosmos
-    central["aks"] >> Edge("SDK · nearest region", dotted=True) >> cosmos
+    east["aks"] >> Edge("SDK", dotted=True) >> cosmos
+    central["aks"] >> Edge("SDK", dotted=True) >> cosmos
 
     # Running all the time: dashed, no steps
     east["sql"] >> Edge("failover group", dashed=True) >> central["sql"]

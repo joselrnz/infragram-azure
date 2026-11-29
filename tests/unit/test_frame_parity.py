@@ -89,8 +89,9 @@ def test_static_and_editor_describe_the_frame_identically(group: str, cls: type)
         box.groups()
     )
     tab = _TAB_RE.search(svg)
-    assert tab, f"{group}.{cls.__name__}: no seated tab in the static picture"
-    tab_x, tab_y, tab_size, tab_fill, mark = tab.groups()
+    # A plain grouping draws no tab and no glyph, in either renderer; its
+    # title starts just inside the border.
+    bare = cls.KIND in FRAME["bare_kinds"] and not style.cluster.icon_for(cls.KIND)
 
     scene = from_topology(
         project.topology,
@@ -108,13 +109,25 @@ def test_static_and_editor_describe_the_frame_identically(group: str, cls: type)
     assert state["radius"] == int(rx)
     assert state["fill"].lower() == fill.lower()
     assert state["tabbed"] is True
-    assert int(tab_size) == FRAME["tab"] == state["tab"]
-    assert state["tabFill"].lower() == tab_fill.lower()
-    assert (float(tab_x), float(tab_y)) == (int(x) + float(width) / 2, int(y) + float(width) / 2)
-    assert state["iconUri"].startswith("data:image/svg+xml")
+    if bare:
+        assert tab is None, f"{group}.{cls.__name__}: a plain grouping drew a tab"
+        assert state["iconUri"] == ""
+        assert f'<text x="{int(x) + FRAME["bare_label_x"]}"' in svg
+    else:
+        assert tab, f"{group}.{cls.__name__}: no seated tab in the static picture"
+        tab_x, tab_y, tab_size, tab_fill, mark = tab.groups()
+        assert int(tab_size) == FRAME["tab"] == state["tab"]
+        assert state["tabFill"].lower() == tab_fill.lower()
+        assert (float(tab_x), float(tab_y)) == (
+            int(x) + float(width) / 2,
+            int(y) + float(width) / 2,
+        )
+        assert state["iconUri"].startswith("data:image/svg+xml")
     badge = bool(style.cluster.icon_for(cls.KIND))
-    assert ('href="#icon-' in mark) == badge, f"{group}.{cls.__name__}: badge {badge}, drew {mark}"
-    if not badge:
+    assert bare or ('href="#icon-' in mark) == badge, (
+        f"{group}.{cls.__name__}: badge {badge}, drew {mark}"
+    )
+    if not badge and not bare:
         assert f'<symbol id="frame-glyph-{cls.KIND}"' in svg, (
             f"{group}.{cls.__name__}: glyph symbol missing"
         )

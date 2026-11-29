@@ -54,6 +54,13 @@ class BrandFacebook(_Identity):
     TYPE = "Facebook"
 
 
+class BrandGoogle(_Identity):
+    """Google."""
+
+    ICON = "brand-google"
+    TYPE = "Google"
+
+
 class BrandKeycloak(_Identity):
     """Keycloak."""
 
@@ -131,6 +138,7 @@ __all__ = [
     "BrandAuthelia",
     "BrandAuthentik",
     "BrandFacebook",
+    "BrandGoogle",
     "BrandKeycloak",
     "BrandOkta",
     "BrandX",

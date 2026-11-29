@@ -57,7 +57,8 @@
       selected,
       nodes: [...selectedNodeIds],
       boundaries: [...selectedBoundaryIds],
-      preferences: Object.fromEntries(['pngScale', 'showLegend', 'exportLegend', 'titlePlacement']
+      preferences: Object.fromEntries(['pngScale', 'showLegend', 'exportLegend', 'titlePlacement', 'titleBlock',
+        'exportTheme', 'exportDisplay', 'exportSize']
         .map(key => [key, state.canvas[key]])),
     };
     state = JSON.parse(value);
@@ -158,6 +159,7 @@
   }
   // One marker per head shape, plain and selected, all from the spec.
   if (!defs.querySelector(`#${INK_ON_DARK}`)) defs.insertAdjacentHTML('beforeend', INK_ON_DARK_FILTER);
+  if (!defs.querySelector(`#${DARK_PARTS}`)) defs.insertAdjacentHTML('beforeend', DARK_PARTS_FILTER);
   if (!defs.querySelector('#infragram-editor-arrow')) {
     defs.insertAdjacentHTML('beforeend', Object.entries(EDGE_ARROWS).flatMap(([name, suffix]) => ['', '-selected'].map(
       state => markerMarkup(`infragram-editor-arrow${suffix}${state}`, name, 'context-stroke'),
@@ -168,6 +170,13 @@
   const savedPngScale = Number(state.canvas.pngScale);
   state.canvas.pngScale = Number.isInteger(savedPngScale) && savedPngScale >= 1 && savedPngScale <= 4
     ? savedPngScale : 2;
+  // The download menu's picture options, as the command line spells them
+  // (header.py): light, the document's own look (null) and fit unless chosen.
+  if (!['light', 'dark'].includes(state.canvas.exportTheme)) state.canvas.exportTheme = 'light';
+  if (!['card', 'icon'].includes(state.canvas.exportDisplay)) state.canvas.exportDisplay = null;
+  if (![...document.querySelectorAll('[data-export-size] option')].some(option => option.value === state.canvas.exportSize)) {
+    state.canvas.exportSize = 'fit';
+  }
   if (['simple', 'direct', 'off', '0'].includes(
     String(workspaceParams.get('routing') || '').toLowerCase(),
   )) {
@@ -178,6 +187,9 @@
   state.canvas.minGridPixels = Number(state.canvas.minGridPixels) || 10;
   state.canvas.visualGrid = Number(state.canvas.visualGrid) || (Number(state.canvas.grid) || 4) * 3;
   if (!Object.hasOwn(FRAME_LINES, state.canvas.frameLines)) state.canvas.frameLines = 'thin';
+  // a page saved before exports carried a title carries one now, as the document says
+  if (typeof state.canvas.titleBlock !== 'boolean') state.canvas.titleBlock = generatedState.canvas.titleBlock !== false;
+  state.canvas.fixedSize = generatedState.canvas.fixedSize === true;
   // the grid shows only where it was switched on; unsaid, it is off
   state.canvas.showGrid = state.canvas.showGrid === true;
   // ?grid=0 (or off/false/hidden) opens with the grid hidden, ?grid=1 shown.

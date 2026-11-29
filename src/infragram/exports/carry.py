@@ -3,7 +3,7 @@
 A PNG pasted into a wiki or an SVG attached to a ticket used to be a dead
 end: to change the diagram someone had to find the ``.infragram.json`` it
 came from. Every exported SVG and PNG now carries its document -- the same
-JSON ``.infragram.json`` holds -- so ``infragram export:project diagram.png``
+JSON ``.infragram.json`` holds -- so ``infragram-azure export:project diagram.png``
 redraws it, and reading it back needs nothing but the standard library.
 
 * SVG: one ``<metadata id="infragram-document">`` element holding the JSON,

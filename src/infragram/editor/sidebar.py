@@ -28,6 +28,7 @@ from ..catalog import (
     load_default_category_registry,
     load_default_provider_mappings,
     load_default_provider_registry,
+    primitive_brand_colour,
     primitive_icon_svg,
 )
 from ..catalog.display import default_display
@@ -38,6 +39,7 @@ from .artwork import (
     _boundary_preview_uri,
     _data_uri,
     _glyph_uri,
+    icon_dark,
 )
 
 _CUSTOM = (
@@ -75,6 +77,9 @@ class SidebarComponent:
     #: plus the curated overlay, so "kms", "vnet" and "configmap" find the
     #: card the same way they find the component in the Python catalog.
     aliases: tuple[str, ...] = ()
+    #: For a brand mark, the brand colour its artwork is painted in; a dark
+    #: canvas draws it lifted where the ground would swallow it.
+    brand: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,6 +205,7 @@ def load_sidebar_catalog(provider: str) -> SidebarCatalog:
                 subtitle=spec.subtitle,
                 category_id=spec.category_id,
                 icon_uri=_data_uri(primitive_icon_svg(spec.icon_id)),
+                brand=primitive_brand_colour(spec.icon_id),
                 provider_id="infragram",
                 aliases=spec.aliases,
             )
@@ -255,6 +261,7 @@ def load_sidebar_catalog(provider: str) -> SidebarCatalog:
                 subtitle=spec.subtitle,
                 category_id=spec.category_id,
                 icon_uri=_data_uri(primitive_icon_svg(spec.icon_id)),
+                brand=primitive_brand_colour(spec.icon_id),
                 provider_id="onprem",
                 aliases=spec.aliases,
             )
@@ -296,6 +303,7 @@ def load_sidebar_catalog(provider: str) -> SidebarCatalog:
                 subtitle=spec.subtitle,
                 category_id=spec.category_id,
                 icon_uri=_data_uri(primitive_icon_svg(spec.icon_id)),
+                brand=primitive_brand_colour(spec.icon_id),
                 provider_id="cloudflare",
                 aliases=spec.aliases,
             )
@@ -361,6 +369,12 @@ def _library_payload(
                         "subtitle": component.subtitle,
                         "categoryId": component.category_id,
                         "iconUri": component.icon_uri,
+                        # a brand mark the dark canvas draws lifted
+                        **(
+                            {"iconDark": dark}
+                            if (dark := icon_dark(component.brand)) is not None
+                            else {}
+                        ),
                         "mappingStatus": component.mapping_status,
                         "componentKind": component.component_kind,
                         "boundaryKind": component.boundary_kind,

@@ -10,8 +10,8 @@
 - [ ] `python -m pytest tests/unit tests/skill`
 - [ ] `INFRAGRAM_RUN_BROWSER_TESTS=1 python -m pytest tests/integration` (editor or export changes)
 - [ ] Every shipped template still exports and passes `skills/infragram-azure/scripts/project_check.py`
-- [ ] `infragram gen:nodes --check` and `infragram build:index` are clean (library or catalog changes)
-- [ ] Plugin version bumped with `infragram bump` (user-visible changes)
+- [ ] `infragram-azure gen:nodes --check` and `infragram-azure build:index` are clean (library or catalog changes)
+- [ ] Plugin version bumped with `infragram-azure bump` (user-visible changes)
 - [ ] Docs updated in the same PR where behavior changed
 
 ## Checklist

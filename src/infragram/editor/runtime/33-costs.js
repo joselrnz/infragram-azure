@@ -148,7 +148,7 @@
   resourcePanel?.addEventListener('load', event => {
     const image = event.target;
     if (!image.matches?.('img.resource-icon')) return;
-    measureInk(image.src).then(dark => image.toggleAttribute('data-ink-dark', dark));
+    measureInk(image.src).then(dark => image.toggleAttribute('data-ink-dark', dark === 'dark'));
   }, true);
   // What to do about each kind of unused resource, said as an action.
   const SAVING_ACTIONS = {
@@ -390,7 +390,7 @@
     const order = columnOrder();
     const rowMarkup = row => {
       const cells = {
-        name: `<td data-col="name" title="${escapeText(row.type ? `${row.name}, ${row.type}` : row.name)}"><div class="resource-name">${row.icon ? `<img class="resource-icon" src="${escapeText(row.icon)}"${inkIsDark.get(row.icon) ? ' data-ink-dark' : ''} alt="" loading="lazy">` : '<span class="resource-icon" aria-hidden="true"></span>'}`
+        name: `<td data-col="name" title="${escapeText(row.type ? `${row.name}, ${row.type}` : row.name)}"><div class="resource-name">${row.icon ? `<img class="resource-icon" src="${escapeText(row.icon)}"${inkIsDark.get(row.icon) === 'dark' ? ' data-ink-dark' : ''} alt="" loading="lazy">` : '<span class="resource-icon" aria-hidden="true"></span>'}`
           + `<strong>${escapeText(row.name)}</strong></div></td>`,
         type: `<td data-col="type">${escapeText(row.type)}</td>`,
         group: `<td data-col="group">${escapeText(row.group)}</td>`,
@@ -515,7 +515,7 @@
     const narrow = resourcePanel.getBoundingClientRect().width < 460;
     resourcePanel.dataset.savingsNarrow = String(narrow);
     const savingRow = row => `<tr data-saving-row="${escapeText(row.id)}" data-resource-kind="${row.kind}" data-selected="${row.id === (selectedId || '')}">`
-      + `<td><div class="resource-name">${row.icon ? `<img class="resource-icon" src="${escapeText(row.icon)}"${inkIsDark.get(row.icon) ? ' data-ink-dark' : ''} alt="" loading="lazy">` : '<span class="resource-icon" aria-hidden="true"></span>'}`
+      + `<td><div class="resource-name">${row.icon ? `<img class="resource-icon" src="${escapeText(row.icon)}"${inkIsDark.get(row.icon) === 'dark' ? ' data-ink-dark' : ''} alt="" loading="lazy">` : '<span class="resource-icon" aria-hidden="true"></span>'}`
       + `<div class="resource-name__text"><strong>${escapeText(row.action)}</strong><small class="resource-type-line">${escapeText(row.name)} · ${escapeText(row.type)}</small>`
       + (narrow ? `<small class="resource-type-line savings-why">${escapeText(row.unused.reason || '')}</small>` : '') + '</div></div></td>'
       + (narrow ? '' : `<td title="${escapeText(row.unused.reason || '')}">${escapeText(row.unused.reason || '')}</td>`)
@@ -570,7 +570,7 @@
       const who = changeWho(change);
       return `<tr data-change-row="${escapeText(row.id)}" data-resource-kind="${row.kind}" data-selected="${row.id === (selectedId || '')}">`
         + `<td class="change-time">${escapeText(changeTime(change.when))}</td>`
-        + `<td><div class="resource-name">${row.icon ? `<img class="resource-icon" src="${escapeText(row.icon)}"${inkIsDark.get(row.icon) ? ' data-ink-dark' : ''} alt="" loading="lazy">` : '<span class="resource-icon" aria-hidden="true"></span>'}`
+        + `<td><div class="resource-name">${row.icon ? `<img class="resource-icon" src="${escapeText(row.icon)}"${inkIsDark.get(row.icon) === 'dark' ? ' data-ink-dark' : ''} alt="" loading="lazy">` : '<span class="resource-icon" aria-hidden="true"></span>'}`
         + `<div class="resource-name__text"><strong>${escapeText(`${CHANGE_WORDS[change.kind] || change.kind} ${part || row.name}`)}</strong>`
         + `<small class="resource-type-line">${escapeText(part ? `on ${row.name}` : row.type)}</small>`
         + (narrow ? [...moves, who].filter(Boolean).map(line => `<small class="resource-type-line">${escapeText(line)}</small>`).join('') : '')

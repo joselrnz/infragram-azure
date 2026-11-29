@@ -19,7 +19,7 @@ registry's modules where one fits), are read by the Terraform CLI:
   attribute a map's type drops, a root output that reads a sensitive value.
 
 The checks are the package's (``infragram.terraform.check``), which the user
-command ``infragram check:terraform`` runs on a diagram of the user's own.
+command ``infragram-azure check:terraform`` runs on a diagram of the user's own.
 
 The plugin folder is ``--plugin-dir``, else ``TF_PLUGIN_CACHE_DIR``, else
 ``<cache>/terraform/plugins``. A provider missing from it is named in the
@@ -144,7 +144,7 @@ def _check(cli: Terraform, options: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="infragram verify:terraform", description=__doc__.split("\n\n")[0]
+        prog="infragram-azure verify:terraform", description=__doc__.split("\n\n")[0]
     )
     parser.add_argument(
         "--plugin-dir",

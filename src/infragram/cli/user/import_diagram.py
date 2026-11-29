@@ -1,4 +1,4 @@
-"""``infragram import:diagram``: a diagram drawn in another tool, as an infragram diagram.
+"""``infragram-azure import:diagram``: a diagram drawn in another tool, as an infragram diagram.
 
 It reads draw.io (``.drawio``, ``.drawio.png``, ``.drawio.svg``, every
 page), Mermaid (flowchart, architecture, C4), PlantUML (deployment,
@@ -150,12 +150,12 @@ def _main(argv: list[str] | None, prog: str, fmt: str | None) -> int:
 
 
 def import_diagram(argv: list[str] | None = None) -> int:
-    return _main(argv, "infragram import:diagram", None)
+    return _main(argv, "infragram-azure import:diagram", None)
 
 
 def import_drawio(argv: list[str] | None = None) -> int:
-    return _main(argv, "infragram import:drawio", "drawio")
+    return _main(argv, "infragram-azure import:drawio", "drawio")
 
 
 def import_mermaid(argv: list[str] | None = None) -> int:
-    return _main(argv, "infragram import:mermaid", "mermaid")
+    return _main(argv, "infragram-azure import:mermaid", "mermaid")

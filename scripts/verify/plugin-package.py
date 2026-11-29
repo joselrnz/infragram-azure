@@ -322,7 +322,7 @@ def verify_package_version(
             errors.append(
                 f"{label} {what} is {found!r}; the plugin manifests say {expected!r}"
                 + (
-                    " (run `infragram bump`)"
+                    " (run `infragram-azure bump`)"
                     if label == PYPROJECT
                     else " (add a changelog entry for it)"
                 )

@@ -283,17 +283,37 @@ header. On the dark themes, artwork drawn in a dark ink is drawn light
 instead, so an icon meant for paper still reads. The theme a reader picks is
 remembered in their browser and is not part of the document.
 
-**Download** gives the document (`.infragram.json`), the page itself
-(`.html`), the drawing as `.svg` or `.png`, or an editable `.drawio` file.
-PNG and SVG downloads crop to the drawn content, captions, provider mark and
-optional legend, with a 32 px margin; empty canvas and the editor's zoom do
-not size the picture. **PNG quality** runs from 1x to 4x (2x by default), and
-a very large PNG scales down to stay within 8,192 pixels a side and 16
-megapixels, never clipped; SVG keeps full resolution. The Diagram panel puts
+**Download** (a plain bordered button; it only opens the menu) gives the
+picture as a **PNG image**, an **SVG vector** or a **draw.io file**, the
+source as the **Template** (`.infragram.json`) or the **Editor page**
+(`.html`), and the diagram's Terraform under **Infrastructure**. Above the
+files are the picture options, named and defaulted as the command line's:
+**Theme** (Light or Dark, light by default; `--theme`), **Display** (Icons
+or Cards, the document's own look by default; `--display`), **Size** (Fit,
+Slide 16:9, A4 landscape or Doc page, fit by default; `--size`
+`slide-16x9`, `print-a4-landscape`, `doc-inline`), **Include title** and
+**Include legend**. Theme, display, title and legend apply to the PNG, SVG
+and draw.io; size to the PNG and SVG; **Scale** (1x to 4x, 2x by default)
+to the PNG, and it shows the PNG's size in pixels. The options shape the
+downloads only: the page keeps its own theme and look. On Fit, PNG and SVG
+downloads crop to the drawn content, captions, provider mark, the title
+block and the optional legend, with a 32 px margin; empty canvas and the
+editor's zoom do not size the picture. A size preset puts the drawing on
+its canvas, filling it up to the preset's margin, and says under Size when
+its smallest text would come out under 9 px there. **Include title** (on by
+default) draws the diagram's title and description above the drawing; it
+is saved in the document the page downloads (`presentation.title_block`),
+so `export:project` and `compose` keep it. A very large PNG scales down to
+stay within 8,192 pixels a side and 16 megapixels, never clipped, and the
+Scale line says so; SVG keeps full resolution. On a phone the menu covers
+the page below the header and has a Close button; Escape closes it too and
+returns to Download. The Diagram panel puts
 the title in the header, below the diagram or nowhere: a title below is part
-of the PNG, SVG and draw.io downloads, the others are not. **Show legend**
-draws a key below the drawing in the page, and **Legend in exports** (also in
-the Download menu) puts it in the downloads; the key keeps a template's own
+of the PNG, SVG and draw.io downloads in place of the title block above it,
+and the other two leave the downloads' title block as **Include title**
+says. **Show legend**
+draws a key below the drawing in the page, and the Download menu's
+**Include legend** puts it in the downloads; the key keeps a template's own
 meanings, else describes the wire patterns, arrows and frames in use.
 A diagram on Azure
 also offers its Terraform skeleton, as plain resources or through the
@@ -311,12 +331,15 @@ optional `?fresh=<name>` workspace. Documents sharing that key share a draft.
 full, a persistent warning offers **Download editor** so the edits can be
 kept in an HTML file.
 
-In **Diagram**, use **Crossings** and choose **Bridge** to mark separate wires with a
-small semicircular hop, or **Plain** for their original appearance. This is
+In **Diagram**, **Crossings** says how two separate wires cross. **Gap**, the
+default, breaks the wire drawn later a few pixels either side of the other (a
+line jump), so a reader sees which way each goes; **Bridge** marks them with a
+small semicircular hop instead, and **Plain** marks nothing. This is
 independent of **Connectors** → **Around** / **Direct**: Around finds a path past
-components; Bridge marks a safe crossing between unrelated wires. Shared
-endpoints, crowded crossings, and crossings too close to a label or corner
-remain plain. A bridge never adds a network connection.
+components; Gap and Bridge mark a crossing between unrelated wires. Shared
+endpoints, a wire that ends or turns where it meets another, and crossings
+too close to a wire's card remain whole; a bridge also stays off crowded
+crossings and labels. Neither adds a network connection.
 
 The choice survives undo, reopening, and Download as a template or HTML.
 SVG and PNG exports, including transparent images and browserless SVG,

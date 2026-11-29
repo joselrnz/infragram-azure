@@ -1,8 +1,8 @@
 """A colour dark enough to read, without losing the colour.
 
 Vendor decks paint a group's title in the group's own border colour, and at
-the size a deck draws it that colour is legible. Our titles are 10 px, and at
-10 px several deck colours are not: the generic frame's grey is 1.9:1 against
+the size a deck draws it that colour is legible. Our titles are 13 px, and at
+that size several deck colours are not: the generic frame's grey is 1.9:1 against
 white and the Region teal and public-subnet green sit around 3:1, when 4.5:1
 is the floor for text that size.
 
@@ -22,7 +22,7 @@ import colorsys
 
 from ..themes.colour import HEX_COLOUR, contrast, hex_rgb, relative_luminance
 
-#: WCAG AA for text below 14 px. Frame titles are 10 px.
+#: WCAG AA for text below 14 px. Frame titles are 13 px.
 MINIMUM_CONTRAST = 4.5
 
 #: How far the search may darken before giving up and returning near-black.
@@ -77,6 +77,60 @@ def readable(colour: str, on: str = "#ffffff", minimum: float = MINIMUM_CONTRAST
         if (contrast(candidate, on) or 0.0) >= minimum:
             return candidate
     return "#000000"
+
+
+def legible(colour: str, on: str, minimum: float = MINIMUM_CONTRAST) -> str:
+    """``colour`` moved just far enough from ``on`` to be read on it.
+
+    :func:`readable` darkens, which is right on paper and wrong on a dark
+    ground, where darkening a title walks it into the ground: the AWS dark
+    canvas drew its Region and VPC titles there at under 2:1. On a dark
+    ``on`` this lightens instead, keeping the hue the same way. Anything that
+    is not a plain hex colour is returned untouched.
+    """
+    channels, ground = _strict_rgb(colour), _strict_rgb(on)
+    if channels is None or ground is None:
+        return colour
+    colour = colour.strip()
+    if (contrast(colour, on) or 0.0) >= minimum:
+        return colour
+    if (contrast(on, "#000000") or 0.0) >= (contrast(on, "#ffffff") or 0.0):
+        return readable(colour, on, minimum)
+    hue, lightness, saturation = colorsys.rgb_to_hls(*(channel / 255 for channel in channels))
+    for step in range(1, _STEPS + 1):
+        lifted = lightness + (1 - lightness) * step / _STEPS
+        candidate = _hex(*colorsys.hls_to_rgb(hue, lifted, saturation))
+        if (contrast(candidate, on) or 0.0) >= minimum:
+            return candidate
+    return "#ffffff"
+
+
+def blend(colour: str, alpha: float, ground: str) -> str:
+    """``colour`` laid at ``alpha`` over ``ground``, as one hex colour: what a
+    tinted frame's fill looks like, for measuring text drawn on it."""
+    top, bottom = _strict_rgb(colour), _strict_rgb(ground)
+    if top is None or bottom is None:
+        return ground
+    return _hex(*((alpha * a + (1 - alpha) * b) / 255 for a, b in zip(top, bottom, strict=True)))
+
+
+def saturation(colour: str) -> float:
+    """How colourful ``colour`` is, 0 for a grey (HLS saturation); 0 for
+    anything that is not a plain hex colour."""
+    channels = _strict_rgb(colour)
+    if channels is None:
+        return 0.0
+    return colorsys.rgb_to_hls(*(channel / 255 for channel in channels))[2]
+
+
+def softened(colour: str, lightness: float, keep: float) -> str:
+    """``colour`` at ``lightness`` with ``keep`` of its saturation: the
+    clean, light version of a frame's hue a dark canvas tints with."""
+    channels = _strict_rgb(colour)
+    if channels is None:
+        return colour
+    hue, _, sat = colorsys.rgb_to_hls(*(channel / 255 for channel in channels))
+    return _hex(*colorsys.hls_to_rgb(hue, lightness, sat * keep))
 
 
 def rgba(hex_colour: str, alpha: float) -> str:

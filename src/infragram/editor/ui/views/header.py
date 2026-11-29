@@ -55,13 +55,52 @@ def theme_menu() -> str:
             </details>"""
 
 
-def download_menu(terraform: tuple[str, ...] = ()) -> str:
-    """Download is one tonal menu button, not three loose ones in the header.
+#: The picture options the download menu offers, each spelled as the command
+#: line spells it (cli/user/options.py) so a page and an export mean the same
+#: thing: ``--theme``, ``--display`` and ``--size``. The defaults are the
+#: command line's too: light, the document's own look, fit.
+EXPORT_THEME_CHOICES = (("light", "Light"), ("dark", "Dark"))
+EXPORT_DISPLAY_CHOICES = (("icon", "Icons"), ("card", "Cards"))
+EXPORT_SIZE_CHOICES = (
+    ("fit", "Fit"),
+    ("slide-16x9", "Slide 16:9"),
+    ("print-a4-landscape", "A4 landscape"),
+    ("doc-inline", "Doc page"),
+)
+#: The PNG scales on offer; 2x is the page's default.
+PNG_SCALES = (1, 2, 3, 4)
 
-    ``terraform`` names the Terraform styles the page carries
-    (editor/terraform_payload.py, for a diagram the Terraform export writes
-    for): each is an item below a divider, with Terraform's mark, that
-    downloads its folder as a .zip. A page that carries none offers none.
+
+def _size_options() -> str:
+    """The Size choices, each carrying its canvas (exports/presets.py), so the
+    page frames a picture on the same canvas ``--size`` does."""
+    from ....exports.presets import SIZE_PRESETS
+
+    options = []
+    for value, label in EXPORT_SIZE_CHOICES:
+        preset = SIZE_PRESETS[value]
+        canvas = (
+            f' data-width="{preset.width}" data-height="{preset.height}"'
+            f' data-margin="{preset.margin}"'
+            if preset.width and preset.height
+            else ""
+        )
+        selected = " selected" if value == "fit" else ""
+        options.append(f'<option value="{value}"{canvas}{selected}>{escape(label)}</option>')
+    return "".join(options)
+
+
+def download_menu(terraform: tuple[str, ...] = ()) -> str:
+    """Download: one bordered menu button in the header, not loose ones.
+
+    The menu opens on the picture options -- scale, theme, display, size,
+    title, legend -- and below them the files, grouped: the picture (PNG,
+    SVG, draw.io), the source (the template and the page) and, when the page
+    carries any, the Terraform. ``terraform`` names the Terraform styles the
+    page carries (editor/terraform_payload.py, for a diagram the Terraform
+    export writes for): each is an item that downloads its folder as a .zip.
+    A page that carries none offers none. Nothing in it is blue: the button
+    only opens the menu, and a row downloads its file when chosen.
     """
 
     def item(attrs: str, label: str, detail: str, leading: str, description: str) -> str:
@@ -71,6 +110,13 @@ def download_menu(terraform: tuple[str, ...] = ()) -> str:
             f'<span class="md-list-item__text"><span class="md-list-item__headline">{label}</span>'
             f'<span class="md-list-item__supporting">{description}</span></span>'
             f'<span class="md-list-item__trailing">{detail}</span></button>'
+        )
+
+    def group(name: str, items: str, attrs: str = "") -> str:
+        key = name.lower()
+        return (
+            f'<div role="group" aria-labelledby="download-group-{key}"{attrs}>'
+            f'<span class="md-menu__header" id="download-group-{key}">{name}</span>{items}</div>'
         )
 
     terraform_items = "".join(
@@ -85,37 +131,80 @@ def download_menu(terraform: tuple[str, ...] = ()) -> str:
         if style in terraform
     )
     if terraform_items:
-        terraform_items = (
-            '<div role="group" aria-label="Infrastructure" data-download-infrastructure>'
-            '<span class="md-menu__header">Infrastructure</span>' + terraform_items + "</div>"
-        )
-    resolution = segmented(
-        "download-png-quality",
+        terraform_items = group("Infrastructure", terraform_items, " data-download-infrastructure")
+    scale = segmented(
+        "download-scale",
         tuple(
             (
-                f"{scale}×",
-                f'data-png-scale-choice="{scale}" aria-label="{scale}× {label}"',
-                label,
-                scale == 2,
+                f"{value}×",
+                f'data-png-scale-choice="{value}" aria-label="{value}× scale"',
+                f"PNG at {value}×",
+                value == 2,
             )
-            for scale, label in ((1, "Standard"), (2, "Sharp"), (3, "High"), (4, "Maximum"))
+            for value in PNG_SCALES
+        ),
+    )
+    theme = segmented(
+        "download-theme",
+        tuple(
+            (label, f'data-export-theme-choice="{value}"', f"{label} picture", value == "light")
+            for value, label in EXPORT_THEME_CHOICES
+        ),
+    )
+    # which look is pressed is the document's own, which the page knows
+    display = segmented(
+        "download-display",
+        tuple(
+            (
+                label,
+                f'data-export-display-choice="{value}"',
+                f"Components as {label.lower()}",
+                False,
+            )
+            for value, label in EXPORT_DISPLAY_CHOICES
+        ),
+    )
+    close = icon_button(
+        "close", "Close", attrs="data-download-close", classes="download-panel__close"
+    )
+    picture = group(
+        "Picture",
+        item("data-download-png", "PNG image", ".png", icon("image"), "For slides and documents")
+        + item("data-download-svg", "SVG vector", ".svg", icon("vector"), "Sharp at any zoom")
+        + item(
+            "data-download-drawio", "draw.io file", ".drawio", icon("diagram"), "Edit it in draw.io"
+        ),
+    )
+    source = group(
+        "Source",
+        item(
+            "data-download-template",
+            "Template",
+            ".infragram.json",
+            icon("file-code"),
+            "Reuse this project",
+        )
+        + item(
+            "data-download-html", "Editor page", ".html", icon("browser"), "Open and edit offline"
         ),
     )
     return f"""<details class="md-menu-anchor download-menu" data-download-menu>
               <summary class="md-button md-button--outlined" aria-label="Download" aria-haspopup="dialog">{icon("download")}<span class="download-menu__label">Download</span>{icon("expand", extra_class="md-expand-icon")}</summary>
-              <div class="md-menu download-panel" role="dialog" aria-label="Download diagram">
-                <div class="download-panel__heading"><strong>Export diagram</strong><span>Fitted to your drawing</span></div>
-                <div class="download-options">
-                  <div class="download-resolution"><div class="download-resolution__label"><span id="download-png-quality">PNG quality</span><span data-png-quality-label>Sharp</span></div>{resolution}</div>
-                  <label class="download-legend"><input type="checkbox" class="md-checkbox" data-legend-setting="exportLegend" aria-label="Include legend in PNG, SVG &amp; draw.io"><span>Include legend<small>PNG, SVG &amp; draw.io</small></span></label>
+              <div class="md-menu download-panel" role="dialog" aria-labelledby="download-panel-title">
+                <div class="download-panel__heading"><strong id="download-panel-title">Download</strong>{close}</div>
+                <div class="download-panel__body">
+                  <div class="download-options" role="group" aria-label="Picture options">
+                    <div class="download-option download-option--stacked"><div class="download-option__label"><span id="download-scale">Scale</span><span class="download-option__value" data-png-scale-label>2×</span></div>{scale}</div>
+                    <div class="download-option"><span id="download-theme">Theme</span>{theme}</div>
+                    <div class="download-option"><span id="download-display">Display</span>{display}</div>
+                    <label class="download-option"><span>Size</span><select class="md-field__input" data-export-size>{_size_options()}</select></label>
+                    <p class="download-option__note" data-export-size-note hidden></p>
+                    <label class="download-check"><input type="checkbox" class="md-checkbox" data-legend-setting="titleBlock"><span>Include title</span></label>
+                    <label class="download-check"><input type="checkbox" class="md-checkbox" data-legend-setting="exportLegend"><span>Include legend</span></label>
+                    <p class="download-option__hint">Size applies to PNG and SVG, scale to PNG.</p>
+                  </div>
+                  <div class="download-files">{picture}{source}{terraform_items}</div>
                 </div>
-                {item("data-download-png", "Image", ".png", icon("image"), "Ready to share")}
-                {item("data-download-svg", "Diagram", ".svg", icon("vector"), "Scalable vector")}
-                {item("data-download-drawio", "Editable diagram", ".drawio", icon("diagram"), "Continue in draw.io")}
-                <div class="md-divider" role="separator"></div>
-                {item("data-download-template", "Template", ".infragram.json", icon("file-code"), "Reuse this project")}
-                {item("data-download-html", "Editor page", ".html", icon("browser"), "Open and edit offline")}
-                {terraform_items}
               </div>
             </details>"""
 
@@ -178,4 +267,14 @@ def header(
       </header>"""
 
 
-__all__ = ["TERRAFORM_ITEMS", "download_menu", "header", "theme_menu", "toolbar"]
+__all__ = [
+    "EXPORT_DISPLAY_CHOICES",
+    "EXPORT_SIZE_CHOICES",
+    "EXPORT_THEME_CHOICES",
+    "PNG_SCALES",
+    "TERRAFORM_ITEMS",
+    "download_menu",
+    "header",
+    "theme_menu",
+    "toolbar",
+]

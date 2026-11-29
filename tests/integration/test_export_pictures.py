@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import os
 import re
 from pathlib import Path
@@ -114,3 +115,57 @@ def test_an_automatic_caption_sits_on_its_wire(name: str, tmp_path: Path) -> Non
     # One caption may still be pushed off by a frame title its wire hugs;
     # before 0.1.32 six or seven per template floated in empty space.
     assert len(far) <= 1, far
+
+
+@pytest.mark.parametrize("renderer", ["editor", "static"])
+def test_a_dark_svg_opened_by_itself_shows_its_dark_ground(renderer: str, tmp_path: Path) -> None:
+    """A dark SVG opened on its own in Chromium is dark at its corners.
+
+    The ground once landed inside an icon's <symbol> (exports/svg.py
+    _end_of_preamble stopped at the icon's own </defs>), was never drawn,
+    and the file showed the browser's white page behind dark-theme ink.
+    azure-api's Azure icons carry <defs> of their own."""
+    sync = pytest.importorskip("playwright.sync_api")
+    image = pytest.importorskip("PIL.Image")
+    from infragram.builders.architecture import load_theme
+    from infragram.exports.palette import dark
+
+    project = CloudProject.load(TEMPLATES / "azure-api.infragram.json")
+    result = export_project(project, tmp_path, formats=("svg",), theme="dark", renderer=renderer)
+    svg = result.svg.read_text(encoding="utf-8")
+    expected = dark(load_theme(project.provider))["paper"].lstrip("#").lower()
+    if len(expected) == 3:
+        expected = "".join(c * 2 for c in expected)
+    want = tuple(int(expected[i : i + 2], 16) for i in (0, 2, 4))
+    # The window is the picture's own size, its width and height when it says
+    # them and its viewBox's otherwise, so each corner of the shot is one of
+    # the picture's corners.
+    opening = re.search(r"<svg\b[^>]*>", svg)
+    assert opening is not None
+    box = re.search(r'viewBox="([^"]+)"', opening.group(0))
+    assert box is not None
+    size = [float(value) for value in box.group(1).split()[2:]]
+    for index, name in enumerate(("width", "height")):
+        given = re.search(rf'\s{name}="([\d.]+)"', opening.group(0))
+        if given is not None:
+            size[index] = float(given.group(1))
+    viewport = {"width": round(size[0]), "height": round(size[1])}
+    with sync.sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page(viewport=viewport)
+            page.goto(result.svg.as_uri())
+            page.wait_for_load_state("load")
+            shot = image.open(io.BytesIO(page.screenshot())).convert("RGB")
+        finally:
+            browser.close()
+    for corner in (
+        (1, 1),
+        (shot.width - 2, 1),
+        (1, shot.height - 2),
+        (shot.width - 2, shot.height - 2),
+    ):
+        got = shot.getpixel(corner)
+        assert all(abs(a - b) <= 2 for a, b in zip(got, want, strict=True)), (
+            f"{renderer} SVG shows {got} at corner {corner}, not its dark ground {want}"
+        )

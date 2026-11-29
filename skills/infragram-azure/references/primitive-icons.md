@@ -2,7 +2,7 @@
 
 The glyphs the shared library's neutral components draw with: one monochrome 24×24 SVG per artwork slot, in `currentColor`, with its upstream source. The renderer reads them from this file. Nothing here is pasted into a diagram, and the headings are artwork slots, not component ids: to place a component, use its `infragram:` id or its class from [shared-components.md](shared-components.md).
 
-Generated from the icon sources the repository keeps; do not edit by hand. Generic glyphs are stroked at 1.5 px; brand silhouettes are filled.
+Generated from the icon sources the repository keeps; do not edit by hand. Generic glyphs are stroked at 1.5 px; brand silhouettes are filled. A brand mark with a `Colour:` line is drawn in that colour instead of the ink: the brand's own, or, where the brand's own is too pale to be seen on white (under 3:1), that colour darkened with its hue kept, the line naming both. On a dark canvas a colour too dark for the ground is lifted the same way.
 
 ## Compute
 
@@ -481,6 +481,8 @@ Docker engine / image.
 
 Source: Tabler Icons / `brand-docker` (MIT)
 
+Colour: #6172FF (the brand's own)
+
 ### terraform
 Terraform IaC.
 
@@ -490,6 +492,8 @@ Terraform IaC.
 
 Source: Tabler Icons / `brand-terraform` (MIT)
 
+Colour: #844FBA (the brand's own)
+
 ### aws
 Amazon Web Services.
 
@@ -498,6 +502,8 @@ Amazon Web Services.
 ```
 
 Source: Tabler Icons / `brand-aws` (MIT)
+
+Colour: #232F3E (the brand's own)
 
 ### azure
 Microsoft Azure.
@@ -517,6 +523,8 @@ DigitalOcean cloud platform.
 
 Source: Simple Icons / `digitalocean` (CC0)
 
+Colour: #0080FF (the brand's own)
+
 ### github
 GitHub.
 
@@ -535,6 +543,8 @@ GitHub Actions.
 
 Source: Simple Icons / `githubactions` (CC0)
 
+Colour: #2088FF (the brand's own)
+
 ### kubernetes
 Kubernetes.
 
@@ -543,6 +553,8 @@ Kubernetes.
 ```
 
 Source: Simple Icons / `kubernetes` (CC0)
+
+Colour: #326CE5 (the brand's own)
 
 ### gcp
 Google Cloud.
@@ -553,6 +565,8 @@ Google Cloud.
 
 Source: Simple Icons / `googlecloud` (CC0)
 
+Colour: #4285F4 (the brand's own)
+
 ### postgres
 PostgreSQL.
 
@@ -562,6 +576,8 @@ PostgreSQL.
 
 Source: Simple Icons / `postgresql` (CC0)
 
+Colour: #4169E1 (the brand's own)
+
 ### redis
 Redis.
 
@@ -570,6 +586,8 @@ Redis.
 ```
 
 Source: log-z/logos / `redis` (MIT)
+
+Colour: #FF4438 (the brand's own)
 
 ### valkey
 Valkey (the Linux Foundation's Redis fork).
@@ -589,6 +607,8 @@ Nginx.
 
 Source: Simple Icons / `nginx` (CC0)
 
+Colour: #009639 (the brand's own)
+
 ### gitea
 Gitea self-hosted git.
 
@@ -598,6 +618,8 @@ Gitea self-hosted git.
 
 Source: Simple Icons / `gitea` (CC0)
 
+Colour: #609926 (the brand's own)
+
 ### keycloak
 Keycloak identity / SSO.
 
@@ -606,6 +628,8 @@ Keycloak identity / SSO.
 ```
 
 Source: Simple Icons / `keycloak` (CC0)
+
+Colour: #4D4D4D (the brand's own)
 
 ### active-directory
 Active Directory / LDAP identity directory.
@@ -625,6 +649,8 @@ MinIO S3-compatible object storage.
 
 Source: Simple Icons / `minio` (CC0)
 
+Colour: #C72E49 (the brand's own)
+
 ### mysql
 MySQL.
 
@@ -634,6 +660,8 @@ MySQL.
 
 Source: log-z/logos / `mysql` (MIT)
 
+Colour: #4479A1 (the brand's own)
+
 ### oracle
 Oracle Database.
 
@@ -642,6 +670,8 @@ Oracle Database.
 ```
 
 Source: Simple Icons / `oracle` (CC0)
+
+Colour: #F80000 (the brand's own)
 
 ### sqlserver
 Microsoft SQL Server.
@@ -660,6 +690,8 @@ SQLite embedded database.
 ```
 
 Source: Simple Icons / `sqlite` (CC0)
+
+Colour: #003B57 (the brand's own)
 
 ### hive
 Apache Hive data warehouse.
@@ -688,6 +720,8 @@ Stripe (Tabler brand outline).
 
 Source: Tabler Icons / `brand-stripe` (MIT)
 
+Colour: #635BFF (the brand's own)
+
 ### paypal
 PayPal (Tabler brand outline).
 
@@ -696,6 +730,8 @@ PayPal (Tabler brand outline).
 ```
 
 Source: Tabler Icons / `brand-paypal` (MIT)
+
+Colour: #002991 (the brand's own)
 
 ### discord
 Discord (Tabler brand outline).
@@ -706,6 +742,8 @@ Discord (Tabler brand outline).
 
 Source: Tabler Icons / `brand-discord` (MIT)
 
+Colour: #5865F2 (the brand's own)
+
 ### telegram
 Telegram (Tabler brand outline).
 
@@ -714,6 +752,8 @@ Telegram (Tabler brand outline).
 ```
 
 Source: Tabler Icons / `brand-telegram` (MIT)
+
+Colour: #1B9DDD (the brand's own #26A5E4, darkened to hold 3:1 on white)
 
 ### twilio
 Twilio (Tabler brand outline).
@@ -724,6 +764,8 @@ Twilio (Tabler brand outline).
 
 Source: Tabler Icons / `brand-twilio` (MIT)
 
+Colour: #F22F46 (the brand's own)
+
 ### facebook
 Facebook (Tabler brand outline).
 
@@ -732,6 +774,8 @@ Facebook (Tabler brand outline).
 ```
 
 Source: Tabler Icons / `brand-facebook` (MIT)
+
+Colour: #0866FF (the brand's own)
 
 ### x-twitter
 X, formerly Twitter (Tabler brand outline).
@@ -753,6 +797,8 @@ Pi-hole network-wide DNS sinkhole.
 
 Source: Simple Icons / `pihole` (CC0)
 
+Colour: #96060C (the brand's own)
+
 ### adguard
 AdGuard Home DNS filtering.
 
@@ -761,6 +807,8 @@ AdGuard Home DNS filtering.
 ```
 
 Source: Simple Icons / `adguard` (CC0)
+
+Colour: #49A553 (the brand's own #68BC71, darkened to hold 3:1 on white)
 
 ### wireguard
 WireGuard VPN.
@@ -771,6 +819,8 @@ WireGuard VPN.
 
 Source: Simple Icons / `wireguard` (CC0)
 
+Colour: #88171A (the brand's own)
+
 ### openvpn
 OpenVPN.
 
@@ -779,6 +829,8 @@ OpenVPN.
 ```
 
 Source: Simple Icons / `openvpn` (CC0)
+
+Colour: #E37515 (the brand's own #EA7E20, darkened to hold 3:1 on white)
 
 ### authelia
 Authelia SSO and 2FA portal.
@@ -789,6 +841,8 @@ Authelia SSO and 2FA portal.
 
 Source: Simple Icons / `authelia` (CC0)
 
+Colour: #113155 (the brand's own)
+
 ### authentik
 authentik identity provider.
 
@@ -797,6 +851,8 @@ authentik identity provider.
 ```
 
 Source: Simple Icons / `authentik` (CC0)
+
+Colour: #FD4B2D (the brand's own)
 
 ### vaultwarden
 Vaultwarden password server.
@@ -816,6 +872,8 @@ Portainer container management.
 
 Source: Simple Icons / `portainer` (CC0)
 
+Colour: #05A0D5 (the brand's own #13BEF9, darkened to hold 3:1 on white)
+
 ### rancher
 Rancher Kubernetes management.
 
@@ -824,6 +882,8 @@ Rancher Kubernetes management.
 ```
 
 Source: Simple Icons / `rancher` (CC0)
+
+Colour: #0075A8 (the brand's own)
 
 ### longhorn
 Longhorn distributed block storage.
@@ -834,6 +894,8 @@ Longhorn distributed block storage.
 
 Source: Simple Icons / `longhorn` (CC0)
 
+Colour: #5F224B (the brand's own)
+
 ### forgejo
 Forgejo self-hosted Git forge.
 
@@ -842,6 +904,8 @@ Forgejo self-hosted Git forge.
 ```
 
 Source: Simple Icons / `forgejo` (CC0)
+
+Colour: #EF6E05 (the brand's own #FB923C, darkened to hold 3:1 on white)
 
 ### salt
 Salt configuration management.
@@ -852,6 +916,8 @@ Salt configuration management.
 
 Source: Simple Icons / `saltproject` (CC0)
 
+Colour: #41A495 (the brand's own #57BCAD, darkened to hold 3:1 on white)
+
 ### rundeck
 Rundeck runbook automation.
 
@@ -860,6 +926,8 @@ Rundeck runbook automation.
 ```
 
 Source: Simple Icons / `rundeck` (CC0)
+
+Colour: #F73F39 (the brand's own)
 
 ### truenas
 TrueNAS storage appliance.
@@ -870,6 +938,8 @@ TrueNAS storage appliance.
 
 Source: Simple Icons / `truenas` (CC0)
 
+Colour: #0095D5 (the brand's own)
+
 ### home-assistant
 Home Assistant automation hub.
 
@@ -878,6 +948,8 @@ Home Assistant automation hub.
 ```
 
 Source: Simple Icons / `homeassistant` (CC0)
+
+Colour: #0C9ECE (the brand's own #18BCF2, darkened to hold 3:1 on white)
 
 ### mattermost
 Mattermost team messaging.
@@ -888,6 +960,8 @@ Mattermost team messaging.
 
 Source: Simple Icons / `mattermost` (CC0)
 
+Colour: #0058CC (the brand's own)
+
 ### rocket-chat
 Rocket.Chat team messaging.
 
@@ -896,6 +970,8 @@ Rocket.Chat team messaging.
 ```
 
 Source: Simple Icons / `rocketdotchat` (CC0)
+
+Colour: #F5455C (the brand's own)
 
 ### matrix
 Matrix decentralized messaging.
@@ -915,6 +991,8 @@ Jitsi video conferencing.
 
 Source: Simple Icons / `jitsi` (CC0)
 
+Colour: #949497 (the brand's own #97979A, darkened to hold 3:1 on white)
+
 ### coder
 Coder / code-server remote development.
 
@@ -933,6 +1011,8 @@ Syncthing file synchronization.
 
 Source: Simple Icons / `syncthing` (CC0)
 
+Colour: #0891D1 (the brand's own)
+
 ### paperless
 Paperless-ngx document management.
 
@@ -941,6 +1021,8 @@ Paperless-ngx document management.
 ```
 
 Source: Simple Icons / `paperlessngx` (CC0)
+
+Colour: #17541F (the brand's own)
 
 ### bookstack
 BookStack wiki.
@@ -951,6 +1033,8 @@ BookStack wiki.
 
 Source: Simple Icons / `bookstack` (CC0)
 
+Colour: #0288D1 (the brand's own)
+
 ### wiki-js
 Wiki.js knowledge base.
 
@@ -959,6 +1043,8 @@ Wiki.js knowledge base.
 ```
 
 Source: Simple Icons / `wikidotjs` (CC0)
+
+Colour: #1976D2 (the brand's own)
 
 ### gitbook
 GitBook documentation.
@@ -978,6 +1064,8 @@ Elasticsearch search and analytics engine.
 
 Source: Simple Icons / `elasticsearch` (CC0)
 
+Colour: #005571 (the brand's own)
+
 ### kibana
 Kibana dashboards.
 
@@ -986,6 +1074,8 @@ Kibana dashboards.
 ```
 
 Source: Simple Icons / `kibana` (CC0)
+
+Colour: #005571 (the brand's own)
 
 ### logstash
 Logstash ingest pipeline.
@@ -996,6 +1086,8 @@ Logstash ingest pipeline.
 
 Source: Simple Icons / `logstash` (CC0)
 
+Colour: #005571 (the brand's own)
+
 ### opensearch
 OpenSearch search and analytics.
 
@@ -1004,6 +1096,8 @@ OpenSearch search and analytics.
 ```
 
 Source: Simple Icons / `opensearch` (CC0)
+
+Colour: #005EB8 (the brand's own)
 
 ### icinga
 Icinga monitoring.
@@ -1023,6 +1117,8 @@ Checkmk monitoring.
 
 Source: Simple Icons / `checkmk` (CC0)
 
+Colour: #11A780 (the brand's own #15D1A0, darkened to hold 3:1 on white)
+
 ### uptime-kuma
 Uptime Kuma status monitoring.
 
@@ -1031,6 +1127,8 @@ Uptime Kuma status monitoring.
 ```
 
 Source: Simple Icons / `uptimekuma` (CC0)
+
+Colour: #23A854 (the brand's own #5CDD8B, darkened to hold 3:1 on white)
 
 ### netdata
 Netdata real-time monitoring.
@@ -1041,6 +1139,8 @@ Netdata real-time monitoring.
 
 Source: Simple Icons / `netdata` (CC0)
 
+Colour: #00AB44 (the brand's own)
+
 ### nginx-proxy-manager
 Nginx Proxy Manager.
 
@@ -1049,6 +1149,8 @@ Nginx Proxy Manager.
 ```
 
 Source: Simple Icons / `nginxproxymanager` (CC0)
+
+Colour: #F15833 (the brand's own)
 
 ### qemu
 QEMU / KVM virtualization.
@@ -1059,6 +1161,8 @@ QEMU / KVM virtualization.
 
 Source: Simple Icons / `qemu` (CC0)
 
+Colour: #FB6400 (the brand's own #FF6600, darkened to hold 3:1 on white)
+
 ### virtualbox
 Oracle VirtualBox.
 
@@ -1067,6 +1171,8 @@ Oracle VirtualBox.
 ```
 
 Source: Simple Icons / `virtualbox` (CC0)
+
+Colour: #2F61B4 (the brand's own)
 
 ### nutanix
 Nutanix hyperconverged infrastructure.
@@ -1077,6 +1183,8 @@ Nutanix hyperconverged infrastructure.
 
 Source: Simple Icons / `nutanix` (CC0)
 
+Colour: #024DA1 (the brand's own)
+
 ### veeam
 Veeam backup and replication.
 
@@ -1085,6 +1193,8 @@ Veeam backup and replication.
 ```
 
 Source: Simple Icons / `veeam` (CC0)
+
+Colour: #00AA33 (the brand's own #00B336, darkened to hold 3:1 on white)
 
 ### borgbackup
 BorgBackup deduplicating backup.
@@ -1095,6 +1205,8 @@ BorgBackup deduplicating backup.
 
 Source: Simple Icons / `borgbackup` (CC0)
 
+Colour: #00AD00 (the brand's own #00DD00, darkened to hold 3:1 on white)
+
 ### talend
 Talend data integration.
 
@@ -1103,6 +1215,8 @@ Talend data integration.
 ```
 
 Source: Simple Icons / `talend` (CC0)
+
+Colour: #FF5B5E (the brand's own #FF6D70, darkened to hold 3:1 on white)
 
 ### hadoop
 Apache Hadoop.
@@ -1113,6 +1227,8 @@ Apache Hadoop.
 
 Source: Simple Icons / `apachehadoop` (CC0)
 
+Colour: #009BE8 (the brand's own #66CCFF, darkened to hold 3:1 on white)
+
 ### spark
 Apache Spark.
 
@@ -1121,6 +1237,8 @@ Apache Spark.
 ```
 
 Source: Simple Icons / `apachespark` (CC0)
+
+Colour: #E25A1C (the brand's own)
 
 ### snowflake
 Snowflake data cloud.
@@ -1131,6 +1249,8 @@ Snowflake data cloud.
 
 Source: Simple Icons / `snowflake` (CC0)
 
+Colour: #17A0D2 (the brand's own #29B5E8, darkened to hold 3:1 on white)
+
 ### cloudera
 Cloudera data platform.
 
@@ -1139,6 +1259,8 @@ Cloudera data platform.
 ```
 
 Source: Simple Icons / `cloudera` (CC0)
+
+Colour: #F96702 (the brand's own)
 
 ### teradata
 Teradata analytics database.
@@ -1149,6 +1271,8 @@ Teradata analytics database.
 
 Source: Simple Icons / `teradata` (CC0)
 
+Colour: #F26932 (the brand's own #F37440, darkened to hold 3:1 on white)
+
 ### microstrategy
 MicroStrategy BI.
 
@@ -1157,6 +1281,8 @@ MicroStrategy BI.
 ```
 
 Source: Simple Icons / `microstrategy` (CC0)
+
+Colour: #D9232E (the brand's own)
 
 ### qlik
 Qlik analytics.
@@ -1167,6 +1293,8 @@ Qlik analytics.
 
 Source: Simple Icons / `qlik` (CC0)
 
+Colour: #009848 (the brand's own)
+
 ### sap
 SAP enterprise applications.
 
@@ -1175,6 +1303,8 @@ SAP enterprise applications.
 ```
 
 Source: Simple Icons / `sap` (CC0)
+
+Colour: #009AEE (the brand's own #0FAAFF, darkened to hold 3:1 on white)
 
 ## Network and hardware vendors
 
@@ -1187,6 +1317,8 @@ Cisco networking.
 
 Source: Simple Icons / `cisco` (CC0)
 
+Colour: #1B9DD3 (the brand's own #1BA0D7, darkened to hold 3:1 on white)
+
 ### juniper
 Juniper Networks.
 
@@ -1195,6 +1327,8 @@ Juniper Networks.
 ```
 
 Source: Simple Icons / `junipernetworks` (CC0)
+
+Colour: #779F30 (the brand's own #84B135, darkened to hold 3:1 on white)
 
 ### fortinet
 Fortinet security.
@@ -1205,6 +1339,8 @@ Fortinet security.
 
 Source: Simple Icons / `fortinet` (CC0)
 
+Colour: #EE3124 (the brand's own)
+
 ### palo-alto
 Palo Alto Networks.
 
@@ -1213,6 +1349,8 @@ Palo Alto Networks.
 ```
 
 Source: Simple Icons / `paloaltonetworks` (CC0)
+
+Colour: #F04E23 (the brand's own)
 
 ### ubiquiti
 Ubiquiti networking.
@@ -1223,6 +1361,8 @@ Ubiquiti networking.
 
 Source: Simple Icons / `ubiquiti` (CC0)
 
+Colour: #0559C9 (the brand's own)
+
 ### f5
 F5 application delivery.
 
@@ -1231,6 +1371,8 @@ F5 application delivery.
 ```
 
 Source: Simple Icons / `f5` (CC0)
+
+Colour: #E4002B (the brand's own)
 
 ### sonicwall
 SonicWall firewalls.
@@ -1241,6 +1383,8 @@ SonicWall firewalls.
 
 Source: Simple Icons / `sonicwall` (CC0)
 
+Colour: #F86700 (the brand's own #FF791A, darkened to hold 3:1 on white)
+
 ### netgear
 NETGEAR networking.
 
@@ -1249,6 +1393,8 @@ NETGEAR networking.
 ```
 
 Source: Simple Icons / `netgear` (CC0)
+
+Colour: #2C262D (the brand's own)
 
 ### tp-link
 TP-Link networking.
@@ -1259,6 +1405,8 @@ TP-Link networking.
 
 Source: Simple Icons / `tplink` (CC0)
 
+Colour: #27A2AC (the brand's own #4ACBD6, darkened to hold 3:1 on white)
+
 ### huawei
 Huawei networking.
 
@@ -1267,6 +1415,8 @@ Huawei networking.
 ```
 
 Source: Simple Icons / `huawei` (CC0)
+
+Colour: #FF0000 (the brand's own)
 
 ### dell
 Dell servers and storage.
@@ -1277,6 +1427,8 @@ Dell servers and storage.
 
 Source: Simple Icons / `dell` (CC0)
 
+Colour: #007DB8 (the brand's own)
+
 ### supermicro
 Supermicro servers.
 
@@ -1285,6 +1437,8 @@ Supermicro servers.
 ```
 
 Source: Simple Icons / `supermicro` (CC0)
+
+Colour: #151F6D (the brand's own)
 
 ## Datacenter and network infrastructure
 
@@ -1641,6 +1795,8 @@ Red Hat.
 
 Source: Simple Icons / `redhat` (CC0)
 
+Colour: #EE0000 (the brand's own)
+
 ### openshift
 Red Hat OpenShift.
 
@@ -1649,6 +1805,8 @@ Red Hat OpenShift.
 ```
 
 Source: Simple Icons / `redhatopenshift` (CC0)
+
+Colour: #EE0000 (the brand's own)
 
 ### suse
 SUSE Linux Enterprise.
@@ -1659,6 +1817,8 @@ SUSE Linux Enterprise.
 
 Source: Simple Icons / `suse` (CC0)
 
+Colour: #0C322C (the brand's own)
+
 ### opensuse
 openSUSE.
 
@@ -1668,6 +1828,8 @@ openSUSE.
 
 Source: Simple Icons / `opensuse` (CC0)
 
+Colour: #66A421 (the brand's own #73BA25, darkened to hold 3:1 on white)
+
 ### rocky-linux
 Rocky Linux.
 
@@ -1676,6 +1838,8 @@ Rocky Linux.
 ```
 
 Source: Simple Icons / `rockylinux` (CC0)
+
+Colour: #0EA674 (the brand's own #10B981, darkened to hold 3:1 on white)
 
 ### almalinux
 AlmaLinux.
@@ -1695,6 +1859,8 @@ FreeBSD.
 
 Source: Simple Icons / `freebsd` (CC0)
 
+Colour: #AB2B28 (the brand's own)
+
 ### fedora
 Fedora.
 
@@ -1703,6 +1869,8 @@ Fedora.
 ```
 
 Source: Simple Icons / `fedora` (CC0)
+
+Colour: #459BD7 (the brand's own #51A2DA, darkened to hold 3:1 on white)
 
 ### citrix
 Citrix virtualization and VDI.
@@ -1713,6 +1881,8 @@ Citrix virtualization and VDI.
 
 Source: Simple Icons / `citrix` (CC0)
 
+Colour: #452170 (the brand's own)
+
 ### netapp
 NetApp storage.
 
@@ -1721,6 +1891,8 @@ NetApp storage.
 ```
 
 Source: Simple Icons / `netapp` (CC0)
+
+Colour: #0067C5 (the brand's own)
 
 ### hitachi
 Hitachi Vantara storage.
@@ -1731,6 +1903,8 @@ Hitachi Vantara storage.
 
 Source: Simple Icons / `hitachi` (CC0)
 
+Colour: #E60027 (the brand's own)
+
 ### veritas
 Veritas backup and availability.
 
@@ -1739,6 +1913,8 @@ Veritas backup and availability.
 ```
 
 Source: Simple Icons / `veritas` (CC0)
+
+Colour: #B1181E (the brand's own)
 
 ### okta
 Okta identity.
@@ -1749,6 +1925,8 @@ Okta identity.
 
 Source: Simple Icons / `okta` (CC0)
 
+Colour: #007DC1 (the brand's own)
+
 ### auth0
 Auth0 identity.
 
@@ -1757,6 +1935,8 @@ Auth0 identity.
 ```
 
 Source: Simple Icons / `auth0` (CC0)
+
+Colour: #EB5424 (the brand's own)
 
 ### qualys
 Qualys vulnerability management.
@@ -1767,6 +1947,8 @@ Qualys vulnerability management.
 
 Source: Simple Icons / `qualys` (CC0)
 
+Colour: #ED2E26 (the brand's own)
+
 ### fastly
 Fastly edge and CDN.
 
@@ -1775,6 +1957,8 @@ Fastly edge and CDN.
 ```
 
 Source: Simple Icons / `fastly` (CC0)
+
+Colour: #FF282D (the brand's own)
 
 ### atlassian
 Atlassian.
@@ -1785,6 +1969,8 @@ Atlassian.
 
 Source: Simple Icons / `atlassian` (CC0)
 
+Colour: #0052CC (the brand's own)
+
 ### jira
 Jira.
 
@@ -1793,6 +1979,8 @@ Jira.
 ```
 
 Source: Simple Icons / `jira` (CC0)
+
+Colour: #0052CC (the brand's own)
 
 ### confluence
 Confluence.
@@ -1803,6 +1991,8 @@ Confluence.
 
 Source: Simple Icons / `confluence` (CC0)
 
+Colour: #172B4D (the brand's own)
+
 ### bitbucket
 Bitbucket.
 
@@ -1811,6 +2001,8 @@ Bitbucket.
 ```
 
 Source: Simple Icons / `bitbucket` (CC0)
+
+Colour: #0052CC (the brand's own)
 
 ### zoom
 Zoom.
@@ -1821,6 +2013,8 @@ Zoom.
 
 Source: Simple Icons / `zoom` (CC0)
 
+Colour: #0B5CFF (the brand's own)
+
 ### asterisk
 Asterisk PBX.
 
@@ -1829,6 +2023,8 @@ Asterisk PBX.
 ```
 
 Source: Simple Icons / `asterisk` (CC0)
+
+Colour: #DD7809 (the brand's own #F68F1E, darkened to hold 3:1 on white)
 
 ### hashicorp
 HashiCorp.
@@ -1848,6 +2044,8 @@ Vagrant.
 
 Source: Simple Icons / `vagrant` (CC0)
 
+Colour: #1868F2 (the brand's own)
+
 ### packer
 Packer image builder.
 
@@ -1856,6 +2054,8 @@ Packer image builder.
 ```
 
 Source: Simple Icons / `packer` (CC0)
+
+Colour: #029DDF (the brand's own #02A8EF, darkened to hold 3:1 on white)
 
 ### chef
 Chef configuration management.
@@ -1866,6 +2066,8 @@ Chef configuration management.
 
 Source: Simple Icons / `chef` (CC0)
 
+Colour: #D4810E (the brand's own #F09820, darkened to hold 3:1 on white)
+
 ### octopus-deploy
 Octopus Deploy.
 
@@ -1874,6 +2076,8 @@ Octopus Deploy.
 ```
 
 Source: Simple Icons / `octopusdeploy` (CC0)
+
+Colour: #2F93E0 (the brand's own)
 
 ### sonatype-nexus
 Sonatype Nexus repository.
@@ -1893,6 +2097,8 @@ Podman.
 
 Source: Simple Icons / `podman` (CC0)
 
+Colour: #892CA0 (the brand's own)
+
 ### helm
 Helm charts.
 
@@ -1901,6 +2107,8 @@ Helm charts.
 ```
 
 Source: Simple Icons / `helm` (CC0)
+
+Colour: #0F1689 (the brand's own)
 
 ### owncloud
 ownCloud.
@@ -1920,6 +2128,8 @@ Seafile.
 
 Source: Simple Icons / `seafile` (CC0)
 
+Colour: #D47F00 (the brand's own #FF9800, darkened to hold 3:1 on white)
+
 ### openmediavault
 openmediavault NAS.
 
@@ -1928,6 +2138,8 @@ openmediavault NAS.
 ```
 
 Source: Simple Icons / `openmediavault` (CC0)
+
+Colour: #3E9CD9 (the brand's own #5DACDF, darkened to hold 3:1 on white)
 
 ### unraid
 Unraid.
@@ -1938,6 +2150,8 @@ Unraid.
 
 Source: Simple Icons / `unraid` (CC0)
 
+Colour: #F15A2C (the brand's own)
+
 ### synology
 Synology NAS.
 
@@ -1946,6 +2160,8 @@ Synology NAS.
 ```
 
 Source: Simple Icons / `synology` (CC0)
+
+Colour: #939395 (the brand's own #B5B5B6, darkened to hold 3:1 on white)
 
 ### qnap
 QNAP NAS.
@@ -1956,6 +2172,8 @@ QNAP NAS.
 
 Source: Simple Icons / `qnap` (CC0)
 
+Colour: #0C2E82 (the brand's own)
+
 ### timescale
 TimescaleDB.
 
@@ -1964,6 +2182,8 @@ TimescaleDB.
 ```
 
 Source: Simple Icons / `timescale` (CC0)
+
+Colour: #C38702 (the brand's own #FDB515, darkened to hold 3:1 on white)
 
 ### mqtt
 MQTT broker.
@@ -1974,6 +2194,8 @@ MQTT broker.
 
 Source: Simple Icons / `mqtt` (CC0)
 
+Colour: #660066 (the brand's own)
+
 ### pagerduty
 PagerDuty.
 
@@ -1982,6 +2204,8 @@ PagerDuty.
 ```
 
 Source: Simple Icons / `pagerduty` (CC0)
+
+Colour: #06AC38 (the brand's own)
 
 ### opsgenie
 Opsgenie.
@@ -1992,6 +2216,8 @@ Opsgenie.
 
 Source: Simple Icons / `opsgenie` (CC0)
 
+Colour: #172B4D (the brand's own)
+
 ### wireshark
 Wireshark.
 
@@ -2000,6 +2226,8 @@ Wireshark.
 ```
 
 Source: Simple Icons / `wireshark` (CC0)
+
+Colour: #1679A7 (the brand's own)
 
 ### kali-linux
 Kali Linux.
@@ -2010,6 +2238,8 @@ Kali Linux.
 
 Source: Simple Icons / `kalilinux` (CC0)
 
+Colour: #557C94 (the brand's own)
+
 ### snort
 Snort IDS.
 
@@ -2018,6 +2248,8 @@ Snort IDS.
 ```
 
 Source: Simple Icons / `snort` (CC0)
+
+Colour: #F0696E (the brand's own #F6A7AA, darkened to hold 3:1 on white)
 
 ### cloudstack
 Apache CloudStack.
@@ -2028,6 +2260,8 @@ Apache CloudStack.
 
 Source: Simple Icons / `apachecloudstack` (CC0)
 
+Colour: #239CD2 (the brand's own #2AA5DC, darkened to hold 3:1 on white)
+
 ### opennebula
 OpenNebula.
 
@@ -2036,6 +2270,8 @@ OpenNebula.
 ```
 
 Source: Simple Icons / `opennebula` (CC0)
+
+Colour: #0097C2 (the brand's own)
 
 ### hp
 HP.
@@ -2046,6 +2282,8 @@ HP.
 
 Source: Simple Icons / `hp` (CC0)
 
+Colour: #0096D6 (the brand's own)
+
 ### intel
 Intel.
 
@@ -2055,6 +2293,8 @@ Intel.
 
 Source: Simple Icons / `intel` (CC0)
 
+Colour: #0071C5 (the brand's own)
+
 ### roundcube
 Roundcube webmail.
 
@@ -2063,6 +2303,8 @@ Roundcube webmail.
 ```
 
 Source: Simple Icons / `roundcube` (CC0)
+
+Colour: #009DE9 (the brand's own #37BEFF, darkened to hold 3:1 on white)
 
 ## Operations, security, facilities and OT concepts
 
@@ -2491,6 +2733,8 @@ Source: Tabler Icons / `door-enter` (MIT)
 
 Source: Simple Icons / `1password` (CC0)
 
+Colour: #145FE4 (the brand's own)
+
 ### airbyte
 Airbyte.
 
@@ -2499,6 +2743,8 @@ Airbyte.
 ```
 
 Source: Simple Icons / `airbyte` (CC0)
+
+Colour: #615EFF (the brand's own)
 
 ### alpinelinux
 Alpine Linux.
@@ -2509,6 +2755,8 @@ Alpine Linux.
 
 Source: Simple Icons / `alpinelinux` (CC0)
 
+Colour: #0D597F (the brand's own)
+
 ### anydesk
 AnyDesk.
 
@@ -2517,6 +2765,8 @@ AnyDesk.
 ```
 
 Source: Simple Icons / `anydesk` (CC0)
+
+Colour: #EF443B (the brand's own)
 
 ### apacheguacamole
 Apache Guacamole.
@@ -2527,6 +2777,8 @@ Apache Guacamole.
 
 Source: Simple Icons / `apacheguacamole` (CC0)
 
+Colour: #578B34 (the brand's own)
+
 ### apacheparquet
 Apache Parquet.
 
@@ -2536,6 +2788,8 @@ Apache Parquet.
 
 Source: Simple Icons / `apacheparquet` (CC0)
 
+Colour: #2D9AEE (the brand's own #50ABF1, darkened to hold 3:1 on white)
+
 ### apachepulsar
 Apache Pulsar.
 
@@ -2544,6 +2798,8 @@ Apache Pulsar.
 ```
 
 Source: Simple Icons / `apachepulsar` (CC0)
+
+Colour: #188FFF (the brand's own)
 
 ### redpanda
 Redpanda (Kafka-compatible streaming).
@@ -2572,6 +2828,8 @@ Arch Linux.
 
 Source: Simple Icons / `archlinux` (CC0)
 
+Colour: #1793D1 (the brand's own)
+
 ### arduino
 Arduino.
 
@@ -2580,6 +2838,8 @@ Arduino.
 ```
 
 Source: Simple Icons / `arduino` (CC0)
+
+Colour: #00878F (the brand's own)
 
 ### backstage
 Backstage.
@@ -2599,6 +2859,8 @@ BigBlueButton.
 
 Source: Simple Icons / `bigbluebutton` (CC0)
 
+Colour: #283274 (the brand's own)
+
 ### burpsuite
 Burp Suite.
 
@@ -2607,6 +2869,8 @@ Burp Suite.
 ```
 
 Source: Simple Icons / `burpsuite` (CC0)
+
+Colour: #FF5E29 (the brand's own #FF6633, darkened to hold 3:1 on white)
 
 ### camunda
 Camunda.
@@ -2617,6 +2881,8 @@ Camunda.
 
 Source: Simple Icons / `camunda` (CC0)
 
+Colour: #FC5D0D (the brand's own)
+
 ### dependabot
 Dependabot.
 
@@ -2625,6 +2891,8 @@ Dependabot.
 ```
 
 Source: Simple Icons / `dependabot` (CC0)
+
+Colour: #025E8C (the brand's own)
 
 ### dovecot
 Dovecot.
@@ -2635,6 +2903,8 @@ Dovecot.
 
 Source: Simple Icons / `dovecot` (CC0)
 
+Colour: #40A393 (the brand's own #54BCAB, darkened to hold 3:1 on white)
+
 ### drupal
 Drupal.
 
@@ -2643,6 +2913,8 @@ Drupal.
 ```
 
 Source: Simple Icons / `drupal` (CC0)
+
+Colour: #0678BE (the brand's own)
 
 ### erpnext
 ERPNext.
@@ -2653,6 +2925,8 @@ ERPNext.
 
 Source: Simple Icons / `erpnext` (CC0)
 
+Colour: #0089FF (the brand's own)
+
 ### esphome
 ESPHome.
 
@@ -2661,6 +2935,8 @@ ESPHome.
 ```
 
 Source: Simple Icons / `esphome` (CC0)
+
+Colour: #0C9ECE (the brand's own #18BCF2, darkened to hold 3:1 on white)
 
 ### falco
 Falco.
@@ -2671,6 +2947,8 @@ Falco.
 
 Source: Simple Icons / `falco` (CC0)
 
+Colour: #00A2BA (the brand's own #00AEC7, darkened to hold 3:1 on white)
+
 ### fluentbit
 Fluent Bit.
 
@@ -2679,6 +2957,8 @@ Fluent Bit.
 ```
 
 Source: Simple Icons / `fluentbit` (CC0)
+
+Colour: #3BA38E (the brand's own #49BDA5, darkened to hold 3:1 on white)
 
 ### frigate
 Frigate.
@@ -2698,6 +2978,8 @@ Gitpod.
 
 Source: Simple Icons / `gitpod` (CC0)
 
+Colour: #D68100 (the brand's own #FFAE33, darkened to hold 3:1 on white)
+
 ### graphql
 GraphQL.
 
@@ -2706,6 +2988,8 @@ GraphQL.
 ```
 
 Source: Simple Icons / `graphql` (CC0)
+
+Colour: #E10098 (the brand's own)
 
 ### hubspot
 HubSpot.
@@ -2716,6 +3000,8 @@ HubSpot.
 
 Source: Simple Icons / `hubspot` (CC0)
 
+Colour: #FF5E37 (the brand's own #FF7A59, darkened to hold 3:1 on white)
+
 ### jellyfin
 Jellyfin.
 
@@ -2724,6 +3010,8 @@ Jellyfin.
 ```
 
 Source: Simple Icons / `jellyfin` (CC0)
+
+Colour: #009FD5 (the brand's own #00A4DC, darkened to hold 3:1 on white)
 
 ### keepassxc
 KeePassXC.
@@ -2734,6 +3022,8 @@ KeePassXC.
 
 Source: Simple Icons / `keepassxc` (CC0)
 
+Colour: #67A349 (the brand's own #6CAC4D, darkened to hold 3:1 on white)
+
 ### langchain
 LangChain.
 
@@ -2742,6 +3032,8 @@ LangChain.
 ```
 
 Source: Simple Icons / `langchain` (CC0)
+
+Colour: #0C97FF (the brand's own #7FC8FF, darkened to hold 3:1 on white)
 
 ### lenovo
 Lenovo.
@@ -2752,6 +3044,8 @@ Lenovo.
 
 Source: Simple Icons / `lenovo` (CC0)
 
+Colour: #E2231A (the brand's own)
+
 ### meilisearch
 Meilisearch.
 
@@ -2760,6 +3054,8 @@ Meilisearch.
 ```
 
 Source: Simple Icons / `meilisearch` (CC0)
+
+Colour: #FF50A4 (the brand's own #FF5CAA, darkened to hold 3:1 on white)
 
 ### metasploit
 Metasploit.
@@ -2770,6 +3066,8 @@ Metasploit.
 
 Source: Simple Icons / `metasploit` (CC0)
 
+Colour: #2596CD (the brand's own)
+
 ### milvus
 Milvus.
 
@@ -2778,6 +3076,8 @@ Milvus.
 ```
 
 Source: Simple Icons / `milvus` (CC0)
+
+Colour: #009CE2 (the brand's own #00A1EA, darkened to hold 3:1 on white)
 
 ### n8n
 n8n.
@@ -2788,6 +3088,8 @@ n8n.
 
 Source: Simple Icons / `n8n` (CC0)
 
+Colour: #FF557F (the brand's own #FF91AC, darkened to hold 3:1 on white)
+
 ### nixos
 NixOS.
 
@@ -2796,6 +3098,8 @@ NixOS.
 ```
 
 Source: Simple Icons / `nixos` (CC0)
+
+Colour: #5277C3 (the brand's own)
 
 ### nodered
 Node-RED.
@@ -2806,6 +3110,8 @@ Node-RED.
 
 Source: Simple Icons / `nodered` (CC0)
 
+Colour: #8F0000 (the brand's own)
+
 ### nvidia
 NVIDIA.
 
@@ -2815,6 +3121,8 @@ NVIDIA.
 
 Source: Simple Icons / `nvidia` (CC0)
 
+Colour: #68A300 (the brand's own #76B900, darkened to hold 3:1 on white)
+
 ### odoo
 Odoo.
 
@@ -2823,6 +3131,8 @@ Odoo.
 ```
 
 Source: Simple Icons / `odoo` (CC0)
+
+Colour: #714B67 (the brand's own)
 
 ### ollama
 Ollama.
@@ -2851,6 +3161,8 @@ openHAB.
 
 Source: Simple Icons / `openhab` (CC0)
 
+Colour: #E64A19 (the brand's own)
+
 ### openwrt
 OpenWrt.
 
@@ -2859,6 +3171,8 @@ OpenWrt.
 ```
 
 Source: Simple Icons / `openwrt` (CC0)
+
+Colour: #00A0C8 (the brand's own #00B5E2, darkened to hold 3:1 on white)
 
 ### parrotsecurity
 Parrot Security.
@@ -2869,6 +3183,8 @@ Parrot Security.
 
 Source: Simple Icons / `parrotsecurity` (CC0)
 
+Colour: #0DA2AC (the brand's own #15E0ED, darkened to hold 3:1 on white)
+
 ### raspberrypi
 Raspberry Pi.
 
@@ -2877,6 +3193,8 @@ Raspberry Pi.
 ```
 
 Source: Simple Icons / `raspberrypi` (CC0)
+
+Colour: #A22846 (the brand's own)
 
 ### rclone
 rclone.
@@ -2887,6 +3205,8 @@ rclone.
 
 Source: Simple Icons / `rclone` (CC0)
 
+Colour: #3F79AD (the brand's own)
+
 ### renovate
 Renovate.
 
@@ -2895,6 +3215,8 @@ Renovate.
 ```
 
 Source: Simple Icons / `renovate` (CC0)
+
+Colour: #308BE3 (the brand's own)
 
 ### rook
 Rook.
@@ -2905,6 +3227,8 @@ Rook.
 
 Source: Simple Icons / `rook` (CC0)
 
+Colour: #13A0C1 (the brand's own #2AC6EA, darkened to hold 3:1 on white)
+
 ### rustdesk
 RustDesk.
 
@@ -2913,6 +3237,8 @@ RustDesk.
 ```
 
 Source: Simple Icons / `rustdesk` (CC0)
+
+Colour: #024EFF (the brand's own)
 
 ### scylladb
 ScyllaDB.
@@ -2923,6 +3249,8 @@ ScyllaDB.
 
 Source: Simple Icons / `scylladb` (CC0)
 
+Colour: #1EA2B9 (the brand's own #6CD5E7, darkened to hold 3:1 on white)
+
 ### shopify
 Shopify.
 
@@ -2931,6 +3259,8 @@ Shopify.
 ```
 
 Source: Simple Icons / `shopify` (CC0)
+
+Colour: #68A34A (the brand's own #7AB55C, darkened to hold 3:1 on white)
 
 ### snyk
 Snyk.
@@ -2941,6 +3271,8 @@ Snyk.
 
 Source: Simple Icons / `snyk` (CC0)
 
+Colour: #4C4A73 (the brand's own)
+
 ### sonarqubeserver
 SonarQube Server.
 
@@ -2949,6 +3281,8 @@ SonarQube Server.
 ```
 
 Source: Simple Icons / `sonarqubeserver` (CC0)
+
+Colour: #126ED3 (the brand's own)
 
 ### strongswan
 strongSwan.
@@ -2959,6 +3293,8 @@ strongSwan.
 
 Source: Simple Icons / `strongswan` (CC0)
 
+Colour: #E00033 (the brand's own)
+
 ### sumologic
 Sumo Logic.
 
@@ -2967,6 +3303,8 @@ Sumo Logic.
 ```
 
 Source: Simple Icons / `sumologic` (CC0)
+
+Colour: #000099 (the brand's own)
 
 ### tailscale
 Tailscale.
@@ -2986,6 +3324,8 @@ Talos Linux.
 
 Source: Simple Icons / `talos` (CC0)
 
+Colour: #F26D00 (the brand's own #FF7300, darkened to hold 3:1 on white)
+
 ### teamviewer
 TeamViewer.
 
@@ -3004,6 +3344,8 @@ Thunderbird.
 
 Source: Simple Icons / `thunderbird` (CC0)
 
+Colour: #0A84FF (the brand's own)
+
 ### tidb
 TiDB.
 
@@ -3012,6 +3354,8 @@ TiDB.
 ```
 
 Source: Simple Icons / `tidb` (CC0)
+
+Colour: #DC150B (the brand's own)
 
 ### victoriametrics
 VictoriaMetrics.
@@ -3022,6 +3366,8 @@ VictoriaMetrics.
 
 Source: Simple Icons / `victoriametrics` (CC0)
 
+Colour: #621773 (the brand's own)
+
 ### virustotal
 VirusTotal.
 
@@ -3030,6 +3376,8 @@ VirusTotal.
 ```
 
 Source: Simple Icons / `virustotal` (CC0)
+
+Colour: #394EFF (the brand's own)
 
 ### vitess
 Vitess.
@@ -3040,6 +3388,8 @@ Vitess.
 
 Source: Simple Icons / `vitess` (CC0)
 
+Colour: #F16728 (the brand's own)
+
 ### webassembly
 WebAssembly.
 
@@ -3048,6 +3398,8 @@ WebAssembly.
 ```
 
 Source: Simple Icons / `webassembly` (CC0)
+
+Colour: #654FF0 (the brand's own)
 
 ### woocommerce
 WooCommerce.
@@ -3058,6 +3410,8 @@ WooCommerce.
 
 Source: Simple Icons / `woocommerce` (CC0)
 
+Colour: #96588A (the brand's own)
+
 ### yubico
 Yubico.
 
@@ -3066,6 +3420,8 @@ Yubico.
 ```
 
 Source: Simple Icons / `yubico` (CC0)
+
+Colour: #70A100 (the brand's own #84BD00, darkened to hold 3:1 on white)
 
 ### zapier
 Zapier.
@@ -3076,6 +3432,8 @@ Zapier.
 
 Source: Simple Icons / `zapier` (CC0)
 
+Colour: #FF4F00 (the brand's own)
+
 ### zendesk
 Zendesk.
 
@@ -3084,6 +3442,8 @@ Zendesk.
 ```
 
 Source: Simple Icons / `zendesk` (CC0)
+
+Colour: #03363D (the brand's own)
 
 ### zerotier
 ZeroTier.
@@ -3094,6 +3454,8 @@ ZeroTier.
 
 Source: Simple Icons / `zerotier` (CC0)
 
+Colour: #D58100 (the brand's own #FFB441, darkened to hold 3:1 on white)
+
 ### zigbee
 Zigbee.
 
@@ -3103,6 +3465,8 @@ Zigbee.
 
 Source: Simple Icons / `zigbee` (CC0)
 
+Colour: #EB0443 (the brand's own)
+
 ### macos
 macOS.
 
@@ -3111,6 +3475,81 @@ macOS.
 ```
 
 Source: Simple Icons / `macos` (CC0)
+
+## AI vendors
+
+### openai
+OpenAI (also ChatGPT and the OpenAI API).
+
+```svg
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></svg>
+```
+
+Source: Simple Icons / `simple-icons/simple-icons` `icons/openai.svg` (CC0-1.0 (OpenAI trademark))
+
+### anthropic
+Anthropic.
+
+```svg
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><title>Anthropic</title><path d="M17.3041 3.541h-3.6718l6.696 16.918H24Zm-10.6082 0L0 20.459h3.7442l1.3693-3.5527h7.0052l1.3693 3.5528h3.7442L10.5363 3.5409Zm-.3712 10.2232 2.2914-5.9456 2.2914 5.9456Z"/></svg>
+```
+
+Source: Simple Icons / `anthropic` (CC0)
+
+### claude
+Claude (Anthropic's assistant and API).
+
+```svg
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><title>Claude</title><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg>
+```
+
+Source: Simple Icons / `claude` (CC0)
+
+Colour: #D97757 (the brand's own)
+
+### gemini
+Google Gemini.
+
+```svg
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><title>Google Gemini</title><path d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/></svg>
+```
+
+Source: Simple Icons / `googlegemini` (CC0)
+
+Colour: #8E75B2 (the brand's own)
+
+### perplexity
+Perplexity.
+
+```svg
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><title>Perplexity</title><path d="M22.3977 7.0896h-2.3106V.0676l-7.5094 6.3542V.1577h-1.1554v6.1966L4.4904 0v7.0896H1.6023v10.3976h2.8882V24l6.932-6.3591v6.2005h1.1554v-6.0469l6.9318 6.1807v-6.4879h2.8882V7.0896zm-3.4657-4.531v4.531h-5.355l5.355-4.531zm-13.2862.0676 4.8691 4.4634H5.6458V2.6262zM2.7576 16.332V8.245h7.8476l-6.1149 6.1147v1.9723H2.7576zm2.8882 5.0404v-3.8852h.0001v-2.6488l5.7763-5.7764v7.0111l-5.7764 5.2993zm12.7086.0248-5.7766-5.1509V9.0618l5.7766 5.7766v6.5588zm2.8882-5.0652h-1.733v-1.9723L13.3948 8.245h7.8478v8.087z"/></svg>
+```
+
+Source: Simple Icons / `perplexity` (CC0)
+
+Colour: #1BA3B5 (the brand's own #1FB8CD, darkened to hold 3:1 on white)
+
+### google
+Google (sign-in and APIs).
+
+```svg
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><title>Google</title><path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></svg>
+```
+
+Source: Simple Icons / `google` (CC0)
+
+Colour: #4285F4 (the brand's own)
+
+### langgraph
+LangGraph.
+
+```svg
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><title>LangGraph</title><path d="M5 19H10A5 5 0 115 14ZM19 14A5 5 0 1114 19H19ZM10 5A5 5 0 105 10V5ZM19 5V10A5 5 0 1014 5Z"/></svg>
+```
+
+Source: Simple Icons / `langgraph` (CC0)
+
+Colour: #0C97FF (the brand's own #7FC8FF, darkened to hold 3:1 on white)
 
 ## Data stack
 

@@ -133,9 +133,16 @@ def test_multiple_spaced_crossings_have_ordered_bridges_and_separate_masks() -> 
     assert set(masks) == {1, 2}
 
 
-def test_crossings_are_validated_in_sources_and_default_to_plain_for_old_documents() -> None:
-    assert Presentation().crossings == "plain"
+def test_crossings_are_validated_in_sources_and_default_to_gaps() -> None:
+    # Changed 2026-11-28: the default was ``plain``, so old documents kept
+    # crossings unmarked. Zoomed in, the owner could not tell which way two
+    # crossing wires went, and asked for a line jump at every crossing: every
+    # document, old or new, now breaks the later wire (``gap``) unless it
+    # chose ``plain`` or ``bridge`` itself.
+    assert Presentation().crossings == "gap"
+    assert Diagram("Network").crossings == "gap"
     assert Diagram("Network", crossings="bridge").crossings == "bridge"
+    assert Diagram("Network", crossings="plain").crossings == "plain"
     with pytest.raises(ValueError):
         Presentation(crossings="junction")
     with pytest.raises(ValueError):

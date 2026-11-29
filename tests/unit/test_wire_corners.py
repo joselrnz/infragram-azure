@@ -1,7 +1,7 @@
 """A wire's bend and head are choices, drawn the same by both renderers.
 
-``sharp``, a hard square elbow, is the house default, ``rounded`` an 8 px
-bend, ``curved`` the widest bend the legs allow; the table is data in
+``rounded``, a 6 px bend, is the house default, ``sharp`` a hard square
+elbow, ``curved`` the widest bend the legs allow; the table is data in
 ``render-metrics.json``. The static
 renderer used to draw every head as the default triangle while the editor
 honoured the per-wire choice; both now read the wire's editor style.
@@ -72,10 +72,14 @@ def _widest_bend(d: str) -> float:
     return best
 
 
-def test_the_bend_table_is_data_and_sharp_is_the_house_default() -> None:
+def test_the_bend_table_is_data_and_rounded_is_the_house_default() -> None:
+    # Changed 2026-11-28: sharp was the default. Zoomed in, every routed wire
+    # turned at a hard square corner and read like a frame's outline; the
+    # owner asked for a small bend on every wire. Sharp stays a choice.
     router = metrics.load().router
-    assert router.corners.default == "sharp"
-    assert metrics.corner_radius(None) == metrics.corner_radius("sharp") == 0
+    assert router.corners.default == "rounded"
+    assert metrics.corner_radius(None) == metrics.corner_radius("rounded") == 6
+    assert metrics.corner_radius("sharp") == 0
     assert router.corners.rounded == router.radius
     assert metrics.corner_radius("curved") > metrics.corner_radius("rounded")
     assert metrics.corner_styles() == ("rounded", "sharp", "curved")
@@ -99,10 +103,13 @@ def test_the_static_picture_bends_the_wire_by_its_style(style: str) -> None:
             assert bend > metrics.corner_radius("rounded"), d
 
 
-def test_a_wire_with_no_style_is_a_square_elbow() -> None:
+def test_a_wire_with_no_style_takes_the_house_bend() -> None:
+    # Changed 2026-11-28 with the house default: a wire with no style of its
+    # own now bends at the rounded radius, where it was a square elbow.
     diagram, _a, _c = _bent_wire()
     match = _LINK.search(render_project_svg(diagram.to_project()))
-    assert match and "Q" not in match.group(1), match and match.group(1)
+    assert match and "Q" in match.group(1), match and match.group(1)
+    assert _widest_bend(match.group(1)) == metrics.corner_radius("rounded")
 
 
 def test_the_editor_state_carries_the_bend_and_the_head() -> None:

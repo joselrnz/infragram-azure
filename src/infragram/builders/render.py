@@ -25,9 +25,16 @@ from ..verification import (
     unsafe_svg_match,
     view_box,
 )
-from . import arrowheads, captions, metrics, panels
+from . import arrowheads, captions, metrics, panels, title_block
 from .crossings import crossing_plan
-from .frame_style import frame_glyph_symbol, frame_glyph_symbol_id, frame_paint
+from .frame_style import (
+    BARE_LABEL_X,
+    frame_glyph_artwork,
+    frame_glyph_symbol,
+    frame_glyph_symbol_id,
+    frame_paint,
+    title_pull,
+)
 from .ink import rgba
 from .routing import (
     Point,
@@ -35,6 +42,7 @@ from .routing import (
     Rect,
     Route,
     Router,
+    ease_jogs,
     fence_crossings,
     nearest,
     outward,
@@ -102,6 +110,33 @@ INK_ON_DARK_FILTER = (
 )
 
 
+#: The filter colourful artwork with dark details is drawn through on a dark
+#: ground: a pixel whose luma is at most catalog/ink.py DARK_PART (1 - luma
+#: at least 0.7, the eighth of ten steps) is turned over as INK_ON_DARK turns
+#: it, and every other pixel keeps its vendor's colour -- GitLab's indigo
+#: "CI/CD" lettering reads light beside its orange fox. The editor draws the
+#: same filter on its own dark canvas.
+DARK_PARTS = "infragram-dark-parts"
+DARK_PARTS_FILTER = (
+    f'<filter id="{DARK_PARTS}" color-interpolation-filters="sRGB">'
+    '<feColorMatrix in="SourceGraphic" type="matrix" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0" result="flipped"/>'
+    '<feColorMatrix in="flipped" type="hueRotate" values="180" result="lifted"/>'
+    '<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -0.2126 -0.7152 -0.0722 0 1" result="shade"/>'
+    '<feComponentTransfer in="shade" result="dark"><feFuncA type="discrete" tableValues="0 0 0 0 0 0 0 1 1 1"/></feComponentTransfer>'
+    '<feComposite in="lifted" in2="dark" operator="in" result="light"/>'
+    '<feComposite in="SourceGraphic" in2="dark" operator="out" result="kept"/>'
+    '<feMerge><feMergeNode in="kept"/><feMergeNode in="light"/></feMerge></filter>'
+)
+
+
+@lru_cache(maxsize=512)
+def _artwork_has_dark_parts(slug: str, markup: str | None, path: str) -> bool:
+    """Whether one icon's artwork is colourful with dark details (cached like
+    ``_artwork_is_dark``)."""
+    source = markup if markup is not None else Path(path).read_text(encoding="utf-8")
+    return ink.has_dark_parts(source.encode("utf-8"))
+
+
 @lru_cache(maxsize=512)
 def _artwork_is_dark(slug: str, markup: str | None, path: str) -> bool:
     """Whether one icon's artwork is too dark for a dark ground.
@@ -113,6 +148,19 @@ def _artwork_is_dark(slug: str, markup: str | None, path: str) -> bool:
     return ink.is_dark(source.encode("utf-8"))
 
 
+def _drawn_markup(icon, scene: Scene) -> str | None:
+    """The artwork as this picture draws it: a brand mark's colour lifted on
+    a dark palette where the ground would swallow it (Theme.brand_mark), the
+    artwork unchanged everywhere else. A lifted mark already holds its
+    contrast, so it is not turned over by a filter as well: the table never
+    measured the lifted copy and answers that it is not dark."""
+    brand = getattr(icon, "brand", "")
+    if icon.markup is None or not brand:
+        return icon.markup
+    painted = scene.theme.brand_mark(brand)
+    return icon.markup if painted == brand else icon.markup.replace(brand, painted)
+
+
 def _dark_icon(icon, scene: Scene) -> bool:
     """A node's icon needs drawing light: the palette is dark and so is it.
 
@@ -122,11 +170,81 @@ def _dark_icon(icon, scene: Scene) -> bool:
     """
     if icon is None or not scene.theme.dark:
         return False
-    return _artwork_is_dark(icon.slug, icon.markup, str(icon.path))
+    return _artwork_is_dark(icon.slug, _drawn_markup(icon, scene), str(icon.path))
+
+
+def _dark_parts_icon(icon, scene: Scene) -> bool:
+    """A node's icon has dark details to draw light: the palette is dark and
+    the artwork is colourful with dark parts (catalog/ink.py)."""
+    if icon is None or not scene.theme.dark:
+        return False
+    return _artwork_has_dark_parts(icon.slug, _drawn_markup(icon, scene), str(icon.path))
+
+
+def _state_paint(node: Node) -> str:
+    """The opacity a component's artwork takes in its state (standby, off),
+    or nothing for one that is live: render-metrics.json ``state``."""
+    opacity = metrics.state_opacity(node.state)
+    return "" if opacity >= 1 else f' data-state="{node.state}" opacity="{opacity:g}"'
+
+
+#: The filter a faint bare glyph's backing is drawn through, one per ground
+#: colour: the artwork's own shape, every pixel of it the ground's colour.
+STATE_BACKING = "infragram-state-backing"
+
+
+def state_backing_id(ground: str) -> str:
+    """The id of the backing filter for one ground colour (the editor's
+    ``stateBackingId`` names it the same way)."""
+    return f"{STATE_BACKING}-{re.sub(r'[^0-9a-zA-Z]', '', ground).lower()}"
+
+
+def state_backing_filter(ground: str) -> str:
+    return (
+        f'<filter id="{state_backing_id(ground)}" color-interpolation-filters="sRGB">'
+        f'<feFlood flood-color="{escape(ground, quote=True)}"/>'
+        '<feComposite in2="SourceAlpha" operator="in"/></filter>'
+    )
+
+
+#: The ground under each faint bare glyph of the scene being drawn, by node
+#: (``_state_grounds``); filled by ``render_svg`` for the length of a render.
+_STATE_GROUNDS: dict[int, str] = {}
+
+
+def _state_grounds(scene: Scene) -> dict[int, str]:
+    """The ground under each faint bare glyph's artwork, by node.
+
+    A standby or an off component's artwork is drawn at an opacity, and a
+    bare glyph stands straight on the canvas or a frame: the grid, a wire
+    and a frame's tint showed through it. A copy of its artwork filled with
+    the colour of the ground it stands on (the smallest tinted frame round
+    its middle, else the paper, as a caption's halo finds it) is drawn under
+    it first, so it looks the same and nothing shows through. A card's own
+    box is opaque already, so a card's artwork needs none."""
+    faint = [
+        node
+        for node in scene.root.walk()
+        if node.icon_only
+        and node.icon is not None
+        and node.panel is None
+        and metrics.state_opacity(node.state) < 1
+    ]
+    if not faint:
+        return {}
+    halo = captions.chip(scene.theme)[0]
+    grounds = _tinted_frames(scene)
+    out: dict[int, str] = {}
+    for node in faint:
+        left, top, glyph = glyph_square(node, scene.style)
+        out[id(node)] = captions.ground_at(left + glyph / 2, top + glyph / 2, grounds, halo)
+    return out
 
 
 def _ink_filter(icon, scene: Scene) -> str:
-    return f' filter="url(#{INK_ON_DARK})"' if _dark_icon(icon, scene) else ""
+    if _dark_icon(icon, scene):
+        return f' filter="url(#{INK_ON_DARK})"'
+    return f' filter="url(#{DARK_PARTS})"' if _dark_parts_icon(icon, scene) else ""
 
 
 def _symbols(scene: Scene) -> tuple[str, dict[int, str]]:
@@ -154,21 +272,16 @@ def _symbols(scene: Scene) -> tuple[str, dict[int, str]]:
     # Which artwork is dark was measured when the ink table was built
     # (catalog/ink.py).
     darkened = any(_dark_icon(node.icon, scene) for node in scene.root.walk())
+    parted = any(_dark_parts_icon(node.icon, scene) for node in scene.root.walk())
     for node in _drawn_icons(scene):
         if node.icon is None:
             continue
-        artwork = (
-            node.icon.slug,
-            node.icon.markup if node.icon.markup is not None else str(node.icon.path),
-        )
+        markup = _drawn_markup(node.icon, scene)
+        artwork = (node.icon.slug, markup if markup is not None else str(node.icon.path))
         if artwork in symbols:
             seen[id(node.icon)] = symbols[artwork]
             continue
-        source = (
-            node.icon.markup
-            if node.icon.markup is not None
-            else node.icon.path.read_text(encoding="utf-8")
-        )
+        source = markup if markup is not None else node.icon.path.read_text(encoding="utf-8")
         box, body = view_box(source), inner_body(source)
         # A stroked glyph carries its style on the root and nowhere else;
         # dropping it turned every neutral outline into a black silhouette.
@@ -201,8 +314,12 @@ def _symbols(scene: Scene) -> tuple[str, dict[int, str]]:
         out.append(f'          <symbol id="{key}" viewBox="{box}"{paint}>{body}</symbol>')
     # A frame without a badge seats the generic glyph for its kind; one
     # symbol per kind, referenced from every tab that needs it.
-    for kind in sorted({cl.kind for cl in scene.root.clusters() if cl.icon is None}):
+    for kind in sorted(
+        {cl.kind for cl in scene.root.clusters() if cl.icon is None and not _bare(cl, scene)}
+    ):
         out.append("          " + frame_glyph_symbol(kind))
+    if parted:
+        out.insert(0, "          " + DARK_PARTS_FILTER)
     if darkened:
         out.insert(0, "          " + INK_ON_DARK_FILTER)
     return "\n".join(out), seen
@@ -293,10 +410,19 @@ def _node(node: Node, scene: Scene, icon_ids: dict[int, str]) -> str:
             f'rx="{ns.radius}" fill="none" stroke="none"/>'
         )
         if node.icon is not None:
+            ground = _STATE_GROUNDS.get(id(node))
+            if ground is not None:
+                # the artwork's shape in its ground's colour, under the faint
+                # artwork, so nothing behind shows through it
+                lines.append(
+                    f'        <use data-state-backing="" href="#{icon_ids[id(node.icon)]}" x="{left:g}" '
+                    f'y="{top:g}" width="{glyph:g}" height="{glyph:g}" aria-hidden="true" '
+                    f'filter="url(#{state_backing_id(ground)})"/>'
+                )
             lines.append(
                 f'        <use href="#{icon_ids[id(node.icon)]}" x="{left:g}" '
                 f'y="{top:g}" width="{glyph:g}" height="{glyph:g}" aria-hidden="true"'
-                f"{_ink_filter(node.icon, scene)}/>"
+                f"{_ink_filter(node.icon, scene)}{_state_paint(node)}/>"
             )
         else:
             size = min(40, node.width - 8, node.height - 8)
@@ -332,7 +458,7 @@ def _node(node: Node, scene: Scene, icon_ids: dict[int, str]) -> str:
         lines.append(
             f'        <use href="#{icon_ids[id(node.icon)]}" x="{node.x + ns.icon_inset}" '
             f'y="{node.y + (node.height - ns.icon_size) / 2:g}" width="{ns.icon_size}" '
-            f'height="{ns.icon_size}" aria-hidden="true"{_ink_filter(node.icon, scene)}/>'
+            f'height="{ns.icon_size}" aria-hidden="true"{_ink_filter(node.icon, scene)}{_state_paint(node)}/>'
         )
     else:
         lines += _blank_tile(node, scene, _CARD["blank"], node.x + _CARD["blank_x"])
@@ -410,7 +536,7 @@ def _panel(node: Node, scene: Scene, icon_ids: dict[int, str], fill: str, border
         lines.append(
             # inside the outline: an ellipse's or a hexagon's corner is air
             f'        <use href="#{icon_ids[id(node.icon)]}" x="{x + inset_x + P.icon_x:g}" y="{y + inset_y + P.icon_y:g}" '
-            f'width="{P.icon}" height="{P.icon}" aria-hidden="true"{_ink_filter(node.icon, scene)}/>'
+            f'width="{P.icon}" height="{P.icon}" aria-hidden="true"{_ink_filter(node.icon, scene)}{_state_paint(node)}/>'
         )
     cx = x + w / 2
     room = w - 2 * (inset_x + P.pad_x + lane)
@@ -466,6 +592,24 @@ def _panel(node: Node, scene: Scene, icon_ids: dict[int, str], fill: str, border
                     f'text-anchor="middle">{escape(panels.fit(text, text_room, P.cell_advance))}</text>'
                 )
                 line_top += P.cell_line
+            if cell.meter:
+                # a value on a scale: the first dots filled in the ink, the
+                # rest outlined in the detail ink (panels.meter_dots)
+                dots = []
+                for dot_x, dot_y, filled in panels.meter_dots(cell.meter, middle, line_top):
+                    dot_paint = (
+                        f'fill="{T["ink"]}"'
+                        if filled
+                        else f'fill="none" stroke="{_detail_ink(T)}" stroke-width="1.2"'
+                    )
+                    dots.append(
+                        f'<circle cx="{dot_x:g}" cy="{dot_y:g}" r="{P.meter_dot / 2 - 0.6:g}" {dot_paint}/>'
+                    )
+                lines.append(
+                    f'        <g data-panel-meter="{cell.meter[0]}/{cell.meter[1]}" '
+                    f'role="img" aria-label="{cell.meter[0]} of {cell.meter[1]}">{"".join(dots)}</g>'
+                )
+                line_top += P.meter_line
             left += width
         lines.append(
             f'        <line x1="{x:g}" y1="{top:g}" x2="{x + w:g}" y2="{top:g}" stroke="{border}" stroke-width="1"/>'
@@ -544,6 +688,24 @@ def _zone_border(cl: Cluster, radius: int) -> str:
     )
 
 
+def _bare(cl: Cluster, scene: Scene) -> bool:
+    """Whether a frame draws no tab: a plain grouping with no artwork."""
+    if cl.icon is not None:
+        return False
+    T = cl.look_theme or scene.theme
+    cs = cl.look_style or scene.style.cluster
+    return frame_paint(cs, T, cl.kind, depth=cl.depth).bare
+
+
+def _icon_artwork(icon) -> bytes | None:
+    """An icon's artwork as its file or inline markup holds it."""
+    markup = getattr(icon, "markup", None)
+    if markup:
+        return markup.encode("utf-8")
+    path = getattr(icon, "path", None)
+    return path.read_bytes() if path is not None else None
+
+
 def _cluster(cl: Cluster, scene: Scene, icon_ids: dict[int, str] | None = None) -> str:
     """A zone: its box, its titled label, and any marks on its border."""
     # A frame placed from another gallery keeps that gallery's look, the
@@ -565,8 +727,18 @@ def _cluster(cl: Cluster, scene: Scene, icon_ids: dict[int, str] | None = None) 
     # Every frame seats a tab in its corner -- the theme's badge for the
     # kind, else the generic glyph for the kind -- and keeps its outline
     # whole; the caption sits inside beside the tab. The tab already owns
-    # the glyph's width, so the caption never reserves it a second time.
-    label_x = cl.x + cs.tab + cs.label_icon_gap
+    # the glyph's width, so the caption never reserves it a second time. A
+    # plain grouping draws no tab: its glyph said nothing, and twenty of
+    # them read as clutter. Its title starts just inside the border.
+    bare = paint.bare and cl.icon is None
+    # a narrow glyph pulls its title in by the air beside it (title_pull)
+    drawn_icon = cl.icon if cl.icon is not None and id(cl.icon) in ids else None
+    pull = title_pull(
+        _icon_artwork(drawn_icon) if drawn_icon is not None else frame_glyph_artwork(cl.kind),
+        cs.label_icon,
+        paper_tab=paint.paper_tab,
+    )
+    label_x = cl.x + (BARE_LABEL_X if bare else cs.tab + cs.label_icon_gap - pull)
     label_y = cl.y + cs.tab / 2 + cs.label_size / cs.label_baseline_divisor
     label_family = scene.style.sans if cs.label_font == "sans" else scene.style.mono
     label_weight = f' font-weight="{cs.label_weight}"' if cs.label_weight is not None else ""
@@ -606,6 +778,11 @@ def _cluster(cl: Cluster, scene: Scene, icon_ids: dict[int, str] | None = None) 
     # a paper tab left the badge looking as if it sat on the line.
     seat = paint.width / 2
     tab_x, tab_y = cl.x + seat, cl.y + seat
+    if bare:
+        parts += _corner_badges(
+            cl, [badge for badge in cl.badges if id(badge.icon) in ids], ids, scene, T
+        )
+        return "\n".join(parts)
     parts.append(
         f'        <rect x="{tab_x:g}" y="{tab_y:g}" width="{cs.tab}" height="{cs.tab}" '
         f'fill="{tab_paint}"/>'
@@ -1039,6 +1216,222 @@ def _own_boxes(node, scene: Scene) -> list[Rect]:
 #: (router.straighten, its ROUTE.straighten).
 _ROUTER = metrics.router()
 STRAIGHTEN = float(_ROUTER["straighten"])
+#: How far apart the points of one side are set when several wires meet it
+#: (router.port_gap; the runtime's fanPorts).
+PORT_GAP = float(_ROUTER.get("port_gap", 16))
+
+#: A frame a wire ends on, as the node the router meets, by the frame:
+#: built again when the frame has moved.
+_FRAME_NODES: dict[int, Node] = {}
+#: And the frame each such node stands for, by the node.
+_FRAME_OF: dict[int, Cluster] = {}
+
+
+def _frame_node(cl: Cluster) -> Node:
+    """A frame as one end of a wire: a card-like node the size of its box,
+    so the wire is routed to its border and arrives straight in there (the
+    runtime's ``frameEnd``). It is not drawn and blocks no other wire."""
+    node = _FRAME_NODES.get(id(cl))
+    if node is None or (node.x, node.y, node.width, node.height) != (
+        cl.x,
+        cl.y,
+        cl.width,
+        cl.height,
+    ):
+        node = Node(
+            name=cl.label, ref=f"frame:{cl.ref}", x=cl.x, y=cl.y, width=cl.width, height=cl.height
+        )
+        _FRAME_NODES[id(cl)] = node
+        _FRAME_OF[id(node)] = cl
+    return node
+
+
+def _is_frame_end(node) -> bool:
+    """Whether a wire's end is a frame's border (``_frame_node``)."""
+    return node.ref.startswith("frame:") and any(node is end for end in _FRAME_NODES.values())
+
+
+def _ends(link) -> tuple[Node, Node]:
+    """What a wire leaves and arrives at: its two cards, or the border of a
+    frame it was aimed at while the card at its other end stands outside
+    that frame (the runtime's ``edgeGeometry``)."""
+    source, target = link.source, link.target
+    source_frame = getattr(link, "source_frame", None)
+    target_frame = getattr(link, "target_frame", None)
+    source_end = (
+        _frame_node(source_frame)
+        if source_frame is not None and not _holds(source_frame, target)
+        else source
+    )
+    target_end = (
+        _frame_node(target_frame)
+        if target_frame is not None and not _holds(target_frame, source)
+        else target
+    )
+    return source_end, target_end
+
+
+def _sides(link) -> tuple[str, str]:
+    """The sides a wire leaves and arrives at before it is routed: the ones
+    the author pinned, else facing sides along the longer axis."""
+    out_side, in_side = _inferred_sides(*_ends(link))
+    return link.source_side or out_side, link.target_side or in_side
+
+
+def _side_span(node, scene: Scene, side: str) -> tuple[float, float]:
+    """The stretch of ``side`` its points may spread along, from its start to
+    its end (the runtime's ``sideSpan``): a card's side less half a gap at
+    either corner; a bare glyph's, the lines its drawing reaches on that
+    side, else its ink box; beneath a glyph's caption, the ink box's width."""
+    vertical = side in ("left", "right")
+    width, height = node.width or 0, node.height or 0
+    if not node.icon_only:
+        inset = PORT_GAP / 2
+        if vertical:
+            low, high = node.y + inset, node.y + height - inset
+        else:
+            low, high = node.x + inset, node.x + width - inset
+        cl = _FRAME_OF.get(id(node))
+        if cl is not None and _is_frame_end(node):
+            # a frame's border is met clear of its title and corner badges
+            for rect in (cluster_label_rect(cl, scene.style), cluster_badge_rect(cl)):
+                if rect.right <= rect.left:
+                    continue
+                if (side == "left" and rect.left <= node.x) or (
+                    side == "right" and rect.right >= node.x + width
+                ):
+                    low = max(low, rect.bottom + inset)
+                elif side == "top":
+                    if rect.left <= node.x:
+                        low = max(low, rect.right + inset)
+                    else:
+                        high = min(high, rect.left - inset)
+        return low, high
+    x, y, box_width, box_height = _anchor_box(node, scene)
+    if side != "bottom":
+        code = _ink_edges(node)
+        left, top, glyph = glyph_square(node, scene.style)
+        span = ink.usable_span(code, side) if code and glyph > 0 else None
+        if span is not None:
+            origin = top if vertical else left
+            return origin + span[0] * glyph, origin + span[1] * glyph
+    return (y, y + box_height) if vertical else (x, x + box_width)
+
+
+#: Where a wire leaves and arrives: the side it leaves, the point there, the
+#: side it arrives at and the point there.
+Ports = tuple[str, Point, str, Point]
+
+
+def _port_plan(scene: Scene, sides: list[tuple[str, str]]) -> list[Ports]:
+    """Where every wire leaves and arrives, given the sides each uses (the
+    runtime's ``fanPorts``).
+
+    A side with one wire meets it at its one point. Two or more wires on one
+    side of one card, glyph or frame each take their own point, ``PORT_GAP``
+    apart about that point and within the side's usable stretch
+    (``_side_span``), closer when the stretch is short: two wires that left
+    one point read as one wire that forks, two that arrived at one as one
+    that merges. They are ordered by where their other ends stand, so they
+    do not cross: on a left or right side the wire from higher up takes the
+    higher point, on a top or bottom side the one from further left the left
+    point. Facing points within ``STRAIGHTEN`` of one line are then put on
+    one line, moving an end that is alone on its side, within its side's
+    usable stretch."""
+    ends = [_ends(link) for link in scene.links]
+    anchors: dict[int, dict[str, Point]] = {}
+
+    def anchor(node, side: str) -> Point:
+        found = anchors.get(id(node))
+        if found is None:
+            found = anchors[id(node)] = _anchors(node, scene)
+        return found[side]
+
+    middles = [
+        (anchor(source, out_side), anchor(target, in_side))
+        for (source, target), (out_side, in_side) in zip(ends, sides, strict=True)
+    ]
+    # A frame's border is met where the other end's line crosses it, the
+    # nearest point of the side to that end, within the side's stretch; a
+    # card's or a glyph's at the side's one point.
+    base: list[tuple[Point, Point]] = []
+    for index, ((source, target), (out_side, in_side)) in enumerate(zip(ends, sides, strict=True)):
+        pair = list(middles[index])
+        for which, node, side in ((0, source, out_side), (1, target, in_side)):
+            if _is_frame_end(node):
+                other, at = middles[index][1 - which], pair[which]
+                low, high = _side_span(node, scene, side)
+                if side in ("left", "right"):
+                    pair[which] = Point(at.x, min(max(other.y, low), high))
+                else:
+                    pair[which] = Point(min(max(other.x, low), high), at.y)
+        base.append((pair[0], pair[1]))
+    points = [list(pair) for pair in base]
+    nodes: dict[int, Node] = {}
+    groups: dict[tuple[int, str], list[tuple[int, int]]] = {}
+    for index, ((source, target), (out_side, in_side)) in enumerate(zip(ends, sides, strict=True)):
+        nodes[id(source)], nodes[id(target)] = source, target
+        groups.setdefault((id(source), out_side), []).append((index, 0))
+        groups.setdefault((id(target), in_side), []).append((index, 1))
+    for (key, side), members in groups.items():
+        if len(members) < 2:
+            continue
+        node = nodes[key]
+        vertical = side in ("left", "right")
+
+        def order(member: tuple[int, int], vertical: bool = vertical) -> tuple[float, int, int]:
+            index, which = member
+            other = base[index][1 - which]
+            return (other.y if vertical else other.x, index, which)
+
+        ordered = sorted(members, key=order)
+        at = base[members[0][0]][members[0][1]]
+        centre = at.y if vertical else at.x
+        if _is_frame_end(node):
+            # on a frame, about the middle of the points the wires would meet
+            centre = sum(
+                base[index][which].y if vertical else base[index][which].x
+                for index, which in members
+            ) / len(members)
+        low, high = _side_span(node, scene, side)
+        count = len(ordered)
+        step = min(PORT_GAP, max(0.0, high - low) / count)
+        first = centre - step * (count - 1) / 2
+        last = first + step * (count - 1)
+        shift = 0.0
+        if first < low:
+            shift = low - first
+        elif last > high:
+            shift = high - last
+        for j, (index, which) in enumerate(ordered):
+            along = first + step * j + shift
+            point = Point(at.x, along) if vertical else Point(along, at.y)
+            points[index][which] = _slide(node, scene, side, point)
+    plan: list[Ports] = []
+    for index, (out_side, in_side) in enumerate(sides):
+        start, end = points[index]
+        source, target = ends[index]
+        alone_out = len(groups[(id(source), out_side)]) == 1
+        alone_in = len(groups[(id(target), in_side)]) == 1
+
+        # an end moves only along its own side's usable stretch, so a wire
+        # straightened off a jog still meets its card or its drawing
+        def within(node, side: str, value: float) -> bool:
+            low, high = _side_span(node, scene, side)
+            return low <= value <= high
+
+        if {out_side, in_side} <= {"top", "bottom"} and abs(start.x - end.x) <= STRAIGHTEN:
+            if alone_in and within(target, in_side, start.x):
+                end = Point(start.x, end.y)
+            elif alone_out and within(source, out_side, end.x):
+                start = Point(end.x, start.y)
+        elif {out_side, in_side} <= {"left", "right"} and abs(start.y - end.y) <= STRAIGHTEN:
+            if alone_in and within(target, in_side, start.y):
+                end = Point(end.x, start.y)
+            elif alone_out and within(source, out_side, end.y):
+                start = Point(start.x, end.y)
+        plan.append((out_side, start, in_side, end))
+    return plan
 
 
 #: One render's routes, keyed by the link that owns them. Routing a link means
@@ -1067,8 +1460,28 @@ def _route_all(scene: Scene) -> None:
     """Every wire's route, then the wires that run along one line drawn
     apart (``routing.spread``; the runtime's ``spreadLanes``), into the
     cache. A wire spreading moved keeps the corners it was given and only
-    has its ends seated, as a searched route does."""
-    routes = [_route_uncached(link, scene) for link in scene.links]
+    has its ends seated, as a searched route does.
+
+    The editor's two passes (renderGraph): every wire is routed from the
+    points ``_port_plan`` gives the sides the nodes infer; a wire boxed in
+    there settles on other sides, the points are planned again for the sides
+    every wire now uses, and each wire whose points moved is routed again
+    from them."""
+    links = scene.links
+    sides = [_sides(link) for link in links]
+    plan = _port_plan(scene, sides)
+    routes = [
+        _route_uncached(link, scene, ports, settle=False)
+        for link, ports in zip(links, plan, strict=True)
+    ]
+    settled = [
+        route.sides or (ports[0], ports[2]) for route, ports in zip(routes, plan, strict=True)
+    ]
+    if settled != sides:
+        again = _port_plan(scene, settled)
+        for index, ports in enumerate(again):
+            if ports != plan[index]:
+                routes[index] = _route_uncached(links[index], scene, ports, settle=False)
     router = scene.style.router
     spread_out = spread(
         [None if route.shaped else route.corners for route in routes],
@@ -1085,6 +1498,7 @@ def _route_all(scene: Scene) -> None:
         end=router.clearance,
         reach=router.margin,
         band=router.rail,
+        captioned=[bool(link.label) for link in links],
     )
     for link, route, corners in zip(scene.links, routes, spread_out, strict=True):
         if corners is not None and corners != route.corners:
@@ -1098,12 +1512,45 @@ SIDES = ("right", "left", "bottom", "top")
 def _inferred_sides(source, target) -> tuple[str, str]:
     """The sides a wire leaves and arrives at, read from where the nodes
     stand: facing sides along the longer axis between their centres. What
-    the editor infers for a wire whose ports are on auto (inferredSides)."""
+    the editor infers for a wire whose ports are on auto (inferredSides).
+
+    Facing sides closer than two stubs leave no straight run for the
+    arrowhead; when the other pair of sides has that room, the wire uses
+    them instead. Cards sized to their text stand closer across than a
+    row of 208 px cards did, and a wire between two of them, one a row
+    lower, came in on an 8 px dog-leg with its head on the bend."""
     dx = target.cx - source.cx
     dy = target.cy - source.cy
-    if abs(dx) >= abs(dy):
+    level = abs(dx) >= abs(dy)
+    room = 2 * float(_ROUTER["stub"])
+    across = max(
+        target.x - (source.x + (source.width or 0)), source.x - (target.x + (target.width or 0))
+    )
+    down = max(
+        target.y - (source.y + (source.height or 0)), source.y - (target.y + (target.height or 0))
+    )
+    if level and across < room <= down:
+        level = False
+    elif not level and down < room <= across:
+        level = True
+    if level:
         return ("right", "left") if dx >= 0 else ("left", "right")
     return ("bottom", "top") if dy >= 0 else ("top", "bottom")
+
+
+def _other_facing(source, target, out_side: str) -> tuple[str, str]:
+    """The facing pair along the other axis from the one ``out_side`` is on
+    (the runtime's otherFacing)."""
+    if out_side in ("left", "right"):
+        return ("bottom", "top") if target.cy - source.cy >= 0 else ("top", "bottom")
+    return ("right", "left") if target.cx - source.cx >= 0 else ("left", "right")
+
+
+def _turned(source, target, out_side: str) -> bool:
+    """Whether ``out_side`` is off the longer axis between the centres: a
+    wire _inferred_sides turned for want of room (the runtime's turned)."""
+    level = abs(target.cx - source.cx) >= abs(target.cy - source.cy)
+    return level != (out_side in ("left", "right"))
 
 
 def _snap(value: float) -> float:
@@ -1204,37 +1651,6 @@ def _bent_corners(
     return corners
 
 
-def _parallel_lane(link, scene: Scene) -> float:
-    """How far off the centre line this wire runs, when it is not the only one.
-
-    Wires that join the same two components share both anchors -- a side has
-    one connection point -- so they would draw one on top of
-    another. Each takes a lane of its own. The editor holds them apart the
-    same way (parallelLane in runtime/12-routing.js).
-    """
-
-    def pair(item) -> tuple[int, ...]:
-        return tuple(sorted((id(item.source), id(item.target))))
-
-    siblings = [item for item in scene.links if pair(item) == pair(link)]
-    if len(siblings) < 2:
-        return 0.0
-    # By identity: two wires with the same ends, kind and label are equal as
-    # values, and `index` would hand them both the same lane -- which is the
-    # overlap the lanes are here to undo.
-    index = next(at for at, item in enumerate(siblings) if item is link)
-    return (index - (len(siblings) - 1) / 2) * float(_ROUTER.get("lane", 16))
-
-
-def _lane_corner(start: Point, end: Point, offset: float) -> list[Point]:
-    if not offset:
-        return []
-    middle = Point((start.x + end.x) / 2, (start.y + end.y) / 2)
-    if abs(end.x - start.x) >= abs(end.y - start.y):
-        return [Point(middle.x, middle.y + offset)]
-    return [Point(middle.x + offset, middle.y)]
-
-
 def _rails(scene: Scene) -> list[Rail]:
     """Every drawn frame's four borders, in document order: top, bottom,
     left, right (the runtime's ``frameRails``)."""
@@ -1303,7 +1719,7 @@ def _plain_hits(
     along a side instead of straight out of it, a dog-leg whose middle falls
     on an anchor's own line."""
     run = float(_ROUTER.get("rail_run", 24))
-    drawn = _drawn_corners(route, link.source, link.target, scene)
+    drawn = _drawn_corners(route, *_ends(link), scene)
     if any(
         rail_run(rails, router.rail, a, b) >= run or fence_crossings(fences, a, b)
         for a, b in zip(drawn, drawn[1:], strict=False)
@@ -1322,7 +1738,7 @@ def _plain_hits(
     )
 
 
-def _route_uncached(link, scene: Scene) -> Route:
+def _route_uncached(link, scene: Scene, ports: Ports | None = None, settle: bool = True) -> Route:
     """The corners a wire turns at, with the sides it leaves and arrives on.
 
     One policy, shared with the editor runtime (connectorPath), so both
@@ -1352,14 +1768,26 @@ def _route_uncached(link, scene: Scene) -> Route:
     seated on the drawing when the path is drawn (``_drawn_corners``), and
     a caption is placed along these unseated corners, as the runtime's
     ``routeCorners`` are.
+
+    ``ports`` are the sides and points a render planned for every wire at
+    once (``_port_plan``: wires sharing a side each take their own point);
+    without them the wire is routed alone, from each side's one point. A
+    wire that settles on other sides is, with ``settle``, drawn plain there
+    when that is clear, as the editor's second pass draws it; ``_route_all``
+    runs that pass itself, from points planned again.
     """
     router = scene.style.router
-    source, target = link.source, link.target
+    source, target = _ends(link)
     from_sides, to_sides = _anchors(source, scene), _anchors(target, scene)
-    out_side, in_side = _inferred_sides(source, target)
-    # A side the author pinned stands, as the editor's sourcePort/targetPort do.
-    out_side = link.source_side or out_side
-    in_side = link.target_side or in_side
+    if ports is None:
+        out_side, in_side = _sides(link)
+        start, end = from_sides[out_side], to_sides[in_side]
+        if {out_side, in_side} <= {"top", "bottom"} and abs(start.x - end.x) <= STRAIGHTEN:
+            end = Point(start.x, end.y)
+        elif {out_side, in_side} <= {"left", "right"} and abs(start.y - end.y) <= STRAIGHTEN:
+            end = Point(end.x, start.y)
+    else:
+        out_side, start, in_side, end = ports
     # Other cards keep their clearance; a frame's title is an obstacle too
     # (cluster_label_rect); the wire's own two cards are hard at their true
     # size, so a wire never runs back through the card it leaves or reaches.
@@ -1387,11 +1815,6 @@ def _route_uncached(link, scene: Scene) -> Route:
     searched_rails = [*rails, *_box_rails(own)]
     # and to cross a frame that holds neither of its ends
     fences = _fences(scene, source, target)
-    start, end = from_sides[out_side], to_sides[in_side]
-    if {out_side, in_side} <= {"top", "bottom"} and abs(start.x - end.x) <= STRAIGHTEN:
-        end = Point(start.x, end.y)
-    elif {out_side, in_side} <= {"left", "right"} and abs(start.y - end.y) <= STRAIGHTEN:
-        end = Point(end.x, start.y)
 
     # Corners pinned by hand, on a drawing that stands where the editor left
     # it: the wire turns at right angles through each of them, around the
@@ -1405,31 +1828,6 @@ def _route_uncached(link, scene: Scene) -> Route:
             sides=(out_side, in_side),
             shaped=True,
         )
-
-    # A wire that shares both its ends with another takes a lane of its own,
-    # or the two draw one on top of the other. A wire nobody has shaped: a
-    # pinned bend is the author's and is honoured above.
-    lane = _parallel_lane(link, scene)
-    if lane:
-        bend = _lane_corner(start, end, lane)
-        if bend:
-            laned = Route(
-                Router._tidy(_bent_corners(start, end, out_side, in_side, bend, boxes)),
-                sides=(out_side, in_side),
-                shaped=True,
-            )
-            # The lane is only a preference, as in the editor (connectorPath):
-            # drawn through a card or along a frame's border, the wire is
-            # searched like any other below, and spread with the rest.
-            run = float(_ROUTER.get("rail_run", 24))
-            drawn = Router._tidy(_drawn_corners(laned, source, target, scene))
-            if not any(
-                any(box.blocks(a, b) for box in boxes)
-                or rail_run(rails, router.rail, a, b) >= run
-                or fence_crossings(fences, a, b)
-                for a, b in zip(drawn, drawn[1:], strict=False)
-            ):
-                return laned
 
     # The plain path, on the anchors as they stand; whether it hits anything
     # is judged here, and it is drawn again from the seated ends.
@@ -1455,34 +1853,55 @@ def _route_uncached(link, scene: Scene) -> Route:
             found = router.route_prepared(a, b, boxes, walls, searched_rails, fences)
         if found is None:
             return None
-        return Route(Router._tidy([anchor_out, *found.corners, anchor_in]), sides=(out, into))
+        corners = ease_jogs(
+            Router._tidy([anchor_out, *found.corners, anchor_in]),
+            boxes,
+            searched_rails,
+            jog=float(_ROUTER.get("jog", 32)),
+            stub=router.stub,
+            grid=float(_ROUTER.get("grid", 4)),
+            band=router.rail,
+        )
+        return Route(Router._tidy(corners), sides=(out, into))
 
     routed = route_sides(start, out_side, end, in_side)
     if routed is not None:
         return routed
     # A pinned end keeps its side; only an end left on auto tries the
-    # others, as the editor's router does.
-    for out in SIDES if link.source_side is None else (out_side,):
-        for into in SIDES if link.target_side is None else (in_side,):
-            if (out == out_side and into == in_side) or out == into:
-                continue
-            # The facing anchor keeps its straightened position when it is
-            # tried again against another side (the runtime does the same).
-            anchor_in = end if into == in_side else to_sides[into]
-            found = route_sides(from_sides[out], out, anchor_in, into)
-            if found is not None:
-                # The editor settles every route before it draws one
-                # (renderGraph), and the settled wire is routed again from the
-                # sides it moved to: drawn plain there when the plain path is
-                # clear, as if it had started on those sides.
-                settled = Route(
-                    Router._tidy(_simple_corners(from_sides[out], anchor_in, out)),
-                    sides=(out, into),
-                    plain=True,
-                )
-                if not _plain_hits(settled, boxes, rails, router, link, scene, fences):
-                    return settled
+    # others, as the editor's router does. A wire _inferred_sides turned off
+    # facing sides too close to hold its head goes back to those first,
+    # before it tries a detour; every other wire tries them in SIDES order.
+    pairs = [
+        (out, into)
+        for out in (SIDES if link.source_side is None else (out_side,))
+        for into in (SIDES if link.target_side is None else (in_side,))
+        if not (out == out_side and into == in_side) and out != into
+    ]
+    other = _other_facing(*_ends(link), out_side)
+    if other in pairs and _turned(*_ends(link), out_side):
+        pairs.remove(other)
+        pairs.insert(0, other)
+    for out, into in pairs:
+        # An end that keeps its side keeps its planned point, tried again
+        # against another side (the runtime does the same).
+        anchor_out = start if out == out_side else from_sides[out]
+        anchor_in = end if into == in_side else to_sides[into]
+        found = route_sides(anchor_out, out, anchor_in, into)
+        if found is not None:
+            if not settle:
                 return found
+            # The editor settles every route before it draws one
+            # (renderGraph), and the settled wire is routed again from the
+            # sides it moved to: drawn plain there when the plain path is
+            # clear, as if it had started on those sides.
+            settled = Route(
+                Router._tidy(_simple_corners(anchor_out, anchor_in, out)),
+                sides=(out, into),
+                plain=True,
+            )
+            if not _plain_hits(settled, boxes, rails, router, link, scene, fences):
+                return settled
+            return found
     # Boxed in on every pair: the plain path on the facing sides, seated
     # like any other, rather than no wire at all.
     return simple
@@ -1499,7 +1918,7 @@ def _path_for(link, scene: Scene) -> str:
     boxed in), both ends seated, and every headed end kept on the spec's
     straight shaft and stopped short of its tip (rule 9)."""
     routed = _route_for(link, scene)
-    corners = _drawn_corners(routed, link.source, link.target, scene)
+    corners = _drawn_corners(routed, *_ends(link), scene)
     heads = _heads(link, scene)
     return Route(corners).to_path(
         metrics.corner_radius(link.corners),
@@ -1535,9 +1954,12 @@ def _links(scene: Scene) -> list[str]:
     T, style = scene.theme, scene.style
     out: list[str] = []
     paths = [_path_for(link, scene) for link in scene.links]
-    masks: dict[int, list[tuple[float, float, float]]] = {}
+    masks: dict[int, list[tuple[float, ...]]] = {}
     counts: dict[int, int] = {}
-    if scene.crossings == "bridge":
+    widths = [link.width or style.link(link.kind).width for link in scene.links]
+    if scene.crossings == "gap":
+        paths, masks, counts = crossing_plan(list(zip(paths, widths, strict=True)), style="gap")
+    elif scene.crossings == "bridge":
         obstacles = [box for node in _cards(scene) for box in _own_boxes(node, scene)]
         obstacles += [
             box
@@ -1550,13 +1972,7 @@ def _links(scene: Scene) -> list[str]:
             tall = metrics.step()["chip"] if link.step is not None else captions.CAPTION_TALL
             top = spot.y - tall / 2 - 4
             obstacles.append(Rect(left, top, left + width + lead, top + tall))
-        paths, masks, counts = crossing_plan(
-            [
-                (path, link.width or style.link(link.kind).width)
-                for path, link in zip(paths, scene.links, strict=True)
-            ],
-            obstacles,
-        )
+        paths, masks, counts = crossing_plan(list(zip(paths, widths, strict=True)), obstacles)
     for index, link in enumerate(scene.links):
         ls = style.link(link.kind)
         dash = f' stroke-dasharray="{ls.dash}"' if ls.dash else ""
@@ -1574,8 +1990,13 @@ def _links(scene: Scene) -> list[str]:
         mask = ""
         if index in masks:
             mask_id = f"infragram-static-crossing-{index}"
+            # a bridge's underpass is a circle, a gap a rectangle across the wire
             circles = "".join(
-                f'<circle cx="{x:g}" cy="{y:g}" r="{r:g}" fill="#000"/>' for x, y, r in masks[index]
+                f'<circle cx="{shape[0]:g}" cy="{shape[1]:g}" r="{shape[2]:g}" fill="#000"/>'
+                if len(shape) == 3
+                else f'<rect x="{shape[0]:g}" y="{shape[1]:g}" width="{shape[2]:g}" '
+                f'height="{shape[3]:g}" fill="#000"/>'
+                for shape in masks[index]
             )
             out.append(
                 f'<mask id="{mask_id}" maskUnits="userSpaceOnUse" x="0" y="0" '
@@ -1627,20 +2048,16 @@ def _place_captions(scene: Scene) -> list[tuple[Link, captions.Spot, float, floa
 
     def along(link) -> tuple[Route, str, list]:
         routed = _route_for(link, scene)
-        out_side = (routed.sides or _inferred_sides(link.source, link.target))[0]
+        out_side = (routed.sides or _inferred_sides(*_ends(link)))[0]
         # a plain path is drawn from its seated ends, its middle a few pixels
         # off the one routed between the anchors: the caption names the wire
         # as drawn (the runtime's captionCorners)
         corners = list(
-            _drawn_corners(routed, link.source, link.target, scene)
-            if routed.plain
-            else routed.corners
+            _drawn_corners(routed, *_ends(link), scene) if routed.plain else routed.corners
         )
         if routed.shaped:
-            # The editor keeps no route for a wire bent by hand or laned
-            # beside its twin, and places the caption along the plain path
-            # between the wire's ends; a twin whose lane was blocked is
-            # searched, and its caption follows the route.
+            # The editor keeps no route for a wire bent by hand, and places
+            # the caption along the plain path between the wire's ends.
             corners = captions.tidy(
                 captions.simple_corners(routed.corners[0], routed.corners[-1], out_side, GRID)
             )
@@ -1667,6 +2084,7 @@ def _place_captions(scene: Scene) -> list[tuple[Link, captions.Spot, float, floa
             continue
         routed, out_side, corners = along(link)
         start, end = routed.corners[0], routed.corners[-1]
+        source_end, target_end = _ends(link)
         lead = metrics.step()["lead"] if link.step is not None else 0
         tall = metrics.step()["chip"] if link.step is not None else captions.CAPTION_TALL
         spot = placer.place(
@@ -1676,8 +2094,8 @@ def _place_captions(scene: Scene) -> list[tuple[Link, captions.Spot, float, floa
             out_side,
             corners,
             link.kind,
-            _box_of(link.source),
-            _box_of(link.target),
+            _box_of(source_end),
+            _box_of(target_end),
             manual=link.label_offset,
             lead=lead,
             tall=tall,
@@ -1813,7 +2231,7 @@ def _step_list(scene: Scene) -> list[str]:
         f'        <g data-step-list="" data-drawn-x="{x:g}">',
         f'        <rect x="{x:g}" y="{top:g}" width="{width:g}" height="{height:g}" rx="8" '
         f'fill="{T["paper"]}" stroke="{rgba(T["ink"], 0.16)}" stroke-width="1"/>',
-        f'        <text x="{x + pad:g}" y="{top + pad + 10:g}" fill="{T["ink"]}" font-size="12" '
+        f'        <text data-step-ink="" x="{x + pad:g}" y="{top + pad + 10:g}" fill="{T["ink"]}" font-size="12" '
         f'font-weight="700" font-family="{style.sans}">Steps</text>',
     ]
     row = 0
@@ -1822,7 +2240,7 @@ def _step_list(scene: Scene) -> list[str]:
         if name:
             y = top + pad + 22 + row * step["list_row"] + radius + 12 * 0.36
             out.append(
-                f'        <text x="{x + pad:g}" y="{y:g}" fill="{T["ink"]}" font-size="12" '
+                f'        <text data-step-ink="" x="{x + pad:g}" y="{y:g}" fill="{T["ink"]}" font-size="12" '
                 f'font-weight="700" font-family="{style.sans}">{escape(name)}</text>'
             )
             row += 1
@@ -1835,7 +2253,7 @@ def _step_list(scene: Scene) -> list[str]:
             out.append(f'        <g data-step-row="{number}"{flow}>')
             out += _step_badge(mark, number, cx, cy, radius, step["number_size"], style.sans)
             out.append(
-                f'        <text x="{cx + radius + 10:g}" y="{cy + step["list_size"] * 0.36:g}" fill="{T["ink"]}" '
+                f'        <text data-step-ink="" x="{cx + radius + 10:g}" y="{cy + step["list_size"] * 0.36:g}" fill="{T["ink"]}" '
                 f'font-size="{step["list_size"]:g}" font-family="{style.sans}">{escape(text)}</text>'
             )
             out.append("        </g>")
@@ -1845,23 +2263,33 @@ def _step_list(scene: Scene) -> list[str]:
 
 
 def _captions(scene: Scene) -> list[str]:
-    """The captions' markup: the editor's chip and type, where it puts them."""
-    chip, ink, edge = captions.chip(scene.theme)
+    """The captions' markup: the editor's type and halo, where it puts them.
+
+    The box a caption is placed by stays in the picture, unpainted, so the
+    checker measures the caption the router kept clear."""
+    halo, ink, _edge = captions.chip(scene.theme)
+    grounds = _tinted_frames(scene)
     size = captions.CAPTION_SIZE
     out: list[str] = []
     step = metrics.step()
+    # which wire each caption names, as the checker numbers the wires: in
+    # the order they are drawn, from one
+    wire = {id(link): index for index, link in enumerate(scene.links, start=1)}
     for link, spot, width, lead in _placed_captions(scene):
         left = _chip_left(spot, width, lead)
         # a numbered caption's chip holds its circle: taller, the same middle
         tall = step["chip"] if link.step is not None else captions.CAPTION_TALL
         top = spot.y - tall / 2 - 4
+        # on a tinted frame the halo is the tint, not the paper
+        ground = captions.ground_at(left + (width + lead) / 2, spot.y - 4, grounds, halo)
         out += [
             f'        <rect x="{left:g}" y="{top:g}" width="{width + lead:g}" '
-            f'height="{tall:g}" rx="3" fill="{chip}" stroke="{edge}" stroke-width="1"/>',
+            f'height="{tall:g}" rx="3" fill="none" stroke="none"/>',
             f'        <text x="{spot.x + (lead if spot.side == "vertical" else 0):g}" y="{spot.y:g}" '
-            f'fill="{ink}" font-size="{size:g}" '
+            f'data-caption-edge="edge-{wire[id(link)]}" fill="{ink}" font-size="{size:g}" '
             f'font-weight="{captions.CAPTION_WEIGHT}" font-family="{scene.style.sans}" '
-            f'text-anchor="{spot.anchor}">{escape(link.label)}</text>',
+            f'stroke="{ground}" stroke-width="{captions.HALO}" stroke-linejoin="round" '
+            f'paint-order="stroke" text-anchor="{spot.anchor}">{escape(link.label)}</text>',
         ]
         if link.step is not None:
             # the badge in the chip's lead, left of the text, marked its
@@ -1878,6 +2306,22 @@ def _captions(scene: Scene) -> list[str]:
                 scene.style.sans,
                 tag=True,
             )
+    return out
+
+
+def _tinted_frames(scene: Scene) -> list[tuple[float, float, float, float, str]]:
+    """The filled frames as ``captions.ground_at`` reads them: each box and
+    the opaque colour of its inside (frame_style.FramePaint.ground)."""
+    out: list[tuple[float, float, float, float, str]] = []
+    for cl in _frames(scene):
+        paint = frame_paint(
+            cl.look_style or scene.style.cluster,
+            cl.look_theme or scene.theme,
+            cl.kind,
+            depth=cl.depth,
+        )
+        if paint.fill != "none":
+            out.append((cl.x, cl.y, cl.width, cl.height, paint.ground))
     return out
 
 
@@ -1918,6 +2362,23 @@ def _legend(scene: Scene) -> list[str]:
     ]
     x = m
     for kind, text in scene.legend:
+        if kind.startswith("state:"):
+            # a component's state: a small server in the ink at the opacity
+            # the state draws artwork at (render-metrics.json state)
+            side = metrics.state().swatch
+            opacity = metrics.state_opacity(kind.removeprefix("state:"))
+            out.append(
+                f'        <path data-legend-state="{escape(kind.removeprefix("state:"), quote=True)}" '
+                f'd="{metrics.state().glyph}" transform="translate({x + 6:g} {y + 41 - side / 2:g}) '
+                f'scale({side / 16:g})" fill="none" stroke="{T["ink"]}" stroke-width="1.5" '
+                f'stroke-linecap="round" stroke-linejoin="round" opacity="{opacity:g}"/>'
+            )
+            out.append(
+                f'        <text x="{x + 36}" y="{y + 45}" fill="{T["muted"]}" '
+                f'font-size="8.5" font-family="{style.sans}">{escape(text)}</text>'
+            )
+            x += 36 + len(text) * 7 + 48
+            continue
         ls = style.link(kind)
         dash = f' stroke-dasharray="{ls.dash}"' if ls.dash else ""
         # The swatch is the paint the wires of that kind are drawn in: their
@@ -1956,18 +2417,89 @@ def _legend(scene: Scene) -> list[str]:
     return out
 
 
+def drawn_bounds(scene: Scene) -> tuple[float, float, float, float] | None:
+    """What the drawing covers, as ``(left, top, right, bottom)``: every
+    drawn frame and card, every wire's corners and every caption's chip --
+    the runtime's ``drawnBounds``. None for an empty drawing."""
+    boxes: list[tuple[float, float, float, float]] = [
+        (cl.x, cl.y, cl.x + cl.width, cl.y + cl.height) for cl in _frames(scene) if cl.label
+    ]
+    boxes += [
+        (node.x, node.y, node.x + (node.width or 0), node.y + (node.height or 0))
+        for node in scene.root.walk()
+    ]
+    for link in scene.links:
+        corners = _drawn_corners(_route_for(link, scene), link.source, link.target, scene)
+        boxes += [(point.x, point.y, point.x, point.y) for point in corners]
+    for link, spot, width, lead in _placed_captions(scene):
+        left = _chip_left(spot, width, lead)
+        tall = metrics.step()["chip"] if link.step is not None else captions.CAPTION_TALL
+        top = spot.y - tall / 2 - 4
+        boxes.append((left, top, left + width + lead, top + tall))
+    if not boxes:
+        return None
+    return (
+        min(box[0] for box in boxes),
+        min(box[1] for box in boxes),
+        max(box[2] for box in boxes),
+        max(box[3] for box in boxes),
+    )
+
+
+def scene_title_block(scene: Scene) -> title_block.TitleBlock | None:
+    """The title and description the picture carries above its drawing
+    (builders/title_block.py), laid out where the editor's export puts
+    them; None when the scene carries none. On a canvas of fixed size the
+    block takes only the room above the drawing."""
+    if not scene.title_block:
+        return None
+    bounds = drawn_bounds(scene)
+    if bounds is None:
+        return None
+    left, top, right, _ = bounds
+    return title_block.lay_out(
+        scene.title,
+        scene.desc,
+        left=left,
+        top=top,
+        width=right - left,
+        room=None if scene.style.canvas.fit else top,
+    )
+
+
+def _hold_title(scene: Scene, block: title_block.TitleBlock | None) -> tuple[int, int]:
+    """Grow a canvas sized to its content until the title block stands
+    inside it with one margin to spare, and say where the picture's top
+    edge now is: 0, or above it when a drawing saved by hand stands too
+    near the top to hold the block below the edge. A fixed size never
+    grows: its block was laid out in the room it has."""
+    canvas = scene.style.canvas
+    if block is None or not canvas.fit:
+        return 0, scene.height
+    margin = canvas.fit_margin
+    scene.width = max(scene.width, math.ceil(block.x + block.width + margin))
+    top = min(0, block.top - margin)
+    return top, scene.height - top
+
+
 def render_svg(scene: Scene) -> str:
     # Routes live only as long as the render that asked for them: the
     # cache is keyed by object identity, which is stable only while the
     # objects are alive.
     _ROUTE_CACHE.clear()
     _CAPTION_CACHE.clear()
+    _FRAME_NODES.clear()
+    _FRAME_OF.clear()
     _hold_captions(scene)
     _hold_steps(scene)
+    block = scene_title_block(scene)
+    view_top, view_height = _hold_title(scene, block)
     T, style = scene.theme, scene.style
     symbols, icon_ids = _symbols(scene)
+    _STATE_GROUNDS.clear()
+    _STATE_GROUNDS.update(_state_grounds(scene))
     parts = [
-        f'      <svg viewBox="0 0 {scene.width} {scene.height}" xmlns="http://www.w3.org/2000/svg" role="img"',
+        f'      <svg viewBox="0 {view_top} {scene.width} {view_height}" xmlns="http://www.w3.org/2000/svg" role="img"',
         f'           aria-labelledby="{scene.slug}-title {scene.slug}-desc">',
         f'        <title id="{scene.slug}-title">{escape(scene.title)}</title>',
         f'        <desc id="{scene.slug}-desc">{escape(scene.desc)}</desc>',
@@ -1988,11 +2520,14 @@ def render_svg(scene: Scene) -> str:
         ]
     if symbols:
         parts.append(symbols)
+    for ground in sorted(set(_STATE_GROUNDS.values())):
+        parts.append("          " + state_backing_filter(ground))
     parts.append("        </defs>")
     parts.append("")
     if style.dot_grid and scene.theme.dots:
+        shifted = f' y="{view_top}"' if view_top else ""
         parts.append(
-            f'        <rect width="{scene.width}" height="{scene.height}" fill="url(#dots)"/>'
+            f'        <rect{shifted} width="{scene.width}" height="{view_height}" fill="url(#dots)"/>'
         )
 
     parts += [
@@ -2025,6 +2560,14 @@ def render_svg(scene: Scene) -> str:
         parts += ["", "        <!-- Step list -->", *_step_list(scene)]
     parts += _mark(scene)
     parts.append("        </g>")
+    if block is not None:
+        # The title and description above the drawing: the editor hides
+        # this group on its canvas and draws its own into every export.
+        parts += [
+            "",
+            "        <!-- Title block -->",
+            *title_block.markup(block, T["ink"], _detail_ink(T), style.sans),
+        ]
     parts.append("      </svg>")
     return "\n".join(parts)
 

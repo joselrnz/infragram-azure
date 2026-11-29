@@ -96,11 +96,17 @@ class Presentation(BaseModel):
     #: Project-wide default for every component; a node may still carry its
     #: own ``editor_display_mode`` and the editor keeps that choice.
     display: DisplayName = "icon"
-    #: How unrelated wires cross; a bridge changes their ink, never their topology.
-    crossings: Literal["plain", "bridge"] = "plain"
+    #: How unrelated wires cross: ``gap``, the later wire breaks either side of
+    #: the earlier one (a line jump); ``bridge``, a level wire hops an upright
+    #: one; ``plain``, nothing marks it. Each changes the ink, never the topology.
+    crossings: Literal["gap", "plain", "bridge"] = "gap"
     #: How heavy every frame's border draws: ``thin`` is each kind's own
     #: width, ``medium`` 1.75 times it, ``thick`` 2.5 times it.
     frame_lines: Literal["thin", "medium", "thick"] = "thin"
+    #: Whether every SVG, PNG and draw.io export carries the diagram's title
+    #: and description above the drawing (builders/title_block.py). On by
+    #: default; the editor's "Include title" and ``--no-title`` turn it off.
+    title_block: bool = True
     #: Where this drawing stands: "CURRENT -- verified 2026-09-07", "TARGET",
     #: "PROPOSED". A diagram of an estate is a claim about that estate on a
     #: day. Kept as document metadata for companion documentation; never

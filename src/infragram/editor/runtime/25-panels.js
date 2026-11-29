@@ -118,7 +118,7 @@
       node.displayMode = 'card';
     } else {
       node.width = Math.max(96, Number(node.cardSize?.width) || 208);
-      node.height = Math.max(56, Number(node.cardSize?.height) || 72);
+      node.height = Math.max(CARD_HEIGHT, Number(node.cardSize?.height) || CARD_HEIGHT);
     }
     node.x = snap(Math.max(0, centerX - node.width / 2));
     node.y = snap(Math.max(0, centerY - node.height / 2));

@@ -39,6 +39,8 @@
     gridToggle.title = state.canvas.showGrid ? 'Hide grid' : 'Show grid';
     updateInspector();
   };
-  diagram.querySelectorAll('[data-static-cluster-layer],[data-static-link-layer],[data-static-node-layer]')
+  // the static picture's title block is the export's, never the canvas's:
+  // the page shows the title in its header, and every export draws its own
+  diagram.querySelectorAll('[data-static-cluster-layer],[data-static-link-layer],[data-static-node-layer],[data-title-block]')
     .forEach(child => { child.style.display = 'none'; });
 

@@ -8,8 +8,9 @@ of these (all in ``attributes``, so a document needs no new fields):
 
 - ``shape``: ``ellipse``, ``hexagon`` or ``note`` (a folded corner); the
   rectangle is the card's own shape.
-- ``sections``: rows of cells, each ``{"title", "lines", "tone"}``, stacked
-  under the heading; the cells of one row stand side by side.
+- ``sections``: rows of cells, each ``{"title", "lines", "tone"}`` and an
+  optional ``"meter": [value, of]`` (a value on a scale, drawn as dots),
+  stacked under the heading; the cells of one row stand side by side.
 - a detail with line breaks: one detail line per line.
 
 ``tone`` names a fill that means something (render-metrics.json ``tones``;
@@ -47,6 +48,9 @@ class Cell:
     title: str = ""
     lines: tuple[str, ...] = ()
     tone: str = ""
+    #: A value on a scale, ``(value, of)``: ``of`` dots under the lines, the
+    #: first ``value`` filled. None for a cell without one.
+    meter: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +88,29 @@ def check_tone(tone: str, where: str) -> str:
     return tone
 
 
+#: The longest scale a meter draws: past it the dots stop reading as a count.
+METER_MOST = 10
+
+
+def check_meter(value: Any, where: str) -> tuple[int, int] | None:
+    """A cell's meter as ``(value, of)``, or a ValueError saying what is wrong."""
+    if value is None:
+        return None
+    if (
+        not isinstance(value, Sequence)
+        or isinstance(value, str)
+        or len(value) != 2
+        or not all(isinstance(part, int) and not isinstance(part, bool) for part in value)
+    ):
+        raise ValueError(f"{where}: a meter is [value, of], two whole numbers")
+    amount, scale = value
+    if not 1 <= scale <= METER_MOST or not 0 <= amount <= scale:
+        raise ValueError(
+            f"{where}: a meter is 0 to its scale, on a scale of 1 to {METER_MOST}; got {amount} of {scale}"
+        )
+    return amount, scale
+
+
 def cells_of(value: Any, where: str = "sections") -> tuple[tuple[Cell, ...], ...]:
     """The rows a document's ``sections`` attribute holds, checked."""
     if not value:
@@ -106,6 +133,7 @@ def cells_of(value: Any, where: str = "sections") -> tuple[tuple[Cell, ...], ...
                     title=str(cell.get("title") or ""),
                     lines=tuple(str(line) for line in lines),
                     tone=check_tone(str(cell.get("tone") or ""), where),
+                    meter=check_meter(cell.get("meter"), where),
                 )
             )
         rows.append(tuple(cells))
@@ -140,12 +168,20 @@ def _text(text: str, size: float, advance: float | None = None) -> float:
     return len(text) * (advance if advance is not None else size * ADVANCE)
 
 
+def meter_width(meter: tuple[int, int] | None) -> float:
+    """How wide a meter's dots are drawn, gaps included; 0 without one."""
+    if meter is None:
+        return 0.0
+    P = metrics.panel()
+    return meter[1] * P.meter_dot + (meter[1] - 1) * P.meter_gap
+
+
 def cell_need(cell: Cell) -> float:
     """How wide a cell's own text asks it to be, in whole pixels, so its
     floored share of a row is never a fraction short of it."""
     P = metrics.panel()
     widest = max(
-        [_text(cell.title, P.cell_title_size)]
+        [_text(cell.title, P.cell_title_size), meter_width(cell.meter)]
         + [_text(line, 0, P.cell_advance) for line in cell.lines]
     )
     return math.ceil(widest + 2 * P.cell_pad_x)
@@ -154,8 +190,25 @@ def cell_need(cell: Cell) -> float:
 def cell_height(cell: Cell) -> float:
     P = metrics.panel()
     return (
-        2 * P.cell_pad_y + (P.cell_title_line if cell.title else 0) + len(cell.lines) * P.cell_line
+        2 * P.cell_pad_y
+        + (P.cell_title_line if cell.title else 0)
+        + len(cell.lines) * P.cell_line
+        + (P.meter_line if cell.meter else 0)
     )
+
+
+def meter_dots(
+    meter: tuple[int, int], middle: float, top: float
+) -> list[tuple[float, float, bool]]:
+    """Each dot of a meter drawn centred on ``middle`` in the line box that
+    starts at ``top``: its centre and whether it is filled."""
+    P = metrics.panel()
+    left = middle - meter_width(meter) / 2 + P.meter_dot / 2
+    y = top + P.meter_line / 2
+    return [
+        (left + index * (P.meter_dot + P.meter_gap), y, index < meter[0])
+        for index in range(meter[1])
+    ]
 
 
 def row_height(row: Sequence[Cell]) -> float:
@@ -199,9 +252,18 @@ def size(name: str, panel: Panel, has_icon: bool) -> tuple[int, int]:
 
 
 def cell_widths(row: Sequence[Cell], width: float) -> list[float]:
-    """Each cell's share of a row ``width`` wide, by what its text needs:
-    floored, the last cell taking what is left (14-shapes.js does the same)."""
+    """Each cell's share of a row ``width`` wide: floored, the last cell
+    taking what is left (14-shapes.js does the same).
+
+    The cells of a row share it equally, so a two-cell row splits down the
+    middle and the same row in cards side by side lines up whatever its
+    cells say. Only when an equal share would cut a cell's text does each
+    cell take a share by what its text needs instead."""
     needs = [cell_need(cell) for cell in row]
+    equal: list[float] = [math.floor(width / len(row) + 1e-9)] * (len(row) - 1)
+    equal.append(width - sum(equal))
+    if all(share >= need for share, need in zip(equal, needs, strict=True)):
+        return equal
     total = sum(needs)
     shares = [math.floor(need * width / total + 1e-9) for need in needs[:-1]]
     return [*shares, width - sum(shares)]

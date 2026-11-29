@@ -128,7 +128,7 @@ with Diagram(TITLE, DESCRIPTION, slug=SLUG) as diagram:
     endpoints >> Edge("image pull", dotted=True) >> registry
     endpoints >> Edge("CSI secrets store", dotted=True) >> vault
     endpoints >> Edge("SQL API", dotted=True) >> cosmos
-    user_pool >> Edge("VNet peering · UDR 0.0.0.0/0 · egress", dashed=True) >> firewall
+    user_pool >> Edge("peered · UDR 0.0.0.0/0", dashed=True, leaves="right") >> firewall
     firewall >> Edge("allow-listed FQDNs") >> internet
     developers >> Edge("push images · OIDC") >> registry
     developers >> Edge("kubectl · private API server", dotted=True) >> system_pool

@@ -60,8 +60,8 @@ Run everything CI runs:
 ```bash
 infragram verify:all
 python -m pytest tests/unit tests/skill tests/integration
-infragram verify:browser
-for f in skills/infragram-azure/assets/templates/cloud/*.infragram.json; do infragram verify:render "$f" --passes 3 --display both; done
+infragram-azure verify:browser
+for f in skills/infragram-azure/assets/templates/cloud/*.infragram.json; do infragram-azure verify:render "$f" --passes 3 --display both; done
 ```
 
 `verify:all` is the browser-free gate list CI runs, in CI's order. The
@@ -74,22 +74,22 @@ GitHub `.github/workflows/ci.yml` runs the quick gates and the inventory check.
 
 | Gate | Command | Guards |
 |---|---|---|
-| naming | `infragram verify:naming` | no trace of the previous product name or of client projects, and no machine-specific paths, in content or file names |
-| docs sync | `infragram verify:docs` | SKILL.md description names every library and format; README tree, reference links, provider routing |
-| package | `infragram verify:package <base-ref>` | synchronized manifest versions, marketplace shape |
-| skill | `infragram test:skill`, `test:skill-sealed`, `test:skill-runtime` | layout, stdlib-only shipped scripts, scripts run from an installed copy |
-| exports | `infragram test:exports`, `test:categories` | project schema, migration, export contracts, category registry |
-| libraries | `infragram test:providers`, `test:catalog` | icon provenance, hashes, SVG safety, theme manifests, and the licence basis of every icon (nothing `vendor-unverified` ships) |
-| renderer | `infragram test:builder`, `test:nodes`, `gen:nodes --check` | placement invariants, generated node classes match catalogs |
-| ink profiles | `infragram gen:ink --check` | every shipped icon has a current measurement of where its ink starts, so anchors land on the mark |
-| pictures | `infragram verify:pictures` | every shipped template still draws its golden picture in both looks (`tests/golden/pictures.lock.json`) and passes the picture checks; `--update` accepts an intended change, and the lock's diff is the review of what moved |
-| picture checks | `infragram check <slug>.svg`, `--verify` on exports | wires orthogonal, none through text, glyphs, titles or unrelated cards; captions clear; everything in the viewBox; connections drawn once with declared arrowheads and line kind; every component real |
-| render | `infragram verify:render <page> --passes 3 --display both` | three Chromium passes byte-identical for cards and icons, then the picture checks |
-| browser | `infragram verify:browser` | the Chromium editor suite |
+| naming | `infragram-azure verify:naming` | no trace of the previous product name or of client projects, and no machine-specific paths, in content or file names |
+| docs sync | `infragram-azure verify:docs` | SKILL.md description names every library and format; README tree, reference links, provider routing |
+| package | `infragram-azure verify:package <base-ref>` | synchronized manifest versions, marketplace shape |
+| skill | `infragram-azure test:skill`, `test:skill-sealed`, `test:skill-runtime` | layout, stdlib-only shipped scripts, scripts run from an installed copy |
+| exports | `infragram-azure test:exports`, `test:categories` | project schema, migration, export contracts, category registry |
+| libraries | `infragram-azure test:providers`, `test:catalog` | icon provenance, hashes, SVG safety, theme manifests, and the licence basis of every icon (nothing `vendor-unverified` ships) |
+| renderer | `infragram-azure test:builder`, `test:nodes`, `gen:nodes --check` | placement invariants, generated node classes match catalogs |
+| ink profiles | `infragram-azure gen:ink --check` | every shipped icon has a current measurement of where its ink starts, so anchors land on the mark |
+| pictures | `infragram-azure verify:pictures` | every shipped template still draws its golden picture in both looks (`tests/golden/pictures.lock.json`) and passes the picture checks; `--update` accepts an intended change, and the lock's diff is the review of what moved |
+| picture checks | `infragram-azure check <slug>.svg`, `--verify` on exports | wires orthogonal, none through text, glyphs, titles or unrelated cards; captions clear; everything in the viewBox; connections drawn once with declared arrowheads and line kind; every component real |
+| render | `infragram-azure verify:render <page> --passes 3 --display both` | three Chromium passes byte-identical for cards and icons, then the picture checks |
+| browser | `infragram-azure verify:browser` | the Chromium editor suite |
 
 If a gate fails, fix the cause; never weaken the gate to make a change pass
 without an ADR explaining why the rule changed. A picture that changed on
-purpose is accepted with `infragram verify:pictures --update`, committed
+purpose is accepted with `infragram-azure verify:pictures --update`, committed
 together with the change that moved it, so the reviewer sees which pictures
 it touched.
 
@@ -112,8 +112,8 @@ the Azure edition's three libraries honest when their artwork is refreshed.
    `skills/infragram-azure/references/providers/<slug>.md` linked from
    `provider-themes.md`.
 5. Regenerate node classes, the icon index, and the ink profiles that tell
-   a wire where each new icon's artwork begins: `infragram gen:nodes`,
-   `infragram build:index`, `infragram gen:ink`.
+   a wire where each new icon's artwork begins: `infragram-azure gen:nodes`,
+   `infragram-azure build:index`, `infragram-azure gen:ink`.
 
 ## Conventions
 
@@ -124,7 +124,7 @@ the Azure edition's three libraries honest when their artwork is refreshed.
 - The shell is provider-neutral: library-specific knowledge belongs in data
   (catalogs, themes, frame specs), not in the `editor/` package or the runtime.
 - Commit messages: imperative subject under 72 characters, a body that says
-  why. Bump the plugin version with `infragram bump [major|minor|patch]` in
+  why. Bump the plugin version with `infragram-azure bump [major|minor|patch]` in
   the same change that ships user-visible behavior.
 - Settled decisions are short ADRs in [`docs/adr/`](docs/adr/). Read them
   before relitigating one; add one when you settle a new policy.

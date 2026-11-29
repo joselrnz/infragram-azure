@@ -31,7 +31,7 @@ What Infragram Azure runs, reads and reaches, as the code does it.
 
 ### What runs code
 
-- **A diagram file is a Python program.** `infragram compose file.py` runs
+- **A diagram file is a Python program.** `infragram-azure compose file.py` runs
   it, and `compose -` runs what arrives on standard input. So does
   `export:set` (every `*.py` in the folder it is given), and so do `diff`,
   `views`, `costs`, `check:policy` and `check:terraform` when they are handed
@@ -42,7 +42,7 @@ What Infragram Azure runs, reads and reaches, as the code does it.
 - **The MCP server runs diagram files too.** Its `compose` tool runs a
   diagram file, and `compose_source` writes the Python source the client
   sends and then runs it. An agent given the server can run Python as you, in
-  the folder the server started in; approve those calls as you would a shell
+  its work folder (`--workdir`, else the folder it started in); approve those calls as you would a shell
   command.
 - **Tools from your PATH, only when a command needs them:** `az` and
   `kubectl` for discovery and `export:azure`, `terraform` for
@@ -59,9 +59,9 @@ What Infragram Azure runs, reads and reaches, as the code does it.
 - **A `.infragram.json` document** is data. A colour it stores for a card,
   frame or wire is written into the picture only when it is a colour (a hex,
   a CSS name, or `rgb()`/`hsl()`); anything else is dropped, and
-  `infragram check` fails the document.
+  `infragram-azure check` fails the document.
 - **A comments file** (`<slug>.comments.json`, ADR 0009) is data, read by
-  the same rules as a document: a fixed format, checked by `infragram check`,
+  the same rules as a document: a fixed format, checked by `infragram-azure check`,
   carried into the page in a JSON script that cannot close itself, and shown
   as text. Comments written in a page stay in that browser's local storage
   until the reader downloads them; the page sends them nowhere, and no SVG,
@@ -80,7 +80,7 @@ What Infragram Azure runs, reads and reaches, as the code does it.
 - **Terraform HCL, plans and states**, **Mermaid**, **PlantUML** and
   **Excalidraw** are parsed as data. Nothing in them is executed, and
   `import:terraform` does not run Terraform.
-- **The plugin's check hook** (`infragram hook:check`, which Claude Code and
+- **The plugin's check hook** (`infragram-azure hook:check`, which Claude Code and
   Codex run after the agent writes a file) checks a `.infragram.json` with the
   shipped checker and reads a diagram `.py` with Python's `ast` module. It
   never runs the file: the only modules it imports are Infragram's own, never
@@ -104,7 +104,7 @@ What Infragram Azure runs, reads and reaches, as the code does it.
   the render call out. Links in a card's details are ordinary links; nothing
   is fetched unless you follow one. `compose --watch` serves its page on
   127.0.0.1 only.
-- **The checker holds pages and artwork to this.** `infragram check` (and
+- **The checker holds pages and artwork to this.** `infragram-azure check` (and
   `--verify` on an export) fails a page that loads a remote script or
   resource, and a document, page or picture whose markup carries a script, an
   event handler, an embedded document or a reference to another server. Icon
@@ -114,7 +114,7 @@ What Infragram Azure runs, reads and reaches, as the code does it.
 
 ### The MCP server
 
-`infragram mcp` (the plugin's MCP server) speaks JSON-RPC over stdio. Each
+`infragram-azure mcp` (the plugin's MCP server) speaks JSON-RPC over stdio. Each
 tool that runs a command runs `python -m infragram <command>` in the folder
 the client started the server in, with its arguments held to the tool's
 schema, the command line built by the server, standard input closed, and

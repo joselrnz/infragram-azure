@@ -5,7 +5,7 @@ A diagram file imports ``infragram`` and, at its top level, opens
 ``with Diagram(...)`` or assigns ``PROJECT``. :func:`static_findings` reads
 one -- syntax, a name used and never defined, a node class the module it
 names does not hold -- and never runs it, which is what lets the check hook
-and ``infragram check`` look at a file nobody has approved running.
+and ``infragram-azure check`` look at a file nobody has approved running.
 :func:`explain_failure` is for ``compose``, which does run it: the error the
 file raised, from the file's own lines, with the nearest real name.
 """

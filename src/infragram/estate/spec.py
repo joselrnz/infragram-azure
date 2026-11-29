@@ -1,4 +1,4 @@
-"""A drawing written as a diagram file: the form ``infragram compose`` runs.
+"""A drawing written as a diagram file: the form ``infragram-azure compose`` runs.
 
 The import hands the user Python, not a finished picture
 (``references/terraform.md`` section 3): frames as ``with`` blocks, components
@@ -204,7 +204,7 @@ class _Writer:
             "It is where the diagram starts, not where it ends: regroup, recaption or",
             "remove what you like, then draw it again with",
             "",
-            f"    infragram compose {filename}",
+            f"    infragram-azure compose {filename}",
             "",
             f"Click an element in the exported page to see the {drawing.thing} it was drawn from.",
             '"""',

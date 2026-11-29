@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "about": "The registry modules the Terraform export's modules style (--formats terraform-modules) calls, each pinned to the version its skeletons are written and checked against, and the providers they need. `infragram verify:terraform --fetch` downloads them into the module cache the import reads and the plugin folder the gate validates with. `outputs` maps an attribute a caller asks of the module (id) to the module's output that gives it.",
+  "about": "The registry modules the Terraform export's modules style (--formats terraform-modules) calls, each pinned to the version its skeletons are written and checked against, and the providers they need. `infragram-azure verify:terraform --fetch` downloads them into the module cache the import reads and the plugin folder the gate validates with. `outputs` maps an attribute a caller asks of the module (id) to the module's output that gives it.",
   "modules": {
     "aws-vpc": {"source": "terraform-aws-modules/vpc/aws", "version": "6.7.3", "providers": ["aws"], "outputs": {"id": "vpc_id"}},
     "aws-security-group": {"source": "terraform-aws-modules/security-group/aws", "version": "6.0.0", "terraform": ">= 1.5.7", "providers": ["aws"]},

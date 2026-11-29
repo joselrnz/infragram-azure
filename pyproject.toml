@@ -64,7 +64,9 @@ test = ["pytest>=8,<10", "playwright==1.55.0", "Pillow>=10", "ruff>=0.15,<0.16",
         "mypy>=2.3,<2.4", "pip-audit>=2.10,<3"]
 
 [project.scripts]
-infragram = "infragram.cli:main"
+# Not `infragram`: that is the full edition's command, and installing both
+# editions (uv tool install, pipx) would let one replace the other.
+infragram-azure = "infragram.cli:main"
 
 # uv rebuilds a folder it installs from (the plugin's MCP server runs as
 # `uvx --from <plugin>`) only when a file named here changes; the default
@@ -82,7 +84,7 @@ cache-keys = [
 # manifests, the skills with their assets (icons, fonts, themes, catalog,
 # templates), the hook, the agent, the MCP server's configuration and its own
 # copy of the package -- so an installed copy (uv tool install, pipx, pip)
-# draws with no checkout, and `infragram plugin:install` registers that folder
+# draws with no checkout, and `infragram-azure plugin:install` registers that folder
 # with an agent as a whole plugin. Run from this folder, the package reads the
 # same files in place, so edits are live; infragram.paths decides which.
 [tool.hatch.build.targets.wheel]

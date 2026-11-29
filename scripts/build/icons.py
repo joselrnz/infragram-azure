@@ -5,7 +5,7 @@ and Devicon (MIT), normalizes them to a 24x24 viewBox using `currentColor`
 so they inherit ink from context, and writes
 skills/infragram-azure/references/primitive-icons.md: the gallery the
 renderer reads each shared primitive's glyph from. A picture of every shared
-primitive is docs/inventory/icons-shared.png (`infragram inventory --images`).
+primitive is docs/inventory/icons-shared.png (`infragram-azure inventory --images`).
 
 Sources are cached under scripts/vendor/icons; a glyph whose source is not
 cached there is fetched, so a rebuild without the network reports it missing.
@@ -91,7 +91,255 @@ OFFICIAL: dict[str, dict[str, str]] = {
         "commit": "10932ba73d4c98eeda85ee55d80f2d6a8e01901c",
         "licence": "Redpanda artwork, no redistribution grant",
     },
+    # Current Simple Icons releases no longer carry the OpenAI mark; this is
+    # the 13.21.0 release's file, read at the commit that tag names.
+    "openai": {
+        "owner": "Simple Icons",
+        "repository": "simple-icons/simple-icons",
+        "path": "icons/openai.svg",
+        "commit": "3fd92a7d0656c3d780bccdf7b5a3e9b9991dd6e5",
+        "licence": "CC0-1.0 (OpenAI trademark)",
+    },
 }
+
+#: The brand colour each brand mark is drawn in, by artwork slot: the hex
+#: Simple Icons publishes for the brand (data/simple-icons.json at commit
+#: 801eaab5b70f4933137069397ebbd2ce5f9ad56e). OpenAI is left out on purpose:
+#: its mark is published only in black or white, and the purple Simple
+#: Icons once listed is not the brand's; it keeps the ink. A brand whose
+#: colour is near black (it would read as the ink it replaces) or near white
+#: (it would vanish on the light canvas) is left out and keeps the ink, as
+#: is a mark Simple Icons does not carry. The gallery records the colour
+#: under the glyph and the renderer paints currentColor with it. These are
+#: the brands' own colours, kept as published: one too pale to be seen on
+#: white is darkened when the gallery is written (:func:`drawn_colour`), and
+#: the gallery's line names both, so what changed stays visible.
+BRAND_COLOURS: dict[str, str] = {
+    "1password": "#145FE4",
+    "adguard": "#68BC71",
+    "airbyte": "#615EFF",
+    "alpinelinux": "#0D597F",
+    "anydesk": "#EF443B",
+    "apacheguacamole": "#578B34",
+    "apacheparquet": "#50ABF1",
+    "apachepulsar": "#188FFF",
+    "archlinux": "#1793D1",
+    "arduino": "#00878F",
+    "asterisk": "#F68F1E",
+    "atlassian": "#0052CC",
+    "auth0": "#EB5424",
+    "authelia": "#113155",
+    "authentik": "#FD4B2D",
+    "aws": "#232F3E",
+    "bigbluebutton": "#283274",
+    "bitbucket": "#0052CC",
+    "bookstack": "#0288D1",
+    "borgbackup": "#00DD00",
+    "burpsuite": "#FF6633",
+    "camunda": "#FC5D0D",
+    "checkmk": "#15D1A0",
+    "chef": "#F09820",
+    "cisco": "#1BA0D7",
+    "citrix": "#452170",
+    "claude": "#D97757",
+    "cloudera": "#F96702",
+    "cloudstack": "#2AA5DC",
+    "confluence": "#172B4D",
+    "dell": "#007DB8",
+    "dependabot": "#025E8C",
+    "digitalocean": "#0080FF",
+    "discord": "#5865F2",
+    "docker": "#6172FF",
+    "dovecot": "#54BCAB",
+    "drupal": "#0678BE",
+    "elasticsearch": "#005571",
+    "erpnext": "#0089FF",
+    "esphome": "#18BCF2",
+    "f5": "#E4002B",
+    "facebook": "#0866FF",
+    "falco": "#00AEC7",
+    "fastly": "#FF282D",
+    "fedora": "#51A2DA",
+    "fluentbit": "#49BDA5",
+    "forgejo": "#FB923C",
+    "fortinet": "#EE3124",
+    "freebsd": "#AB2B28",
+    "gcp": "#4285F4",
+    "gemini": "#8E75B2",
+    "gitea": "#609926",
+    "github-actions": "#2088FF",
+    "gitpod": "#FFAE33",
+    "google": "#4285F4",
+    "graphql": "#E10098",
+    "hadoop": "#66CCFF",
+    "helm": "#0F1689",
+    "hitachi": "#E60027",
+    "home-assistant": "#18BCF2",
+    "hp": "#0096D6",
+    "huawei": "#FF0000",
+    "hubspot": "#FF7A59",
+    "intel": "#0071C5",
+    "jellyfin": "#00A4DC",
+    "jira": "#0052CC",
+    "jitsi": "#97979A",
+    "juniper": "#84B135",
+    "kali-linux": "#557C94",
+    "keepassxc": "#6CAC4D",
+    "keycloak": "#4D4D4D",
+    "kibana": "#005571",
+    "kubernetes": "#326CE5",
+    "langchain": "#7FC8FF",
+    "langgraph": "#7FC8FF",
+    "lenovo": "#E2231A",
+    "logstash": "#005571",
+    "longhorn": "#5F224B",
+    "mattermost": "#0058CC",
+    "meilisearch": "#FF5CAA",
+    "metasploit": "#2596CD",
+    "microstrategy": "#D9232E",
+    "milvus": "#00A1EA",
+    "minio": "#C72E49",
+    "mqtt": "#660066",
+    "mysql": "#4479A1",
+    "n8n": "#FF91AC",
+    "netapp": "#0067C5",
+    "netdata": "#00AB44",
+    "netgear": "#2C262D",
+    "nginx": "#009639",
+    "nginx-proxy-manager": "#F15833",
+    "nixos": "#5277C3",
+    "nodered": "#8F0000",
+    "nutanix": "#024DA1",
+    "nvidia": "#76B900",
+    "octopus-deploy": "#2F93E0",
+    "odoo": "#714B67",
+    "okta": "#007DC1",
+    "openhab": "#E64A19",
+    "openmediavault": "#5DACDF",
+    "opennebula": "#0097C2",
+    "opensearch": "#005EB8",
+    "openshift": "#EE0000",
+    "opensuse": "#73BA25",
+    "openvpn": "#EA7E20",
+    "openwrt": "#00B5E2",
+    "opsgenie": "#172B4D",
+    "oracle": "#F80000",
+    "packer": "#02A8EF",
+    "pagerduty": "#06AC38",
+    "palo-alto": "#F04E23",
+    "paperless": "#17541F",
+    "parrotsecurity": "#15E0ED",
+    "paypal": "#002991",
+    "perplexity": "#1FB8CD",
+    "pihole": "#96060C",
+    "podman": "#892CA0",
+    "portainer": "#13BEF9",
+    "postgres": "#4169E1",
+    "qemu": "#FF6600",
+    "qlik": "#009848",
+    "qnap": "#0C2E82",
+    "qualys": "#ED2E26",
+    "rancher": "#0075A8",
+    "raspberrypi": "#A22846",
+    "rclone": "#3F79AD",
+    "red-hat": "#EE0000",
+    "redis": "#FF4438",
+    "renovate": "#308BE3",
+    "rocket-chat": "#F5455C",
+    "rocky-linux": "#10B981",
+    "rook": "#2AC6EA",
+    "roundcube": "#37BEFF",
+    "rundeck": "#F73F39",
+    "rustdesk": "#024EFF",
+    "salt": "#57BCAD",
+    "sap": "#0FAAFF",
+    "scylladb": "#6CD5E7",
+    "seafile": "#FF9800",
+    "shopify": "#7AB55C",
+    "snort": "#F6A7AA",
+    "snowflake": "#29B5E8",
+    "snyk": "#4C4A73",
+    "sonarqubeserver": "#126ED3",
+    "sonicwall": "#FF791A",
+    "spark": "#E25A1C",
+    "sqlite": "#003B57",
+    "stripe": "#635BFF",
+    "strongswan": "#E00033",
+    "sumologic": "#000099",
+    "supermicro": "#151F6D",
+    "suse": "#0C322C",
+    "syncthing": "#0891D1",
+    "synology": "#B5B5B6",
+    "talend": "#FF6D70",
+    "talos": "#FF7300",
+    "telegram": "#26A5E4",
+    "teradata": "#F37440",
+    "terraform": "#844FBA",
+    "thunderbird": "#0A84FF",
+    "tidb": "#DC150B",
+    "timescale": "#FDB515",
+    "tp-link": "#4ACBD6",
+    "truenas": "#0095D5",
+    "twilio": "#F22F46",
+    "ubiquiti": "#0559C9",
+    "unraid": "#F15A2C",
+    "uptime-kuma": "#5CDD8B",
+    "vagrant": "#1868F2",
+    "veeam": "#00B336",
+    "veritas": "#B1181E",
+    "victoriametrics": "#621773",
+    "virtualbox": "#2F61B4",
+    "virustotal": "#394EFF",
+    "vitess": "#F16728",
+    "webassembly": "#654FF0",
+    "wiki-js": "#1976D2",
+    "wireguard": "#88171A",
+    "wireshark": "#1679A7",
+    "woocommerce": "#96588A",
+    "yubico": "#84BD00",
+    "zapier": "#FF4F00",
+    "zendesk": "#03363D",
+    "zerotier": "#FFB441",
+    "zigbee": "#EB0443",
+    "zoom": "#0B5CFF",
+}
+
+
+#: White: the paper every library's light picture is drawn on.
+LIGHT_PAPER = "#ffffff"
+
+
+def drawn_colour(slot: str) -> str | None:
+    """The colour a brand mark is drawn in on paper: the brand's own, or,
+    where the brand's own stands under ``brand.light_contrast``
+    (render-metrics.json) against white, that colour darkened -- hue and
+    saturation kept, HSL lightness lowered -- to the first step that holds
+    it. A mark is a graphic and needs 3:1 to be seen: Hadoop's sky blue,
+    ScyllaDB's aqua and Snort's pink stood under 2:1 and all but vanished.
+    None for a mark that keeps the ink."""
+    from infragram.builders import metrics
+    from infragram.builders.ink import readable
+    from infragram.themes.colour import contrast
+
+    own = BRAND_COLOURS.get(slot)
+    if own is None:
+        return None
+    floor = float(metrics.brand().light_contrast)
+    if (contrast(own, LIGHT_PAPER) or 0.0) >= floor:
+        return own
+    return readable(own, LIGHT_PAPER, floor).upper()
+
+
+def colour_line(slot: str) -> str:
+    """The gallery's ``Colour:`` line for a brand mark: the colour it is
+    drawn in and, when that is not the brand's own, the brand's own beside
+    it and why it changed. Empty for a mark that keeps the ink."""
+    own, drawn = BRAND_COLOURS.get(slot), drawn_colour(slot)
+    if own is None or drawn is None:
+        return ""
+    if drawn == own:
+        return f"Colour: {own} (the brand's own)\n\n"
+    return f"Colour: {drawn} (the brand's own {own}, darkened to hold 3:1 on white)\n\n"
 
 
 # (slot_name, source, source_id, blurb)
@@ -502,6 +750,15 @@ ICONS: dict[str, list[tuple[str, str, str, str]]] = {
         ("zigbee", "simple", "zigbee", "Zigbee."),
         ("macos", "simple", "macos", "macOS."),
     ],
+    "AI vendors": [
+        ("openai", "official", "openai", "OpenAI (also ChatGPT and the OpenAI API)."),
+        ("anthropic", "simple", "anthropic", "Anthropic."),
+        ("claude", "simple", "claude", "Claude (Anthropic's assistant and API)."),
+        ("gemini", "simple", "googlegemini", "Google Gemini."),
+        ("perplexity", "simple", "perplexity", "Perplexity."),
+        ("google", "simple", "google", "Google (sign-in and APIs)."),
+        ("langgraph", "simple", "langgraph", "LangGraph."),
+    ],
     "Data stack": [
         ("nifi", "simple", "apachenifi", "Apache NiFi data flow."),
         ("airflow", "simple", "apacheairflow", "Apache Airflow scheduler / DAG runner."),
@@ -893,7 +1150,12 @@ def build() -> tuple[list[str], list[str]]:
         "to place a component, use its `infragram:` id or its class from "
         "[shared-components.md](shared-components.md).\n\nGenerated from the "
         "icon sources the repository keeps; do not edit by hand. Generic "
-        "glyphs are stroked at 1.5 px; brand silhouettes are filled.\n\n"
+        "glyphs are stroked at 1.5 px; brand silhouettes are filled. A brand "
+        "mark with a `Colour:` line is drawn in that colour instead of the "
+        "ink: the brand's own, or, where the brand's own is too pale to be "
+        "seen on white (under 3:1), that colour darkened with its hue kept, "
+        "the line naming both. On a dark canvas a colour too dark for the "
+        "ground is lifted the same way.\n\n"
     )
 
     for category, items in ICONS.items():
@@ -919,6 +1181,7 @@ def build() -> tuple[list[str], list[str]]:
 
             md_chunks.append(
                 f"### {slot}\n{blurb}\n\n```svg\n{snippet}\n```\n\nSource: {attribution}\n\n"
+                + colour_line(slot)
             )
 
     md_chunks.append(

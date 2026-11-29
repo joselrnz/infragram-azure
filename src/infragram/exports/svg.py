@@ -32,13 +32,14 @@ _FACE = re.compile(r"@font-face\s*\{[^}]*\}")
 _DEFS = re.compile(r"<defs\b[^>]*>", re.IGNORECASE)
 
 
-#: One element of the root preamble: the parts that draw nothing and that a
-#: reader is announced before the picture, or a comment, with the whitespace
-#: before it. Matched one at a time from the opening tag onwards.
+#: The start of one element of the root preamble: the parts that draw nothing
+#: and that a reader is announced before the picture, or a comment, with the
+#: whitespace before it. Matched one at a time from the opening tag onwards;
+#: where an element ends is found by :func:`_close_of`, which counts the
+#: same-named elements nested inside it.
 _PREAMBLE_PART = re.compile(
-    r"\s*(?:<!--.*?-->"
-    r"|<(title|desc|defs|style|metadata)\b[^>]*>.*?</\1\s*>"
-    r"|<(?:title|desc|defs|style|metadata)\b[^>]*/>)",
+    r"\s*(?:(?P<comment><!--.*?-->)"
+    r"|<(?P<name>title|desc|defs|style|metadata)\b[^>]*?(?P<empty>/)?>)",
     re.IGNORECASE | re.DOTALL,
 )
 
@@ -196,11 +197,36 @@ def _end_of_preamble(svg: str) -> int:
     not one character further. Every node group carries a ``<title>`` of its
     own, so looking for the last closing tag in the document (as this once
     did) landed the ground inside the last group, translated with it and
-    painted over everything drawn before.
+    painted over everything drawn before. An icon's ``<symbol>`` in the root
+    ``<defs>`` can carry ``<defs>`` of its own, so the root one ends at its
+    own closing tag, not at the first ``</defs>`` after it: stopping there
+    put the ground inside that symbol, where it is never drawn, and the
+    picture came out clear.
     """
     position = _OPEN_SVG.search(svg).end()  # type: ignore[union-attr]
     while True:
         part = _PREAMBLE_PART.match(svg, position)
         if part is None:
             return position
-        position = part.end()
+        if part.group("comment") or part.group("empty"):
+            position = part.end()
+            continue
+        close = _close_of(svg, part.group("name"), part.end())
+        if close is None:
+            return position
+        position = close
+
+
+def _close_of(svg: str, name: str, start: int) -> int | None:
+    """The end of the closing tag of a ``name`` element whose content starts
+    at ``start``, counting the ``name`` elements nested in it; None when the
+    document never closes it."""
+    depth = 1
+    for tag in re.compile(rf"<(/?){name}\b[^>]*?(/?)>", re.IGNORECASE).finditer(svg, start):
+        if tag.group(1):
+            depth -= 1
+            if depth == 0:
+                return tag.end()
+        elif not tag.group(2):
+            depth += 1
+    return None

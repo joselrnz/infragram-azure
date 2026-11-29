@@ -5,9 +5,10 @@
 
 It runs the package the plugin ships (the ``src`` folder beside ``skills/``)
 when there is one; else an ``infragram`` this Python can import; else the
-``infragram`` command an install put on the PATH (``uv tool install``,
-``pipx``). It checks for Python 3.11 and pydantic first: a Python without
-pydantic hands the command to an installed ``infragram``, else to ``uvx``
+``infragram-azure`` command an install put on the PATH (``uv tool install``,
+``pipx``; never the full edition's ``infragram``). It checks for Python 3.11
+and pydantic first: a Python without pydantic hands the command to an
+installed ``infragram-azure``, else to ``uvx``
 (the plugin's own package, in an environment uv makes), else says how to
 install what is missing. It runs the command in the current directory.
 ``--help`` lists the commands. Standard library only, so it runs before
@@ -42,10 +43,13 @@ def _plugin_source() -> Path | None:
 
 
 def _installed_command() -> Path | None:
-    """The ``infragram`` command an install put on the PATH, never one in the
-    current folder, where a diagram file may well be called infragram.py."""
+    """The ``infragram-azure`` command an install put on the PATH, never one in
+    the current folder. Not ``infragram``: that is the full edition's command,
+    which draws with other libraries."""
     names = (
-        ("infragram.exe", "infragram.cmd", "infragram.bat") if os.name == "nt" else ("infragram",)
+        ("infragram-azure.exe", "infragram-azure.cmd", "infragram-azure.bat")
+        if os.name == "nt"
+        else ("infragram-azure",)
     )
     here = Path.cwd().resolve()
     for folder in filter(None, os.environ.get("PATH", "").split(os.pathsep)):
@@ -97,7 +101,8 @@ def main() -> int:
                 file=sys.stderr,
             )
             return subprocess.run(
-                [uvx, "--from", str(source.parent), "infragram", *sys.argv[1:]], check=False
+                [uvx, "--from", str(source.parent), "infragram-azure", *sys.argv[1:]],
+                check=False,
             ).returncode
         print(
             'Infragram needs pydantic 2. Install it with: python -m pip install "pydantic>=2,<3" '

@@ -8,7 +8,7 @@ from infragram.catalog import (
     load_composite_catalog,
     load_default_provider_registry,
 )
-from infragram.catalog.components import BRAND_SILHOUETTE_INK, PRIMITIVE_INK
+from infragram.catalog.components import PRIMITIVE_INK, _primitive_colours
 from infragram.editor import load_sidebar_catalog
 
 
@@ -25,7 +25,7 @@ def _component_map(provider: str, owner: str) -> dict[str, object]:
 def test_shared_primitive_library_exposes_every_shipped_architecture_icon() -> None:
     # A pinned count, so adding or losing a primitive is a decision somebody
     # made rather than a drift nobody noticed.
-    assert len(SHARED_PRIMITIVE_SPECS) == 367
+    assert len(SHARED_PRIMITIVE_SPECS) == 374
     assert {
         "public-users",
         "browser-client",
@@ -51,6 +51,13 @@ def test_shared_primitive_library_exposes_every_shipped_architecture_icon() -> N
         "format-excel",
         "brand-valkey",
         "brand-redpanda",
+        "brand-openai",
+        "brand-anthropic",
+        "brand-claude",
+        "brand-gemini",
+        "brand-perplexity",
+        "brand-google",
+        "brand-langgraph",
     } <= {spec.service_id for spec in SHARED_PRIMITIVE_SPECS}
 
 
@@ -65,12 +72,10 @@ def test_shared_primitives_are_categorized_and_embedded_in_every_sidebar() -> No
             assert b"<svg" in decoded
             if not spec.icon_id.startswith("logo:"):
                 assert b"currentColor" not in decoded
-                # A hairline pictogram takes the Azure accent; a filled brand
-                # silhouette is somebody else's mark and keeps the neutral ink.
-                root = decoded[: decoded.index(b">") + 1]
-                stroked = b'fill="none"' in root and b"stroke=" in root
-                expected = PRIMITIVE_INK if stroked else BRAND_SILHOUETTE_INK
-                assert expected.encode() in decoded, spec.service_id
+                # a brand mark is painted in the brand's own colour, every
+                # other glyph in the ink
+                paint = _primitive_colours().get(spec.icon_id, PRIMITIVE_INK)
+                assert paint.encode() in decoded, spec.service_id
 
         assert components["public-users"].category_id == "identity"
         assert components["browser-client"].category_id == "web"
@@ -143,3 +148,16 @@ def test_each_installed_library_has_its_own_frame_group_beside_the_core_frames()
         "custom-boundary-databricks-compute",
         "custom-boundary-databricks-unity-catalog",
     } == by_group["databricks"]
+
+
+def test_brand_marks_take_their_own_colour_and_plain_glyphs_keep_the_ink() -> None:
+    from infragram.catalog.components import primitive_icon_svg
+
+    # Stripe's purple, Claude's orange and Google's blue come from the
+    # gallery's Colour lines; a near-black brand (Anthropic) and a plain
+    # glyph (a server) keep the ink.
+    assert b"#635BFF" in primitive_icon_svg("stripe")
+    assert b"#D97757" in primitive_icon_svg("claude")
+    assert b"#4285F4" in primitive_icon_svg("google")
+    assert PRIMITIVE_INK.encode() in primitive_icon_svg("anthropic")
+    assert PRIMITIVE_INK.encode() in primitive_icon_svg("server")

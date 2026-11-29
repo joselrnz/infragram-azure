@@ -95,6 +95,20 @@ class BrandFacebook(_Identity):
         **attributes: Any,
     ) -> None: ...
 
+class BrandGoogle(_Identity):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
 class BrandKeycloak(_Identity):
     def __init__(
         self,

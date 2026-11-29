@@ -51,7 +51,7 @@ jobs:
       - name: Draw the plan
         run: |
           python -m pip install --quiet "$INFRAGRAM"
-          infragram import:terraform "$TF_DIR/plan.json" --title "${{ github.event.repository.name }} plan" \
+          infragram-azure import:terraform "$TF_DIR/plan.json" --title "${{ github.event.repository.name }} plan" \
             --formats html,svg --output-dir diagram --comment diagram/comment.md --verify
           cat diagram/comment.md >> "$GITHUB_STEP_SUMMARY"
 

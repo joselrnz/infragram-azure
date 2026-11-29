@@ -1,4 +1,4 @@
-"""``infragram check:terraform``: whether a diagram's Terraform works,
+"""``infragram-azure check:terraform``: whether a diagram's Terraform works,
 without deploying it.
 
 Terraform itself reads each skeleton, in a copy: ``terraform fmt``, ``init``
@@ -32,7 +32,7 @@ class _Refused(Exception):
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="infragram check:terraform",
+        prog="infragram-azure check:terraform",
         description="Check that a diagram's Terraform works, without deploying it: terraform fmt, "
         "init and validate offline, then a plan against mocked providers. Nothing is "
         "created and no cloud is called.",
@@ -360,7 +360,7 @@ def _report(result, output_dir: Path, plugins: Path | None) -> None:
         output_dir.mkdir(parents=True, exist_ok=True)
         path = output_dir / f"{result.name.replace('/', '-')}.plan.txt"
         header = [
-            f"# infragram check:terraform: {result.name}",
+            f"# infragram-azure check:terraform: {result.name}",
             "# A plan against mocked providers (terraform test): nothing was created and no "
             "cloud was called.",
             f"# Mocked: {', '.join(result.mocked) or 'nothing'}",

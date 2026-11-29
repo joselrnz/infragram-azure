@@ -39,10 +39,12 @@ def test_render_metrics_validate_and_a_missing_number_names_its_field() -> None:
 def test_the_frame_defaults_that_used_to_be_constants_are_data() -> None:
     frame = metrics.frame()
     assert "cluster" in frame["dashed_kinds"] and "vpc" not in frame["dashed_kinds"]
-    assert frame["widths"] == {"cloud": 1.8}
+    # the outermost cloud is no heavier than the VPC inside it
+    assert frame["widths"] == {"cloud": 1.0}
+    assert frame["bare_kinds"] == ["group"]
     style = load_style("kubernetes").cluster
     assert style.dash_for("cluster") == "5,4" and style.dash_for("network") is None
-    assert style.width_for("cloud") == 1.8 and style.width_for("network") == 1.0
+    assert style.width_for("cloud") == 1.0 and style.width_for("network") == 1.0
 
 
 def test_the_generic_glyphs_load_as_a_model() -> None:

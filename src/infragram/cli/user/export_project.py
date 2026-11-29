@@ -1,4 +1,4 @@
-"""``infragram export:project``: a ``.infragram.json`` document to HTML, SVG and
+"""``infragram-azure export:project``: a ``.infragram.json`` document to HTML, SVG and
 PNG, and on request its Terraform skeleton."""
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ __all__ = [
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="infragram export:project",
+        prog="infragram-azure export:project",
         description="Render a .infragram.json project to HTML, SVG and PNG.",
     )
     parser.add_argument(
@@ -88,7 +88,7 @@ def print_infracost(project, path: Path) -> list[str]:
         undrawn = f", {len(result.undrawn)} priced but not drawn" if result.undrawn else ""
         print(
             f"PRICED   {len(result.priced)} components by {path.name}{undrawn}: {shown} a month; "
-            "`infragram costs` adds it up by frame"
+            "`infragram-azure costs` adds it up by frame"
         )
     return list(result.notes)
 

@@ -1,4 +1,4 @@
-"""``infragram plugin:install`` and ``infragram plugin:path``: the plugin this
+"""``infragram-azure plugin:install`` and ``infragram-azure plugin:path``: the plugin this
 copy carries, registered with an agent.
 
 Every copy of Infragram carries its plugin folder whole: a checkout's
@@ -57,7 +57,7 @@ def _folder() -> Path:
 
 def path_main(argv: list[str] | None = None) -> int:
     argparse.ArgumentParser(
-        prog="infragram plugin:path",
+        prog="infragram-azure plugin:path",
         description="Print the plugin folder this copy carries (its own marketplace).",
     ).parse_args(argv)
     print(_folder())
@@ -66,7 +66,7 @@ def path_main(argv: list[str] | None = None) -> int:
 
 def install_main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="infragram plugin:install",
+        prog="infragram-azure plugin:install",
         description="Register the plugin this copy carries with an agent: Claude Code, Codex or Pi.",
     )
     parser.add_argument("agent", choices=AGENTS, help="the agent to install the plugin into")

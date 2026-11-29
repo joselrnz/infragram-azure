@@ -2,6 +2,9 @@
   // Connector appearance. ``kind`` picks the stroke pattern, ``direction`` the
   // arrowheads; a dash stored on the edge (theme link styles) wins over the kind.
   const EDGE_DASHES = {dashed: METRICS.link_dashes.dashed, dotted: METRICS.link_dashes.dotted};
+  // A wire's stroke where neither it nor its kind says (render-metrics.json
+  // link_widths): half a pixel heavier than a frame's border.
+  const WIRE_WIDTH = Number(METRICS.link_widths?.solid) || 1.5;
   // A theme names its own link kinds and gives each a colour, width and dash:
   // the AWS deck calls a private circuit "vif" and a tunnel "vpn". The static
   // renderer read that table and this runtime did not, so one document drew a
@@ -37,12 +40,15 @@
     const head = ARROWHEADS.heads[name] || ARROWHEADS.heads[ARROWHEADS.default];
     return `<marker id="${id}" markerUnits="userSpaceOnUse" markerWidth="${head.length}" markerHeight="${head.width}" refX="${head.length - Number(ARROWHEADS.tip_clear || 0)}" refY="${head.width / 2}" orient="auto-start-reverse">${head.markup.split('{paint}').join(paint)}</marker>`;
   };
-  //: A connector label names a protocol, a port or a step: 11 px regular on
-  //: a white chip reads at a glance and stays quieter than the card titles
-  //: (builders/captions.py CAPTION_SIZE and CAPTION_WEIGHT).
+  //: A connector label names a protocol, a port or a step: 11 px regular,
+  //: plain text with a halo of the paper, reads at a glance and stays quieter
+  //: than the card titles (builders/captions.py CAPTION_SIZE, CAPTION_WEIGHT
+  //: and HALO).
   const EDGE_TEXT_DEFAULTS = {
     fontFamily: 'Inter', fontSize: 11, fontWeight: 400, opacity: 100,
   };
+  //: How wide the halo round a caption's letters is, in px.
+  const CAPTION_HALO = 5;
   //: A monospaced face is set with a little tracking and measured wider.
   const monoFace = family => /mono/i.test(String(family || ''));
   //: The faces a drawing saved before Inter set every label: no page carries

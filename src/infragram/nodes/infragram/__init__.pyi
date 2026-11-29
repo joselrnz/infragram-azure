@@ -26,8 +26,14 @@ from . import (
 )
 from .ai_machine_learning import (
     AutomationAgent as AutomationAgent,
+    BrandAnthropic as BrandAnthropic,
+    BrandClaude as BrandClaude,
+    BrandGemini as BrandGemini,
     BrandLangchain as BrandLangchain,
+    BrandLanggraph as BrandLanggraph,
     BrandOllama as BrandOllama,
+    BrandOpenAI as BrandOpenAI,
+    BrandPerplexity as BrandPerplexity,
     DataJupyter as DataJupyter,
 )
 from .analytics import (
@@ -210,6 +216,7 @@ from .identity import (
     BrandAuthelia as BrandAuthelia,
     BrandAuthentik as BrandAuthentik,
     BrandFacebook as BrandFacebook,
+    BrandGoogle as BrandGoogle,
     BrandKeycloak as BrandKeycloak,
     BrandOkta as BrandOkta,
     BrandX as BrandX,

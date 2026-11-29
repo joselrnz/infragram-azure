@@ -1,4 +1,4 @@
-"""``infragram views``: what ``--view`` can draw from a diagram.
+"""``infragram-azure views``: what ``--view`` can draw from a diagram.
 
 The views the diagram declares, then every frame by level, each with the
 name to pass: ``--view <id>`` draws that frame and everything in it.
@@ -24,7 +24,7 @@ def main(argv: list[str] | None = None) -> int:
     from .diff import load_any
 
     parser = argparse.ArgumentParser(
-        prog="infragram views",
+        prog="infragram-azure views",
         description="List what --view can draw from a diagram: the views it declares, and "
         "every frame by level (a subscription, a resource group, a VNet, a VPC, a namespace).",
     )

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any, cast
 
+from ..builders.frame_style import title_pull
 from ..builders.saved_geometry import aligned as _aligned, is_current as _geometry_is_current
 from ..builders.scene import GRID, Scene, on_grid, seat_toward
 from ..catalog import ARCHITECTURE_BOUNDARY_SPECS, ink, load_default_provider_registry
@@ -21,6 +22,7 @@ from .artwork import (
     _data_uri,
     artwork_bytes,
     frame_visual,
+    icon_dark,
 )
 
 #: The sides a wire's end may be pinned to; anything else is "auto".
@@ -199,6 +201,21 @@ def _editor_state(
             visual = _boundary_component_style(str(frame_group), element.type)
         else:
             visual = boundary_visual(element.type, cluster.depth)
+        if cluster.icon is not None and not visual.get("iconUri"):
+            # A grouping given an icon of its own (Group(..., icon=...)) keeps
+            # it in its tab, as the picture draws it (render.py _cluster):
+            # only a plain grouping goes without a tab.
+            markup = getattr(cluster.icon, "markup", None)
+            artwork = markup.encode("utf-8") if markup else cluster.icon.path.read_bytes()
+            visual = {
+                **visual,
+                "iconUri": _data_uri(artwork),
+                "labelPull": title_pull(
+                    artwork,
+                    cs.label_icon,
+                    paper_tab=(cluster.look_style or cs).tab_fill == "paper",
+                ),
+            }
         boundary_state = {
             "id": element.id,
             "parentId": parent.id
@@ -373,6 +390,9 @@ def _editor_state(
             "type": element.type,
             "category": str(element.attributes.get("category") or "custom"),
             "iconUri": icon_uri,
+            # A brand mark the dark canvas draws lifted, as the dark static
+            # picture does (Theme.brand_mark): the colour and its lift.
+            **_icon_dark(node.icon, icon_uri, scene.theme),
             # Where this icon's ink starts inside its square, so a wire
             # touches the mark and not the air.
             "ink": ink.profile(artwork_bytes(icon_uri)),
@@ -446,6 +466,17 @@ def _editor_state(
             source, _ = _seat(element.id, target_node)
             if source is None or target is None or target == source:
                 continue
+            # An end aimed at a titled frame meets the frame's border while the
+            # other end stands outside it (builders/architecture.py border_of);
+            # the card it is seated on stays the edge's source or target.
+            frame_ends = {
+                key: end.id
+                for key, end, other in (
+                    ("sourceFrame", element, target_element),
+                    ("targetFrame", target_element, element),
+                )
+                if end.is_frame and end.name and not any(inner is other for inner in end.walk())
+            }
             # The runtime paints a wire from the link-styles block the shell
             # writes (colour by kind, or the workspace ink); it reads only
             # the width and dash carried here.
@@ -457,6 +488,7 @@ def _editor_state(
                     "target": target,
                     "sourcePort": _pinned_side(element, connection, "source_port"),
                     "targetPort": _pinned_side(element, connection, "target_port"),
+                    **frame_ends,
                     "kind": connection.kind,
                     "label": connection.label,
                     "direction": connection.direction,
@@ -515,6 +547,11 @@ def _editor_state(
             "displayMode": project.presentation.display,
             "crossings": project.presentation.crossings,
             "frameLines": project.presentation.frame_lines,
+            # the title and description every export carries above the
+            # drawing (builders/title_block.py), and whether the canvas is a
+            # size preset's, whose block takes only the room it has
+            "titleBlock": project.presentation.title_block,
+            "fixedSize": not scene.style.canvas.fit,
             "grid": GRID,
             "visualGrid": 12,
             "gridSteps": 4,
@@ -532,6 +569,40 @@ def _editor_state(
         "stepMarks": {
             "main": scene.theme.step_mark().model_dump(),
             "second": scene.theme.step_mark(second=True).model_dump(),
+        },
+        # the same marks, and the step list's panel, on a dark canvas
+        # (Theme.step_mark lifts a colour the dark ground swallows)
+        **_dark_steps(scene.theme),
+    }
+
+
+def _icon_dark(icon, icon_uri: str, theme) -> dict[str, object]:
+    """``{"iconDark": [brand, lifted]}`` for a brand mark whose colour a dark
+    canvas lifts and whose drawn artwork carries it, or nothing."""
+    dark = icon_dark(getattr(icon, "brand", ""), theme)
+    if dark is None or dark[0].encode() not in (artwork_bytes(icon_uri) or b""):
+        return {}
+    return {"iconDark": dark}
+
+
+def _dark_steps(theme) -> dict[str, object]:
+    """What a page's numbered steps and step list look like on a dark
+    canvas, worked out where the static picture works it out, so a dark
+    export from the page draws them as ``--theme dark --renderer static``
+    does (builders/render.py _step_list)."""
+    from ..builders.ink import rgba
+    from ..exports.palette import dark as dark_theme
+
+    night = theme if getattr(theme, "dark", False) else dark_theme(theme)
+    return {
+        "stepMarksDark": {
+            "main": night.step_mark().model_dump(),
+            "second": night.step_mark(second=True).model_dump(),
+        },
+        "stepListDark": {
+            "fill": night["paper"],
+            "stroke": rgba(night["ink"], 0.16),
+            "ink": night["ink"],
         },
     }
 

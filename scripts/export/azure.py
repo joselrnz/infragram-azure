@@ -6,13 +6,13 @@ principal, a managed identity -- is what reads the estate, through Azure
 Resource Graph, with that identity's own permissions. With no subscription
 named, the one ``az account show`` reports is drawn.
 
-    infragram export:azure                                  # current subscription, network view
-    infragram export:azure --subscription "Prod" --view both --formats template,html,svg,png
-    infragram export:azure --all-subscriptions --resource-group "rg-hub-*"
-    infragram export:azure --list-subscriptions
-    infragram export:azure --snapshot-out prod.json         # keep what was read ...
-    infragram export:azure --from-snapshot prod.json        # ... and redraw it offline
-    infragram export:azure --refresh prod-network.infragram.json --since prod.json  # read again
+    infragram-azure export:azure                            # current subscription, network view
+    infragram-azure export:azure --subscription "Prod" --grouping both --formats template,html,svg,png
+    infragram-azure export:azure --all-subscriptions --resource-group "rg-hub-*"
+    infragram-azure export:azure --list-subscriptions
+    infragram-azure export:azure --snapshot-out prod.json   # keep what was read ...
+    infragram-azure export:azure --from-snapshot prod.json  # ... and redraw it offline
+    infragram-azure export:azure --refresh prod-network.infragram.json --since prod.json  # read again
 
 Exit status: 0 drawn; 1 the export failed --verify; 2 an option, a file or the
 export was wrong; 3 az failed. With --refresh: 4 drawn, and something changed
@@ -62,7 +62,7 @@ from infragram.patterns import PatternError  # noqa: E402
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="infragram export:azure",
+        prog="infragram-azure export:azure",
         description="Read an Azure subscription through the Azure CLI and export it as a diagram.",
         epilog=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -160,11 +160,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     drawing = parser.add_argument_group("how to draw it")
     drawing.add_argument(
+        "--grouping",
         "--view",
+        dest="view",
         choices=(*VIEWS, "both"),
         default="network",
         help="network: VNets and subnets with resources placed in them (default); "
-        "groups: resource groups only; both: export one of each",
+        "groups: resource groups only; both: export one of each. --view is its older name, "
+        "still taken; every other command's --view draws one frame",
     )
     drawing.add_argument(
         "--all",
@@ -218,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     formats = tuple(part.strip() for part in options.formats.split(",") if part.strip())
     views = VIEWS if options.view == "both" else (options.view,)
     if options.view == "both" and options.slug:
-        print("NOTE     --view both appends -network and -groups to --slug", file=sys.stderr)
+        print("NOTE     --grouping both appends -network and -groups to --slug", file=sys.stderr)
     try:
         apply_render_settings(options)
         # refuse before reading Azure, not after: the read can take minutes
@@ -237,7 +240,9 @@ def main(argv: list[str] | None = None) -> int:
         previous = load_any(options.refresh) if options.refresh else None
         earlier = load_snapshot(options.since) if options.since else None
         if previous is not None and options.view == "both":
-            raise ValueError("--refresh redraws one diagram: give its --view, network or groups")
+            raise ValueError(
+                "--refresh redraws one diagram: give its --grouping, network or groups"
+            )
         if earlier is not None and previous is None:
             raise ValueError("--since names the read an earlier diagram came from: add --refresh")
         if options.from_snapshot:

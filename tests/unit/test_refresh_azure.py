@@ -137,7 +137,7 @@ def test_nothing_changed_exits_zero_and_one_view_is_required(tmp_path: Path, cap
     )
     assert "no change since" in capsys.readouterr().out
     assert command.main([*again, "--view", "both", "--output-dir", str(tmp_path / "x")]) == 2
-    assert "give its --view" in capsys.readouterr().err
+    assert "give its --grouping" in capsys.readouterr().err
 
 
 def test_without_the_earlier_snapshot_only_added_and_removed_are_told(tmp_path: Path) -> None:

@@ -1,4 +1,4 @@
-"""``infragram costs``: what a diagram costs, added up by frame.
+"""``infragram-azure costs``: what a diagram costs, added up by frame.
 
 It prices the diagram first -- from the shipped price tables by default,
 ``--prices`` from the cloud's public prices fetched now where it can,
@@ -32,7 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     from .options import add_price_options
 
     parser = argparse.ArgumentParser(
-        prog="infragram costs",
+        prog="infragram-azure costs",
         description="What a diagram costs, added up by frame: the diagram's total, each "
         "frame's and each priced component's, from the prices it carries or the ones "
         "--prices and --infracost find.",

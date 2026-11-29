@@ -1,12 +1,12 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
-    "infragram": {
+    "infragram-azure": {
       "command": "uvx",
       "args": [
         "--from",
         "${PLUGIN_ROOT}[png]",
-        "infragram",
+        "infragram-azure",
         "mcp"
       ]
     }

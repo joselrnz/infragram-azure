@@ -1,4 +1,4 @@
-"""``infragram layout:save``: keep what was moved in the editor beside the
+"""``infragram-azure layout:save``: keep what was moved in the editor beside the
 diagram file, so the next ``compose`` draws it where it was left
 (compose/layout_file.py)."""
 
@@ -19,7 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     from ...projects import CloudProject
 
     parser = argparse.ArgumentParser(
-        prog="infragram layout:save",
+        prog="infragram-azure layout:save",
         description="Keep what was moved or resized in the editor beside a Python diagram file: "
         "read the document the editor saved and write <diagram>.layout.json, which "
         "compose then draws from.",

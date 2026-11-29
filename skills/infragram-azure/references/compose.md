@@ -39,15 +39,26 @@ and `check` for the picture rules.
 
 ## The three rules
 
-To mark unconnected wire crossings in every export, use
-`Diagram("Network", crossings="bridge")`. The default is `crossings="plain"`.
-The equivalent project setting is `presentation.crossings`: `"bridge"` or
-`"plain"`. This presentation choice never changes the graph's connections.
+Where two unconnected wires cross, the one drawn later breaks a few pixels
+either side of the other (a line jump), so a reader sees which way each goes:
+`crossings="gap"`, the default. `Diagram("Network", crossings="bridge")` hops
+level wires over upright ones instead, and `crossings="plain"` marks nothing.
+The equivalent project setting is `presentation.crossings`: `"gap"`,
+`"bridge"` or `"plain"`. One export can draw another style without changing
+the diagram: `--crossings bridge` on `compose`, `export:project` and
+`export:set`, or `crossings` in an MCP tool's `export` options. This
+presentation choice never changes the graph's connections.
 
 To draw every frame's border heavier, use `Diagram("Network",
 frame_lines="medium")` or `"thick"` (1.75 and 2.5 times each frame's own
 width); the default is `"thin"`. The project setting is
 `presentation.frame_lines`.
+
+Every exported SVG, PNG and draw.io file carries the diagram's title and its
+description above the drawing, so write a description that says in one line
+what the picture shows. `Diagram("Network", "...", title_block=False)` (or
+`compose --no-title`) exports the drawing alone; the project setting is
+`presentation.title_block`. See [export.md](export.md).
 
 **A frame is a `with` block.** Whatever is written inside it belongs to it:
 nodes and other frames alike. Two frames in one `with` nest in order
@@ -63,10 +74,10 @@ and `a >> Edge("fan out") >> [b, c]` for one to many. Kinds are `solid`,
 through `Edge(kind=...)`; the kind decides the dash and the picture
 checker judges the export from the same table. The head shape is
 `Edge(..., arrow="diamond")` (`triangle`, `open`, `circle`, `diamond`, from
-`arrowheads.json`) and the bend `Edge(..., corners="rounded")` (`sharp`, the
-square elbow every wire gets by default, `rounded`, `curved`, from
-`render-metrics.json` under `router.corners`);
-`Diagram(..., corners="rounded")` sets the bend for every wire that does
+`arrowheads.json`) and the bend `Edge(..., corners="sharp")` (`rounded`, the
+small bend every wire gets by default, `sharp`, a hard square elbow,
+`curved`, from `render-metrics.json` under `router.corners`);
+`Diagram(..., corners="sharp")` sets the bend for every wire that does
 not choose its own. Legs stay horizontal and vertical in every style, so
 the picture rules hold, and both renderers draw the same head and bend. For
 dense diagrams `a.to(b, label="HTTPS", kind="dashed")` says the same thing
@@ -74,9 +85,15 @@ without operators.
 
 Which side of a card a wire uses is
 `Edge(..., leaves="bottom", arrives="top")` (`top`, `right`, `bottom`,
-`left`); a node has one connection point a side (ADR 0006), so those are the
-choices, and left out both renderers anchor the wire where the two cards
-stand. It is the same choice as the editor's *Leaves from* and *Arrives at*,
+`left`); a wire meets a node on one of its four sides (ADR 0006), so those
+are the choices, and left out both renderers anchor the wire where the two
+cards stand. A side with one wire meets it at the side's middle. When two or
+more wires meet one side of a card, a bare glyph or a frame, each gets its
+own point on that side, `router.port_gap` (16 px) apart and closer when the
+side is short (on a glyph, within the stretch its drawing reaches), ordered
+so they do not cross: on a left or right side the wire from higher up takes
+the higher point, on a top or bottom side the one from further left the left
+point. Two wires between the same two nodes therefore run side by side. It is the same choice as the editor's *Leaves from* and *Arrives at*,
 written to the document as `source_port` and `target_port`
 ([project-schema.md](project-schema.md)). Say it when the reading needs it --
 a wire that should leave downwards in a top-down chain -- not to tidy a
@@ -86,8 +103,11 @@ A flow told in order -- a CI/CD pipeline, a request's path, a sign-in --
 numbers its wires: `a >> Edge("push", step=1, says="A push to main starts the
 workflow") >> b`. Each numbered wire wears a bold circle with its number at
 the start of its caption, marked the way the cloud's own drawings mark steps
-(`step_color` in the theme file: Azure green, Databricks lava; else its link colour), and the picture gains a Steps panel
-beside the drawing, one line a step, in order: `says`, else the caption. A
+(`step_color` in the theme file: Azure green, Databricks lava; else its link
+colour; on a dark canvas the colour is lightened, hue kept, until the circle
+holds 3:1 against the ground), and the picture gains a Steps panel beside the
+drawing (on the dark canvas in its ink and paper), one line a step, in order:
+`says`, else the caption. A
 step needs a caption and is 1 to 99; two wires may share a number (the first
 one's line is listed).
 
@@ -111,7 +131,11 @@ as many columns as bring it nearest 16:10, so twenty servers in a subnet
 make a block, not a tower. A frame's `.row()` or `.column()` keeps it on one
 axis, `.grid()` wraps it however few it holds, and `.keep_order()` keeps its
 children exactly as written instead of moving them towards their
-connections. The top level wraps only a very long line: a left-to-right
+connections. Rows you declare (`.row()`) stacked in a column, each holding
+the same number of children of the same kinds, lay out as a table: every
+row as wide as the others, each child in the same column in every row, a
+card or frame as wide as its column, so a comparison of like rows reads
+across and down. The top level wraps only a very long line: a left-to-right
 chain is often the point. Wires route themselves around cards, cards
 grow to fit their names, and every arrowhead sits on a straight shaft.
 
@@ -203,6 +227,18 @@ formats=...)` writes it, the same as the command line.
   `tag:key=value`, `category:...`, `name:...`, `id:...` or a frame of the
   diagram. One frame alone needs no view: `--view` takes a frame's id or
   caption ([export.md](export.md), Views).
+- `server.state("off")` (or `"standby"`, or `"live"`, the default) says a
+  component is not serving: `standby` is running without traffic (a
+  replica, a scaled-down copy), `off` is there but not running until
+  something starts it (a pilot light's app tier). Its artwork is drawn faint
+  (`render-metrics.json` `state`: 0.55 for standby, 0.22 for off), its name
+  and detail line at full strength, in the page, the HTML, SVG and PNG
+  alike. Say what each state means in the legend with a `state:` key beside
+  the wire kinds: `Diagram(..., legend=[("dashed", "failover route"),
+  ("state:off", "off until failover")])` draws a small
+  server at that state's strength beside the words.
+  `examples/azure_dr_strategies.py` draws the same two regions five times,
+  Region B more awake in each.
 - `web.tags(env="prod", team="shop")` (or a mapping, for keys like
   `app.kubernetes.io/name`) says what tags an element wears. Nothing is
   drawn; in the page a right-click on the canvas lights the components
@@ -229,11 +265,18 @@ formats=...)` writes it, the same as the command line.
   card could still have grown. A fixed size (`compose --size slide-16x9`, or
   `size=` on `infragram.compose.to_project`) keeps its size promise instead, so a long name
   truncates there and the checker leaves it alone.
-- A wire may be aimed at a frame -- `node >> Edge("x") >> vpc` -- but only
-  something drawn can carry an end of one, so the frame resolves to a card
-  inside it: the one nearest the other end, once everything is placed. The
-  exported page and the exported picture seat it on the same card. Aim at a
-  card yourself when it matters which.
+- A wire may be aimed at a frame -- `node >> Edge("x") >> vpc`, or out of
+  one, `group >> Edge("x") >> node` -- and it then meets the frame's border:
+  the arrowhead sits on the border, so the wire reads as going to the whole
+  group, not to one card in it. It arrives straight in on the side facing
+  the other end, at the point of that side nearest the other end's line
+  (kept half a port gap clear of its corners and of the frame's title and
+  corner badges); several wires on one side of a frame each take their own
+  point about where they would meet it. A wire between a frame and something inside that frame still
+  ends on a card in it: the one nearest the other end. The editor keeps that
+  card as the wire's end for selecting and reconnecting, and the exported
+  page and the exported picture draw the same border end. Aim at a card
+  yourself when one card is meant.
 - `Diagram(..., status=, notes=, drawn=)` records where the drawing stands:
   `status="CURRENT — verified 2026-09-07"`, `notes=("PRODUCTION NO-GO",)`,
   `drawn="2026-09-22"`. These fields stay in the saved document as metadata;
@@ -241,8 +284,27 @@ formats=...)` writes it, the same as the command line.
   and review notes in companion documentation; a picture that must carry its
   verdict itself (a NO-GO and why) draws it as a panel with the `blocker`
   tone (Panels, below), never as a card dressed as a service.
-- A wire touches what is drawn: it meets a card at its edge and a bare glyph
-  at the mark's own edge or beneath its caption, leaves straight out and
+- A wire's caption is plain 11 px text with a halo round its letters in the
+  colour it stands on (the paper, or a tinted frame's tint over the paper),
+  no box, so a line behind it never runs through a letter. It
+  sits beside its own wire, clear of the cards, the frame
+  titles, the captions placed before it and every other wire: it slides
+  along its wire, or onto another stretch of it, to a spot no other wire
+  runs through, since a caption another wire crosses reads as that wire's;
+  when the spots about its middle are taken it tries every straight run of
+  its wire, either side and a few pixels off, then each run again along its
+  whole length in 4 px steps. Where it can, it also keeps every other wire
+  8 px off its chip: a wire running along a caption nearer than its own
+  reads as the caption's wire. Two groups that several captioned wires
+  join stand a port gap further apart for each wire beyond the first, and
+  where wires run bundled a captioned one takes the outer lane.
+  The picture checker reports a caption that another wire crosses; where
+  no such spot exists (a short hop between stacked cards with wires all
+  round), pin the wire to another side (`leaves=`/`arrives=`), say the
+  caption shorter, or move a card.
+- A wire touches what is drawn: it meets a card at its edge, a bare glyph
+  at the mark's own edge or beneath its caption, and a frame it is aimed at
+  on its border, leaves straight out and
   arrives straight in, and every arrowhead sits on a straight shaft. The
   picture checker enforces this on every export. The rule is drawn in
   [connector-anchors.svg](connector-anchors.svg) and its cases in
@@ -273,6 +335,10 @@ contract = Box("Network contract", "default deny").shape("note")
 - `.section(title, *lines, tone=, beside=False)` adds a compartment under
   the name; `beside=True` stands it beside the one before, in the same row.
   Each cell takes a share of the row by what its own words need.
+- `.section("Cost", meter=(2, 5))` adds a value on a scale under the
+  cell's lines: five dots, the first two filled in the ink, the rest
+  outlined (a cost, a risk, a maturity; a scale of 1 to 10). The Style tab
+  writes it as its own line, `(2/5)`, and draw.io gets the dots as text.
 - A detail with line breaks (`"one\ntwo"`) draws one line each.
 - `.shape("ellipse" | "hexagon" | "note")` draws the box in that shape; only
   the rectangle and the note carry compartments.
@@ -308,7 +374,7 @@ and generators and patterns use them directly:
   compose file.py` exports the file's `Diagram`; a generator that assembles a
   `CloudProject` or a `Blueprint` itself may expose it as `PROJECT` instead,
   and a file that draws several pictures lists them as `PROJECTS` (each its
-  own slug; every one is exported). `infragram compose -` reads the file from
+  own slug; every one is exported). `infragram-azure compose -` reads the file from
   standard input.
 - Repetition is a `Pattern` and a whole hand-assembled document a
   `Blueprint` (`infragram.patterns`); [patterns.md](patterns.md) is the
@@ -328,7 +394,7 @@ plain = Iso("Node 7", recipe="server", colour="#5b21b6", badge=False, units=1, d
 ```
 
 `recipe` names one of the builders behind the shipped 3D set; the knobs are
-the builder's own parameters. `infragram recipes` lists every recipe with its
+the builder's own parameters. `infragram-azure recipes` lists every recipe with its
 knobs, their choices and defaults, the families and the glyphs; `infragram
 recipes server` shows one with a ready-made `Iso(...)` line, and `infragram
 recipes server --svg db.svg --set units=3 --family storage` draws it to look

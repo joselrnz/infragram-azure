@@ -1,4 +1,4 @@
-"""``infragram verify:render``: render a diagram several times and prove the
+"""``infragram-azure verify:render``: render a diagram several times and prove the
 picture is right and repeatable.
 
 Three questions, each answered by evidence rather than by trust:
@@ -34,7 +34,7 @@ __all__ = ["build_parser", "check_sources", "known_ids", "main", "page_for", "pa
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="infragram verify:render",
+        prog="infragram-azure verify:render",
         description="Render a diagram several times, prove the passes identical, "
         "and check the picture.",
     )

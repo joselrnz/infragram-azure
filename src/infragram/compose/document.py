@@ -90,10 +90,11 @@ def to_project(
     status: str = "",
     notes: Sequence[str] = (),
     drawn: str = "",
-    crossings: str = "plain",
+    crossings: str = "gap",
     frame_lines: str = "thin",
     tones: Iterable[tuple[str, str]] = (),
     views: Sequence[View] = (),
+    title_block: bool = True,
 ) -> CloudProject:
     """Build a valid project document from a topology tree.
 
@@ -129,6 +130,7 @@ def to_project(
         drawn=drawn,
         crossings=crossings,
         frame_lines=frame_lines,
+        title_block=title_block,
     )
     return CloudProject(
         kind=kind or infer_kind(chosen),

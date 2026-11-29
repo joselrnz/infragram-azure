@@ -86,13 +86,22 @@ def test_a_prepared_search_uses_the_boxes_as_given() -> None:
     )
 
 
-def test_twin_wires_keep_their_lanes_when_the_lanes_are_clear() -> None:
+def test_twin_wires_take_their_own_points_on_both_cards() -> None:
+    """Two wires between one pair meet each card at points of their own
+    (``_port_plan``), so they never draw one on top of the other."""
     a, c = _node("a", 0, 0), _node("c", 600, 120)
     scene = _scene(a, c)
     there, back = scene.link(a, c), scene.link(c, a)
-    routes = [render._route_uncached(link, scene) for link in (there, back)]
-    assert all(route.shaped for route in routes), "each twin keeps the lane it was given"
+    render._ROUTE_CACHE.clear()
+    routes = [render._route_for(link, scene) for link in (there, back)]
     assert routes[0].corners != routes[1].corners
+    ends = {
+        routes[0].corners[0],
+        routes[0].corners[-1],
+        routes[1].corners[0],
+        routes[1].corners[-1],
+    }
+    assert len(ends) == 4, "each wire has its own point on each card"
 
 
 def test_a_twin_whose_lane_runs_through_a_card_is_searched_like_any_wire() -> None:

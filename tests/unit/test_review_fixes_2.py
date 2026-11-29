@@ -75,7 +75,7 @@ def test_a_node_hoisted_after_its_frame_closed_has_one_parent() -> None:
 
 
 def test_cards_are_the_same_height_in_both_renderers() -> None:
-    assert NodeStyle().height == metrics.card()["height"] == 64
+    assert NodeStyle().height == metrics.card()["height"] == 48
     source = runtime_script()
     assert "ICON_NODE.height : CARD_HEIGHT" in source and "ICON_NODE.height : 72" not in source
 

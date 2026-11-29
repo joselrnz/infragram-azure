@@ -62,7 +62,13 @@ def test_all_libraries_embeds_the_3d_builder_and_renderer_offline() -> None:
                 assert "src" not in dict(attrs), "the builder must carry its runtime offline"
 
     Scripts().feed(html)
-    assert len(html.encode("utf-8")) < 4_650_000
+    # The plainer picture (caption halos and grounds, untabbed groups, frame
+    # titles that read, the dark-parts filter and its table, cards sized to
+    # their text) took this page just past 4.65 MB, and the download menu's
+    # Theme, Display and Size rows with their presets to 4.67 MB. Wires drawn
+    # to read zoomed in (2026-11-28: gapPlan, easeJogs, the reworked
+    # spreadWires and keptBox, and their metrics) took it to 4.704 MB.
+    assert len(html.encode("utf-8")) < 4_710_000
 
 
 def test_exported_pages_stay_small() -> None:
@@ -70,10 +76,30 @@ def test_exported_pages_stay_small() -> None:
     allowing the shared editor's costs, views, policy and export controls,
     the right-click menu's icons, view entries and More actions (about
     17 KB), and opening a frame alone, the refresh lens and comments (about
-    33 KB)."""
+    33 KB). The title block every export carries above the drawing (its
+    layout in the runtime, the download menu's Include title and the static
+    picture's own block) adds about 9 KB, taking azure-api just past
+    2.71 MB. Wires that share a side each meeting it at their own point, a
+    wire aimed at a frame meeting its border and every caption kept off the
+    other wires (the runtime, and the caption ids the static picture now
+    carries) add about 12 KB, taking it past 2.73 MB. The plainer picture
+    (caption halos and the ground they take, untabbed groups, frame titles
+    that read, the dark-parts filter and its table, cards sized to their
+    text, steps lifted on the dark canvas) adds about 11 KB, taking it past
+    2.74 MB. The download menu's Theme, Display and Size rows, its scale
+    with the pixel size and the size presets add about 15 KB, taking it past
+    2.75 MB. Brand marks lifted on the dark canvas, components drawn faint
+    when not serving, panel meters and like rows laid out as a table add
+    about 15 KB, taking it past 2.77 MB. Wires drawn to read zoomed in
+    (2026-11-28): the gap at a crossing, a jog eased off its card, a bundle
+    laid a full step apart, a caption kept nearer its own wire (gapPlan,
+    easeJogs, bordersCrossed, the reworked spreadWires and keptBox), the
+    metrics that explain them, and a paper tab painted the ground of its
+    tinted frame add about 17 KB, taking azure-api past 2.788 MB and
+    azure-web-app-front-door past 2.975 MB."""
     sizes = {
         name: len(render_project_html(_template(name)).encode("utf-8"))
         for name in ("azure-api", "azure-web-app-front-door")
     }
-    assert sizes["azure-api"] < 2_710_000, sizes
+    assert sizes["azure-api"] < 2_800_000, sizes
     assert sizes["azure-web-app-front-door"] < 3_000_000, sizes

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from infragram.builders import metrics
 from infragram.builders.routing import Router
-from infragram.builders.scene import Style
+from infragram.builders.scene import GLYPH_TOP, NodeStyle, Style
 from infragram.editor.bundle import runtime_script
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".claude-plugin").is_dir())
@@ -115,8 +115,44 @@ def test_an_icon_card_is_as_wide_in_the_picture_as_in_the_editor() -> None:
     for length in range(70):
         node = Node(id=f"n{length}", name="Name", detail="d" * length, display="icon")
         node.measure(style)
-        caption = max(len("Name") * style.node.title_size * 0.58, length * 5.8) + 16
+        caption = (
+            max(len("Name") * style.node.title_size * 0.58, length * icon["detail_advance"]) + 16
+        )
         editor = min(icon["max_width"], max(icon["width"], math.ceil(caption / 4) * 4))
         if node.width != editor:
             apart.append((length, node.width, editor))
     assert not apart, f"(detail length, picture, editor): {apart}"
+
+
+def test_cards_are_the_same_height_in_both_renderers() -> None:
+    assert NodeStyle().height == metrics.card()["height"] == 48
+    source = RUNTIME
+    assert "ICON_NODE.height : CARD_HEIGHT" in source and "ICON_NODE.height : 72" not in source
+
+
+def test_the_editor_draws_a_card_and_a_caption_by_the_file() -> None:
+    """The card's icon, lines and type, and an icon's detail line, are read
+    from the file by the runtime too: typed there, they drifted from the
+    Python renderer's (14-shapes.js once set a detail at 9 px and 54 in)."""
+    for expression in (
+        "CARD.icon_x",
+        "CARD.text_x",
+        "CARD.title_dy",
+        "CARD.detail_dy",
+        "CARD.detail_size",
+        "CARD.detail_advance",
+        "ICON_NODE.detailSize",
+        "ICON_NODE.detailGap",
+        "ICON_NODE.detailAdvance",
+        "FRAME.labelSize",
+        "FRAME.bareLabelX",
+    ):
+        assert expression in RUNTIME, f"the runtime should read {expression}"
+    for literal in ('x="54"', 'font-size="9"', 'font-size="10" text-anchor="middle"'):
+        assert literal not in RUNTIME, f"{literal} is typed into the runtime instead of read"
+
+
+def test_the_glyph_top_is_one_number_read_by_both_renderers() -> None:
+    assert metrics.icon_node()["glyph_top"] == GLYPH_TOP
+    source = RUNTIME
+    assert source.count("captioned ? ICON_NODE.glyphTop") == 2 and "captioned ? 6" not in source

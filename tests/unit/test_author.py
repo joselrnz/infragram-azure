@@ -1,6 +1,6 @@
 """Writing a diagram as described builds the same document as assembling it.
 
-Nesting is containment, an arrow is a wire, and ``infragram compose`` finds
+Nesting is containment, an arrow is a wire, and ``infragram-azure compose`` finds
 the diagram a file wrote. The older forms keep working underneath.
 """
 

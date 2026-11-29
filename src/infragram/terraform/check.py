@@ -16,7 +16,7 @@ folder, offline and without a cloud:
 
 A mocked provider answers every read with made-up values and applies
 nothing, so nothing is created, no cloud is called and no credentials are
-read. ``infragram check:terraform`` runs it on a copy of a diagram's
+read. ``infragram-azure check:terraform`` runs it on a copy of a diagram's
 skeletons or of a Terraform folder; the maintainer gate ``verify:terraform``
 on every shipped template's skeletons.
 """
@@ -611,12 +611,12 @@ def _declare(folder: Path, providers: dict[str, str]) -> None:
                 if not lines[inner.line - 1].rstrip().endswith("{"):
                     continue  # a one-line block: not one to add a line to
                 lines[inner.line : inner.line] = [
-                    f"{entry}  # infragram check:terraform, to mock it\n" for entry in entries
+                    f"{entry}  # infragram-azure check:terraform, to mock it\n" for entry in entries
                 ]
                 file.write_text("".join(lines), encoding="utf-8", newline="\n")
                 return
     lines = [
-        "# Written by infragram check:terraform: the providers only the modules use,",
+        "# Written by infragram-azure check:terraform: the providers only the modules use,",
         "# declared in the root so the plan can mock them.",
         "terraform {",
         "  required_providers {",
@@ -828,7 +828,7 @@ def _from_environment(needed: Sequence[str], given: set[str]) -> list[str]:
 
 def _test_file(mocked: dict[str, str], aliases: dict[str, list[str]]) -> str:
     lines = [
-        "# Written by infragram check:terraform: a plan against mocked providers,",
+        "# Written by infragram-azure check:terraform: a plan against mocked providers,",
         "# which create nothing and call no cloud.",
         "",
     ]

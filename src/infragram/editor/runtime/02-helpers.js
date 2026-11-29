@@ -1,12 +1,16 @@
 // @module 02-helpers: artwork lookups, saved-artwork refresh, snapping and text helpers
   const clone = value => JSON.parse(JSON.stringify(value));
   const componentArtwork = new Map();
+  // the lift a brand mark's colour takes on a dark canvas, by the same keys
+  const componentArtworkDark = new Map();
   const componentDefinitions = new Map();
   libraryCatalog.components.forEach(component => {
     componentDefinitions.set(component.qualifiedId, component);
     componentArtwork.set(component.qualifiedId, component.iconUri || '');
+    if (component.iconDark) componentArtworkDark.set(component.qualifiedId, component.iconDark);
     if (component.provider === generatedState.provider) {
       componentArtwork.set(component.serviceId, component.iconUri || '');
+      if (component.iconDark) componentArtworkDark.set(component.serviceId, component.iconDark);
     }
   });
   const generatedNodes = new Map(generatedState.nodes.map(node => [node.id, node]));
@@ -34,7 +38,11 @@
       const iconUri = hasPaletteArtwork
         ? componentArtwork.get(artworkKey)
         : generated?.iconUri;
-      return iconUri === undefined ? node : {...node, iconUri};
+      if (iconUri === undefined) return node;
+      // the lift a brand mark takes on a dark canvas goes with its artwork
+      const iconDark = hasPaletteArtwork ? componentArtworkDark.get(artworkKey) : generated?.iconDark;
+      const {iconDark: _stale, ...rest} = node;
+      return iconDark ? {...rest, iconUri, iconDark} : {...rest, iconUri};
     });
     saved.boundaries = (saved.boundaries || []).map(boundary => {
       const generated = generatedBoundaries.get(boundary.id);

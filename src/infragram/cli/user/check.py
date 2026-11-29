@@ -1,4 +1,4 @@
-"""``infragram check``: validate documents and exported pages with the checker
+"""``infragram-azure check``: validate documents and exported pages with the checker
 the skill ships, the same code an agent runs without the package.
 
 A Python diagram file is not a document: the checker proper would read it as

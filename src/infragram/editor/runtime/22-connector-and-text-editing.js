@@ -38,13 +38,13 @@
     const stroke = typeof style.stroke === 'string' && style.stroke
       ? style.stroke : edge.style?.stroke;
     const width = Number.isFinite(Number(style.width)) && Number(style.width) > 0
-      ? Number(style.width) : Number(edge.style?.width) || edge.width || 1.4;
+      ? Number(style.width) : Number(edge.style?.width) || edge.width || WIRE_WIDTH;
     const unchanged = kind === String(edge.kind || 'solid')
       && direction === edgeDirection(edge)
       && arrow === edgeArrow(edge)
       && corners === edgeCorners(edge)
       && stroke === edge.style?.stroke
-      && width === (Number(edge.style?.width) || edge.width || 1.4);
+      && width === (Number(edge.style?.width) || edge.width || WIRE_WIDTH);
     if (unchanged) return clone(edge);
     checkpoint();
     if (kind !== String(edge.kind || 'solid')) {
@@ -123,8 +123,8 @@
     || edgePortIsPinned(edge)));
 
   const EDGE_SIDES = ['auto', 'top', 'right', 'bottom', 'left'];
-  // Which side of its card an end leaves from. A node has one connection point
-  // a side, so these are the choices; 'auto' lets the router pick.
+  // Which side of its card an end leaves from. A wire meets a node on one of
+  // its four sides, so these are the choices; 'auto' lets the router pick.
   const setEdgePort = (id, end, side) => {
     const edge = edgeById(id);
     const key = end === 'source' ? 'sourcePort' : 'targetPort';

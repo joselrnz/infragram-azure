@@ -5,7 +5,7 @@ reader moved or resized in the exported editor was lost the next time the
 file was composed: two sources of truth, and the file always won. The
 editor's placement now travels back:
 
-1. ``infragram layout:save <saved> --for <diagram.py>`` reads what the
+1. ``infragram-azure layout:save <saved> --for <diagram.py>`` reads what the
    editor saved -- a downloaded ``.infragram.json``, the saved page, or a
    picture that carries its document -- and writes ``<diagram>.layout.json``
    beside the file: each element's ``editor_x``/``editor_y`` (and a frame's

@@ -46,6 +46,7 @@ __all__ = [
     "frame",
     "icon_node",
     "link_dashes",
+    "link_widths",
     "load",
     "mark",
     "router",
@@ -55,6 +56,12 @@ __all__ = [
     "text",
     "tones",
     "panel",
+    "BrandMetrics",
+    "STATES",
+    "StateMetrics",
+    "brand",
+    "state",
+    "state_opacity",
 ]
 
 
@@ -63,7 +70,7 @@ class Corners(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    default: str = "sharp"
+    default: str = "rounded"
     rounded: float
     sharp: float
     curved: float
@@ -77,14 +84,15 @@ class Router(BaseModel):
 
     clearance: float
     stub: float
-    #: How far apart wires joining the same pair of components are held.
-    lane: float = 16.0
     margin: float
     turn_cost: float
     radius: float
     #: The semicircle and separation at a crossing between unrelated wires.
     crossing_radius: float = 8.0
     crossing_clearance: float = 3.0
+    #: At a ``gap`` crossing, the clear space left in the later wire either
+    #: side of the earlier wire's stroke.
+    crossing_gap: float = 3.0
     straighten: float
     #: The nearest obstacles a search considers before it falls back to all of them.
     max_obstacles: int = 48
@@ -103,6 +111,12 @@ class Router(BaseModel):
     #: narrowest spacing worth drawing.
     spread: float = 8.0
     spread_min: float = 4.0
+    #: How far apart wires that meet one side of one card, glyph or frame
+    #: are set along it, each at its own point.
+    port_gap: float = 16.0
+    #: An end leg this short before a sideways run is a jog: the run is moved
+    #: away from the card, toward the middle of the room it may use.
+    jog: float = 32.0
     note: str = ""
     corners: Corners
 
@@ -142,6 +156,27 @@ class LinkDashes(BaseModel):
     dotted: str
 
 
+class Caption(BaseModel):
+    """How a wire's caption keeps to its own wire."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: Every other wire keeps this much farther off the chip than its own.
+    own_margin: float
+    note: str = ""
+
+
+class LinkWidths(BaseModel):
+    """The stroke width for each line kind a theme does not override."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    solid: float
+    dotted: float
+    dashed: float
+    note: str = ""
+
+
 class Card(BaseModel):
     """The card with a text lane: its box, how far Python may grow it, and
     where its icon and its two lines of text sit."""
@@ -173,6 +208,8 @@ class Card(BaseModel):
     #: than ``min_room``.
     min_chars: int
     min_room: int
+    #: The narrowest a card sized to its own text is drawn (``fit`` canvases).
+    min_width: int = 0
     note: str = ""
 
 
@@ -210,6 +247,14 @@ class FrameMetrics(BaseModel):
     #: The project's frame lines (Presentation.frame_lines): what every
     #: frame's own width is multiplied by, in both renderers.
     line_scales: dict[str, float] = Field(default_factory=lambda: {"thin": 1.0})
+    #: Every frame's title: its size and weight, in both renderers.
+    label_size: float = 13
+    label_weight: int = 600
+    #: Kinds drawn with no tab and no glyph, their title ``bare_label_x`` in
+    #: from the left border on the tab's baseline: a plain Group says nothing
+    #: a glyph could add to.
+    bare_kinds: list[str] = Field(default_factory=list)
+    bare_label_x: int = 8
     note: str = ""
 
 
@@ -247,6 +292,58 @@ class MarkMetrics(BaseModel):
     note: str = ""
 
 
+class TitleBlockMetrics(BaseModel):
+    """The title and description an exported picture carries above the
+    drawing (builders/title_block.py, the editor's TITLE_BLOCK)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title_size: int
+    title_weight: int
+    title_line: int
+    title_advance: float
+    title_lines: int
+    desc_size: int
+    desc_line: int
+    desc_advance: float
+    desc_gap: int
+    desc_lines: int
+    gap: int
+    min_width: int
+    scale_width: int
+    max_scale: float
+    edge: int
+    note: str = ""
+
+
+class BrandMetrics(BaseModel):
+    """The contrast a brand mark holds against the ground it is drawn on."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: A brand colour under this against white paper is darkened, hue and
+    #: saturation kept, until it holds it (scripts/build/icons.py).
+    light_contrast: float
+    #: A brand colour under this against a dark canvas is lifted until it
+    #: holds it (Theme.brand_mark).
+    dark_contrast: float
+    note: str = ""
+
+
+class StateMetrics(BaseModel):
+    """How a component that is not serving is drawn: its artwork's opacity."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    standby: float
+    off: float
+    #: The legend's swatch for a state: ``glyph``, a server outlined as SVG
+    #: path data in a 16 px box, drawn ``swatch`` px wide.
+    swatch: float
+    glyph: str
+    note: str = ""
+
+
 class StepMetrics(BaseModel):
     """A numbered step: the circle at the start of a caption, and the list."""
 
@@ -267,6 +364,9 @@ class StepMetrics(BaseModel):
     list_size: float
     list_radius: float
     list_pad: int
+    #: The contrast a step's badge holds against a dark canvas: its flow's
+    #: colour is lifted until it does (Theme.step_mark).
+    dark_contrast: float = 3.0
     note: str = ""
 
 
@@ -303,6 +403,11 @@ class PanelMetrics(BaseModel):
     hex_inset: float
     ellipse_pad: float
     ellipse_pad_y: float
+    #: A cell's meter: ``of`` dots ``meter_dot`` wide, ``meter_gap`` apart,
+    #: on a line ``meter_line`` tall.
+    meter_dot: float
+    meter_gap: float
+    meter_line: float
     note: str = ""
 
 
@@ -327,10 +432,15 @@ class RenderMetrics(BaseModel):
     router: Router
     icon_node: IconNode
     link_dashes: LinkDashes
+    link_widths: LinkWidths
+    caption: Caption
     card: Card
     frame: FrameMetrics
     flag: FlagMetrics
     mark: MarkMetrics
+    title_block: TitleBlockMetrics
+    brand: BrandMetrics
+    state: StateMetrics
     step: StepMetrics
     text: Text
     panel: PanelMetrics
@@ -372,6 +482,11 @@ def text() -> dict:
     return dict(spec()["text"])
 
 
+def link_widths() -> dict[str, float]:
+    """A wire's stroke width by kind, where a theme sets none."""
+    return {kind: float(value) for kind, value in spec()["link_widths"].items() if kind != "note"}
+
+
 def link_dashes() -> dict:
     """The dash pattern for each line kind a theme does not override."""
     return dict(spec()["link_dashes"])
@@ -380,6 +495,10 @@ def link_dashes() -> dict:
 def mark() -> dict:
     """The provider mark's band: ``gap`` below the drawing, ``height`` tall."""
     return dict(spec()["mark"])
+
+
+def title_block() -> TitleBlockMetrics:
+    return load().title_block
 
 
 def panel() -> PanelMetrics:
@@ -395,6 +514,29 @@ def tones() -> dict[str, Tone]:
 def flag() -> FlagMetrics:
     """The tag on a card the estate keeps without using."""
     return load().flag
+
+
+def brand() -> BrandMetrics:
+    """The contrast a brand mark holds on white paper and on a dark canvas."""
+    return load().brand
+
+
+def state() -> StateMetrics:
+    """The opacity a standby or an off component's artwork is drawn at."""
+    return load().state
+
+
+#: The states a component may be in; ``live`` is the default and draws as ever.
+STATES = ("live", "standby", "off")
+
+
+def state_opacity(name: str) -> float:
+    """The opacity a component in state ``name`` draws its artwork at."""
+    if name in ("", "live"):
+        return 1.0
+    if name not in STATES:
+        raise ValueError(f"unknown state {name!r}; use one of {', '.join(STATES)}")
+    return float(getattr(load().state, name))
 
 
 def step() -> dict:

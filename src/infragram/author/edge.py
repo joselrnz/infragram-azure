@@ -31,8 +31,8 @@ def _known_corners(value: str | None) -> str | None:
     return value
 
 
-#: The sides a wire may be told to use. A node has one connection point a
-#: side, which both renderers anchor to.
+#: The sides a wire may be told to use. A wire meets a node on one of its
+#: four sides; wires sharing a side each get their own point on it.
 SIDES = ("top", "right", "bottom", "left")
 
 

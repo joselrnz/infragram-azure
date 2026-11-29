@@ -91,7 +91,7 @@ __all__ = [
 def _shared_primitive_icon(text: str) -> ProviderIcon | None:
     """A shared primitive as a ProviderIcon carrying its own markup, looked up
     by component id or gallery icon id; None when the gallery has no such glyph."""
-    from ..catalog.components import primitive_icon_svg
+    from ..catalog.components import primitive_brand_colour, primitive_icon_svg
     from ..catalog.specs import SHARED_PRIMITIVE_SPECS
     from ..paths import skill_references
 
@@ -115,6 +115,7 @@ def _shared_primitive_icon(text: str) -> ProviderIcon | None:
         terms_url="",
         sha256="",
         markup=markup,
+        brand=primitive_brand_colour(icon_id),
     )
 
 
@@ -167,6 +168,21 @@ def _lookup(pack, text: str) -> ProviderIcon | None:
         except _LOOKUP_MISSES:
             continue
     return None
+
+
+def _state_of(element: TopologyElement) -> str:
+    """The state a component is drawn in (``standby``, ``off``), checked;
+    empty for one that is live."""
+    from . import metrics
+
+    state = str(element.attributes.get("state") or "")
+    if state == "live":
+        return ""
+    if state and state not in metrics.STATES:
+        raise ValueError(
+            f"{element.name!r}: unknown state {state!r}; use one of {', '.join(metrics.STATES)}"
+        )
+    return state
 
 
 def _component_icon(component) -> ProviderIcon | None:
@@ -233,6 +249,7 @@ def _catalog_artwork(provider: str, service_id: str) -> ProviderIcon | None:
                 terms_url="",
                 sha256=hashlib.sha256(markup.encode("utf-8")).hexdigest(),
                 markup=markup,
+                brand=component.brand,
             )
     return None
 
@@ -439,9 +456,10 @@ def from_topology(
     status: str = "",
     notes: tuple[str, ...] = (),
     drawn_on: str = "",
-    crossings: str = "plain",
+    crossings: str = "gap",
     frame_lines: str = "thin",
     tones: list[tuple[str, str]] | None = None,
+    title_block: bool = False,
 ) -> Scene:
     """Map a topology onto a placed Scene, ready to render.
 
@@ -473,12 +491,16 @@ def from_topology(
         drawn_on=drawn_on,
         crossings=crossings,
         frame_lines=frame_lines,
+        title_block=title_block,
         style=style or Style(),
         legend=list(legend or ()),
         tones=list(tones or ()),
         order={element.id: index for index, element in enumerate(root.walk())},
     )
     drawn: dict[str, Node] = {}
+    #: Every frame drawn, by its element's id: a wire aimed at one ends on
+    #: its border.
+    framed: dict[str, Cluster] = {}
 
     #: The roles a palette paints the ground and the words with; a gallery's
     #: own theme keeps its colours and takes these from the scene, so a frame
@@ -518,6 +540,7 @@ def from_topology(
                 accent=accent_for(element, scene.style),
                 display="card" if panel.active else display_of(element, display, icon),
                 flagged=bool(element.attributes.get("unused")),
+                state=_state_of(element),
                 panel=panel if panel.active else None,
                 **_card_colours(element),
             )
@@ -559,6 +582,7 @@ def from_topology(
             auto=declared not in ("row", "column", "grid"),
             wrap=max(0, int(element.attributes.get("grid") or 0)),
         )
+        framed[element.id] = cluster
         for child in element.children:
             build_into(
                 cluster,
@@ -663,6 +687,11 @@ def from_topology(
                 width=float(width) if isinstance(width, (int, float)) and 0 < width <= 40 else None,
                 **sides,
             )
+            # A wire aimed at a frame ends on the frame's border, when the
+            # other end stands outside it; inside it, the wire keeps to the
+            # card it is seated on.
+            link.target_frame = border_of(target_el, element, framed)
+            link.source_frame = border_of(element, target_el, framed)
             # Which card a frame-aimed wire lands on is only knowable once
             # everything is placed, so remember the candidates for later.
             ends = (drawn_within(element, drawn), drawn_within(target_el, drawn))
@@ -784,6 +813,21 @@ def drawn_within(element: TopologyElement, drawn: dict[str, Node]) -> list[Node]
     frame could seat on.
     """
     return [node for candidate in element.walk() if (node := drawn.get(candidate.id)) is not None]
+
+
+def border_of(
+    end: TopologyElement, other: TopologyElement, framed: dict[str, Cluster]
+) -> Cluster | None:
+    """The drawn frame a wire's end is aimed at, when that end is a titled
+    frame and the wire's other end is not inside it; else None, and the end
+    sits on a card (``seat_toward``). The editor reads the same rule
+    (editor/state.py, ``sourceFrame``/``targetFrame``)."""
+    cluster = framed.get(end.id)
+    if cluster is None or not cluster.label or not end.is_frame:
+        return None
+    if any(inner is other for inner in end.walk()):
+        return None
+    return cluster
 
 
 def _reseat_frame_links(seated: list[tuple[Link, list[Node], list[Node]]]) -> None:

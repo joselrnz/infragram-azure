@@ -617,10 +617,15 @@ def test_azure_zone_caption_clears_its_tab_without_a_dead_gap() -> None:
     )
     scene = Scene(title="t", desc="d", theme=load_theme("azure"), slug="azure-tab", style=style)
     markup = _cluster(subscription, scene, {id(icon): "icon-subscriptions"})
-    expected_x = subscription.x + style.cluster.tab + style.cluster.label_icon_gap
+    # Changed 2026-11-28: the subscription key is narrow (10 of its 16 px),
+    # so the caption moves in by the 3 px of air the key leaves on its right
+    # (frame_style.title_pull); it sat a plain label_icon_gap after the tab,
+    # half again as far from the key as a full glyph's caption.
+    pull = 3
+    expected_x = subscription.x + style.cluster.tab + style.cluster.label_icon_gap - pull
     if f'<text x="{expected_x}" ' not in markup:
         raise AssertionError(
-            f"Azure caption is not {style.cluster.label_icon_gap}px from its tab: {markup}"
+            f"Azure caption is not {style.cluster.label_icon_gap - pull}px from its tab: {markup}"
         )
     if ">Production subscription</text>" not in markup:
         raise AssertionError(f"Azure caption did not preserve title case: {markup}")

@@ -10144,7 +10144,7 @@ def draw(entry: Item) -> str:
     drawing = Drawing(f"iso-{entry.id}")
     recipe = RECIPES.get(entry.recipe)
     if recipe is None:
-        # a recipe added with `infragram recipe:add` has its 3D builder only;
+        # a recipe added with `infragram-azure recipe:add` has its 3D builder only;
         # the flat kit draws a generic stand-in for it
         _generic(drawing, FAMILIES[entry.family], entry.recipe)
     else:

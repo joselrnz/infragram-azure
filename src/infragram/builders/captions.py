@@ -23,15 +23,19 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol, TypeVar, cast
 
+from . import metrics
+
 __all__ = [
     "CAPTION_SIZE",
     "CAPTION_WEIGHT",
+    "HALO",
     "Box",
     "Placer",
     "Spot",
     "along",
     "caption_width",
     "chip",
+    "ground_at",
     "simple_corners",
     "tidy",
 ]
@@ -68,9 +72,27 @@ SHORT_RATIOS = (0.5, 0.3, 0.7)
 LINE_RATIOS = (0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.15, 0.85, 0.1, 0.9)
 #: How far a caption on its own wire keeps off a card.
 LINE_CLEARANCE = 4
+#: Where along each straight run of its wire a caption is tried, when none
+#: of the spots about the wire's middle is clear, and how far off the run
+#: its chip may stand (the runtime's LEG_FRACTIONS and LEG_GAPS).
+LEG_FRACTIONS = (0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92)
+LEG_GAPS = (6.0, 10.0, 3.0)
+#: The finer look along every run before a wire is let through the chip:
+#: this many px a step, and these gaps off the run (the runtime's
+#: SCAN_STEP and SCAN_GAPS).
+SCAN_STEP = 4
+SCAN_GAPS = (2.0, 6.0, 10.0)
+#: How far the other wires keep off a caption's chip where they can: a wire
+#: running along the chip nearer than its own reads as the caption's wire
+#: (the runtime's WIRE_KEEP).
+WIRE_KEEP = 8.0
 #: The farthest a caption's chip may stand from its own wire and still name
 #: it; the checker holds every picture to the same number (CAPTION_REACH).
 REACH = 12
+#: In the first pass every other wire keeps this much farther off the chip
+#: than its own wire is, so the caption names its own and no other
+#: (render-metrics.json caption.own_margin; the runtime's keptBox).
+OWN_MARGIN = float(metrics.spec()["caption"]["own_margin"])
 
 
 class _Point(Protocol):
@@ -176,10 +198,18 @@ def simple_corners(
     return [start, make(start.x, middle), make(end.x, middle), end]
 
 
+#: A caption is plain text with a halo of the paper round its letters, so a
+#: line passing behind it never runs through a letter: this wide, in px. A
+#: bordered chip round each of twenty captions read as clutter.
+HALO = 5
+
+
 def chip(theme) -> tuple[str, str, str]:
-    """The caption's chip, ink and edge: the editor's card, canvas text and
-    border on a light canvas -- a white chip, near-black type, a thin grey
-    line -- its paper, ink and a faint ink line on a dark one."""
+    """The caption's halo, ink and edge: the editor's card and canvas text
+    on a light canvas -- white round near-black type -- its paper and ink on
+    a dark one. The edge (a thin grey line, a faint ink line on dark) is what
+    a boxed caption was outlined in; a caption draws none now, and the box it
+    is placed and checked by is left unpainted."""
     if getattr(theme, "dark", False):
         from .ink import rgba
 
@@ -188,6 +218,26 @@ def chip(theme) -> tuple[str, str, str]:
 
     tokens = canvas_tokens("light")
     return tokens["--card-bg"], tokens["--text-canvas"], tokens["--border-color"]
+
+
+def ground_at(
+    x: float, y: float, frames: list[tuple[float, float, float, float, str]], halo: str
+) -> str:
+    """The halo for a caption whose chip is centred at ``x``, ``y``: the
+    ground of the smallest tinted frame round that point, ``halo`` (the
+    paper's) where none is. ``frames`` are ``(x, y, width, height, ground)``
+    for the frames that are filled. A halo of the paper on a tinted subnet
+    drew a white box round every letter there -- a black one on the dark
+    canvas -- which is the chip the plain caption was meant to drop. The
+    runtime's ``captionGround`` is this, frame for frame."""
+    best: tuple[float, str] | None = None
+    for fx, fy, width, height, ground in frames:
+        if not ground or not (fx <= x <= fx + width and fy <= y <= fy + height):
+            continue
+        area = width * height
+        if best is None or area < best[0]:
+            best = (area, ground)
+    return best[1] if best else halo
 
 
 def crosses(box: tuple[float, float, float, float], points: list[_Point]) -> bool:
@@ -217,9 +267,9 @@ def shares_run(
 ) -> bool:
     """Whether another wire runs along the wire at this point: a level run
     through it for a level point, an upright one for an upright point (the
-    runtime's sharesRun). Wires leaving one side of a card leave from its one
-    point and run together before they part; a caption on that
-    trunk names any of them, so it is placed where its own wire runs alone."""
+    runtime's sharesRun). Wires that run together before they part share a
+    trunk; a caption on that trunk names any of them, so it is placed where
+    its own wire runs alone."""
     x, y, horizontal = point
     for wire in wires:
         if wire is own or [(p.x, p.y) for p in wire] == [(p.x, p.y) for p in own]:
@@ -413,7 +463,9 @@ class Placer:
                 else Spot(x + 10, y + 3, "start", "vertical")
             )
 
-        def on_wire(ratios: tuple[float, ...], clearance: float, near: float | None) -> Spot | None:
+        def on_wire(
+            ratios: tuple[float, ...], clearance: float, near: float | None, strict: bool = False
+        ) -> Spot | None:
             for ratio in ratios:
                 spot = beside(ratio)
                 x, y, blocked = self.clear_of_nodes(
@@ -421,7 +473,11 @@ class Placer:
                 )
                 if not blocked and (
                     near is None
-                    or (math.hypot(x - spot.x, y - spot.y) <= near and named(x, y, spot.side))
+                    or (
+                        math.hypot(x - spot.x, y - spot.y) <= near
+                        and named(x, y, spot.side)
+                        and not (strict and on_a_wire(x, y, spot.side))
+                    )
                 ):
                     return Spot(x, y, spot.anchor, spot.side)
             return None
@@ -433,36 +489,76 @@ class Placer:
         def onto(x: float, y: float, spot: Spot, left: bool = False) -> bool:
             # nudged toward its wire until the chip comes within 2 px of it:
             # the wire runs 12 px below a level caption's anchor, 10 px left
-            # of a vertical one's -- or, for a chip on its left, 2 px right of
-            # the chip's right edge as asked (the runtime's ontoWire)
+            # of a vertical one's -- or, for a chip on its other side (left of
+            # a vertical wire, below a level one), past where it was asked,
+            # toward the wire (the runtime's ontoWire)
             if spot.side == "horizontal":
-                return y + tall / 2 - 4 > spot.y + 10
+                return y < spot.y if left else y + tall / 2 - 4 > spot.y + 10
             if left:
                 return x > spot.x
             return x - 4 < spot.x - 8
 
         def left_of(spot: Spot) -> Spot:
-            # the same chip on the wire's other side: its right edge 6 px left
-            # of the wire, as its left edge is 6 px right of it on the right
+            # the same chip on the wire's other side: left of a vertical wire,
+            # its right edge 6 px left of it, as its left edge is 6 px right of
+            # it on the right; below a level wire, its top 8 px under it, as
+            # its bottom is 8 px over it above
+            if spot.side == "horizontal":
+                return Spot(spot.x, spot.y + 24 + tall / 2, spot.anchor, spot.side)
             return Spot(spot.x - 12 - width - lead, spot.y, spot.anchor, spot.side)
 
+        own = [(p.x, p.y) for p in corners]
+        others = [wire for wire in self.wires if [(p.x, p.y) for p in wire] != own]
+        # How far the other wires are kept off the chip: WIRE_KEEP on the
+        # first pass, none on the second (the runtime's captionKeep)
+        keep = [0.0]
+        # whether the first pass's own-wire margin applies (the runtime's captionOwn)
+        own_pass = [False]
+
+        def own_reach(box: tuple[float, float, float, float]) -> float:
+            # how far the chip stands off its own wire
+            left, top, right, bottom = box[0], box[1], box[0] + box[2], box[1] + box[3]
+            return min(
+                math.hypot(
+                    max(left - max(a.x, b.x), 0.0, min(a.x, b.x) - right),
+                    max(top - max(a.y, b.y), 0.0, min(a.y, b.y) - bottom),
+                )
+                for a, b in zip(corners, corners[1:], strict=False)
+            )
+
+        def through_others(box: tuple[float, float, float, float]) -> bool:
+            # another wire through the chip, or along it closer than ``keep``
+            # -- and, in the first pass, no nearer than its own wire by
+            # OWN_MARGIN, so the caption names its own wire and no other
+            k = keep[0]
+            if k and own_pass[0] and len(corners) > 1:
+                k = max(k, own_reach(box) + OWN_MARGIN)
+            wide = (box[0] - k, box[1] - k, box[2] + 2 * k, box[3] + 2 * k)
+            return any(crosses(wide, wire) for wire in others)
+
         def on_a_wire(x: float, y: float, side: str) -> bool:
-            # a numbered chip is kept off every drawn line; a plain one keeps
-            # to its placement as before
-            if not lead:
-                return False
+            # a chip another wire runs through reads as that wire's, or as
+            # the two wires' meeting: every chip keeps off the other wires,
+            # and a numbered one off its own at a bend too (the runtime's
+            # chipCrossesWire). One another wire runs along, nearer than its
+            # own, reads as that wire's caption: the first pass keeps the
+            # other wires WIRE_KEEP off the chip.
             left = x - 4 if side == "vertical" else x - width / 2 - lead
             box = (left, y - tall / 2 - 4, width + lead, tall)
-            return any(crosses(box, wire) for wire in self.wires)
+            if through_others(box):
+                return True
+            return bool(lead) and any(crosses(box, wire) for wire in self.wires)
 
-        def beside_wire(ratios: tuple[float, ...], clearance: float) -> Spot | None:
+        def beside_wire(
+            ratios: tuple[float, ...], clearance: float, strict: bool = True
+        ) -> Spot | None:
+            # ``strict``: off every other wire; else only a numbered chip is
             for ratio in ratios:
                 right = beside(ratio)
-                # a numbered chip with no clear spot right of a vertical wire
-                # tries its left (the runtime's besideOnWire)
-                sides = [(right, False)]
-                if lead and right.side == "vertical":
-                    sides.append((left_of(right), True))
+                # a chip with no clear spot right of a vertical wire, or above
+                # a level one -- another wire there, or a card -- tries the
+                # wire's other side (the runtime's besideOnWire)
+                sides = [(right, False), (left_of(right), True)]
                 for spot, left in sides:
                     x, y, blocked = self.clear_of_nodes(
                         width, spot.x, spot.y, spot.side, clearance, lead, tall
@@ -473,7 +569,7 @@ class Placer:
                         and away(x, y, spot) <= BESIDE
                         and named(x, y, spot.side)
                         and not onto(x, y, spot, left)
-                        and not on_a_wire(x, y, spot.side)
+                        and not ((strict or lead) and on_a_wire(x, y, spot.side))
                     ):
                         return Spot(x, y, spot.anchor, spot.side)
             return None
@@ -484,8 +580,6 @@ class Placer:
             # cards, the borders and the captions before it, off every other
             # wire and off a run it shares (the runtime's onOwnWire). Read as
             # the wire's own; a caption pushed off it reads as no wire's.
-            own = [(p.x, p.y) for p in corners]
-            others = [wire for wire in self.wires if [(p.x, p.y) for p in wire] != own]
             # points along the wire, then the middle of each of its legs: a
             # short level leg between stacked cards has room where the long
             # run up a frame's edge has none
@@ -509,7 +603,7 @@ class Placer:
                     or not box[1] + 2 < y < box[1] + box[3] - 2
                 ):
                     continue
-                if any(crosses(box, wire) for wire in others):
+                if through_others(box):
                     continue
                 return Spot(nx, ny, spot.anchor, spot.side)
             return None
@@ -520,8 +614,6 @@ class Placer:
             # -- the nearest such spot, so long as it names the wire (the
             # runtime's nearOwnWireSpot). Nudged spots are not taken: each is
             # where it was asked for or not at all.
-            own = [(p.x, p.y) for p in corners]
-            others = [wire for wire in self.wires if [(p.x, p.y) for p in wire] != own]
             points = [along(corners, ratio) for ratio in LINE_RATIOS] + [
                 ((a.x + b.x) / 2, (a.y + b.y) / 2, abs(b.x - a.x) >= abs(b.y - a.y))
                 for a, b in zip(corners, corners[1:], strict=False)
@@ -548,7 +640,7 @@ class Placer:
                         if blocked or math.hypot(nx - ax, ny - ay) > 0.5:
                             continue
                         box = (nx - width / 2 - lead, ny - tall / 2 - 4, width + lead, tall)
-                        if any(crosses(box, wire) for wire in others):
+                        if through_others(box):
                             continue
                         if named(nx, ny, "horizontal"):
                             return Spot(nx, ny, "middle", "horizontal")
@@ -565,52 +657,220 @@ class Placer:
         )
         trunk = len(alone) < len(RATIOS) and bool(alone)
         mid_alone = not trunk or not shares_run(along(corners, 0.5), corners, self.wires)
-        if (
-            mid_alone
-            and not first_blocked
-            and drift(first_x, first_y) <= NEAR
-            and away(first_x, first_y, automatic) <= BESIDE
-            and named(first_x, first_y, automatic.side)
-            and not onto(first_x, first_y, automatic)
-            and not on_a_wire(first_x, first_y, automatic.side)
-        ):
-            return settled
-        if trunk:
-            for clearance in (PORT_CLEARANCE, 8, 4):
-                spot = beside_wire(alone, clearance)
+
+        def nearer(strict: bool) -> Spot | None:
+            # The nearer fallbacks: each holds only while the chip still names
+            # its wire and, ``strict``, no other wire runs through it.
+            first_named = named(first_x, first_y, automatic.side) and not (
+                strict and on_a_wire(first_x, first_y, automatic.side)
+            )
+            if not first_blocked and drift(first_x, first_y) <= NEAR and first_named:
+                return settled
+            spot = on_wire(RATIOS, PORT_CLEARANCE, NEAR, strict)
+            if spot is not None:
+                return spot
+            if not first_blocked and drift(first_x, first_y) <= DRIFT and first_named:
+                return settled
+            for clearance in (8, 4):
+                x, y, blocked = self.clear_of_nodes(
+                    width, automatic.x, automatic.y, automatic.side, clearance, lead, tall
+                )
+                if (
+                    not blocked
+                    and drift(x, y) <= DRIFT
+                    and named(x, y, automatic.side)
+                    and not (strict and on_a_wire(x, y, automatic.side))
+                ):
+                    return Spot(x, y, automatic.anchor, automatic.side)
+            for clearance in (8, 4):
+                spot = on_wire(SHORT_RATIOS, clearance, NEAR, strict)
                 if spot is not None:
                     return spot
-        # A caption beside its wire before one pushed off it: along the whole
-        # wire with full port room, then its middle with less (the runtime's
-        # ``besideOnWire``). 11 px captions pushed more of them off than 9 px
-        # ones did, and 16 to 24 px off reads as another wire's.
-        for ratios, clearance in ((RATIOS, PORT_CLEARANCE), (SHORT_RATIOS, 8), (SHORT_RATIOS, 4)):
-            spot = beside_wire(ratios, clearance)
+            return None
+
+        def beside_runs(clearance: float) -> Spot | None:
+            # Every straight run of the wire, nearest the wire's middle first:
+            # points along it, either side of it, a few gaps off it -- each
+            # spot taken as asked or not at all, clear of what is drawn and
+            # of every other wire (the runtime's besideRuns).
+            lengths = [
+                abs(b.x - a.x) + abs(b.y - a.y) for a, b in zip(corners, corners[1:], strict=False)
+            ]
+            total = sum(lengths)
+            runs = []
+            walked = 0.0
+            for index, length in enumerate(lengths):
+                if length >= 1:
+                    runs.append((abs(walked + length / 2 - total / 2), index))
+                walked += length
+            for _, index in sorted(runs):
+                a, b = corners[index], corners[index + 1]
+                level = abs(a.y - b.y) < 0.01
+                for fraction in LEG_FRACTIONS:
+                    px, py = a.x + (b.x - a.x) * fraction, a.y + (b.y - a.y) * fraction
+                    for gap in LEG_GAPS:
+                        if level:
+                            spots = (
+                                Spot(px, py - gap - tall / 2 + 4, "middle", "horizontal"),
+                                Spot(px, py + gap + tall / 2 + 4, "middle", "horizontal"),
+                            )
+                        else:
+                            spots = (
+                                Spot(px + gap + 4, py + 3, "start", "vertical"),
+                                Spot(px - gap - width - lead + 4, py + 3, "start", "vertical"),
+                            )
+                        for spot in spots:
+                            x, y, blocked = self.clear_of_nodes(
+                                width, spot.x, spot.y, spot.side, clearance, lead, tall
+                            )
+                            if (
+                                not blocked
+                                and abs(x - spot.x) <= 0.5
+                                and abs(y - spot.y) <= 0.5
+                                and named(x, y, spot.side)
+                                and not on_a_wire(x, y, spot.side)
+                            ):
+                                return Spot(x, y, spot.anchor, spot.side)
+            return None
+
+        def scan_runs(clearance: float) -> Spot | None:
+            # The last look before a wire runs through the chip: every
+            # straight run of the wire, nearest the wire's middle first, its
+            # whole length in SCAN_STEP steps out from the run's middle and
+            # the chip's own length past either end, each gap of SCAN_GAPS
+            # off it, either side. beside_runs tries seven points on a run;
+            # between a bundle of wires the one clear stretch is often
+            # between them (the runtime's scanRuns).
+            lengths = [
+                abs(b.x - a.x) + abs(b.y - a.y) for a, b in zip(corners, corners[1:], strict=False)
+            ]
+            total = sum(lengths)
+            runs = []
+            walked = 0.0
+            for index, length in enumerate(lengths):
+                if length >= 1:
+                    runs.append((abs(walked + length / 2 - total / 2), index))
+                walked += length
+            for _, index in sorted(runs):
+                a, b = corners[index], corners[index + 1]
+                level = abs(a.y - b.y) < 0.01
+                if level:
+                    low, high = min(a.x, b.x), max(a.x, b.x)
+                    reach = width / 2 + lead
+                else:
+                    low, high = min(a.y, b.y), max(a.y, b.y)
+                    reach = tall / 2
+                middle = (low + high) / 2
+                steps = int((high - low) / 2 + reach) // SCAN_STEP
+                offsets = [0.0]
+                for n in range(1, steps + 1):
+                    offsets += [-n * SCAN_STEP, n * SCAN_STEP]
+                for offset in offsets:
+                    for gap in SCAN_GAPS:
+                        if level:
+                            px, py = middle + offset, a.y
+                            spots = (
+                                Spot(
+                                    px + lead / 2, py - gap - tall / 2 + 4, "middle", "horizontal"
+                                ),
+                                Spot(
+                                    px + lead / 2, py + gap + tall / 2 + 4, "middle", "horizontal"
+                                ),
+                            )
+                        else:
+                            px, py = a.x, middle + offset
+                            spots = (
+                                Spot(px + gap + 4, py + 3, "start", "vertical"),
+                                Spot(px - gap - width - lead + 4, py + 3, "start", "vertical"),
+                            )
+                        for spot in spots:
+                            x, y, blocked = self.clear_of_nodes(
+                                width, spot.x, spot.y, spot.side, clearance, lead, tall
+                            )
+                            if (
+                                not blocked
+                                and abs(x - spot.x) <= 0.5
+                                and abs(y - spot.y) <= 0.5
+                                and named(x, y, spot.side)
+                                and not on_a_wire(x, y, spot.side)
+                            ):
+                                return Spot(x, y, spot.anchor, spot.side)
+            return None
+
+        def strict_pass() -> Spot | None:
+            # Every spot that keeps off the other wires, in order.
+            if (
+                mid_alone
+                and not first_blocked
+                and drift(first_x, first_y) <= NEAR
+                and away(first_x, first_y, automatic) <= BESIDE
+                and named(first_x, first_y, automatic.side)
+                and not onto(first_x, first_y, automatic)
+                and not on_a_wire(first_x, first_y, automatic.side)
+            ):
+                return settled
+            if trunk:
+                for clearance in (PORT_CLEARANCE, 8, 4):
+                    spot = beside_wire(alone, clearance)
+                    if spot is not None:
+                        return spot
+            # A caption beside its wire before one pushed off it: along the whole
+            # wire with full port room, then its middle with less (the runtime's
+            # ``besideOnWire``). 11 px captions pushed more of them off than 9 px
+            # ones did, and 16 to 24 px off reads as another wire's.
+            for ratios, clearance in (
+                (RATIOS, PORT_CLEARANCE),
+                (SHORT_RATIOS, 8),
+                (SHORT_RATIOS, 4),
+            ):
+                spot = beside_wire(ratios, clearance)
+                if spot is not None:
+                    return spot
+            spot = nearer(strict=True)
             if spot is not None:
                 return spot
-        first_named = named(first_x, first_y, automatic.side)
-        if not first_blocked and drift(first_x, first_y) <= NEAR and first_named:
-            return settled
-        spot = on_wire(RATIOS, PORT_CLEARANCE, NEAR)
+            # Only a spot far off the wire is left: beside it, clear of what
+            # is drawn alone, wins -- a numbered caption's 24 px chip on a 28
+            # px hop between stacked glyphs has no room for port clearance,
+            # and settled a hundred pixels away on the frame's edge. Every
+            # straight run of the wire is tried, either side and a few gaps
+            # off, then every point along it with less room, before the chip
+            # goes on the wire itself, then every run again, finer.
+            return (
+                beside_runs(8)
+                or beside_runs(4)
+                or beside_wire(SHORT_RATIOS, 0)
+                or beside_wire(LINE_RATIOS, 4)
+                or beside_wire(LINE_RATIOS, 0)
+                or beside_runs(0)
+                or on_line()
+                or near_line()
+                or scan_runs(4)
+                or scan_runs(0)
+            )
+
+        # First with the other wires kept WIRE_KEEP off the chip, then with
+        # them only kept out of it.
+        # First with the other wires kept off the chip farther than its own
+        # wire is (OWN_MARGIN), then WIRE_KEEP off it, then only out of it.
+        keep[0], own_pass[0] = WIRE_KEEP, True
+        spot = strict_pass()
+        if spot is None:
+            own_pass[0] = False
+            spot = strict_pass()
+        if spot is None:
+            keep[0] = 0.0
+            spot = strict_pass()
         if spot is not None:
             return spot
-        if not first_blocked and drift(first_x, first_y) <= DRIFT and first_named:
-            return settled
-        for clearance in (8, 4):
-            x, y, blocked = self.clear_of_nodes(
-                width, automatic.x, automatic.y, automatic.side, clearance, lead, tall
-            )
-            if not blocked and drift(x, y) <= DRIFT and named(x, y, automatic.side):
-                return Spot(x, y, automatic.anchor, automatic.side)
-        for clearance in (8, 4):
-            spot = on_wire(SHORT_RATIOS, clearance, NEAR)
+        # No spot keeps off the other wires: the spots beside the wire and
+        # the nearer ones again, a wire through them or not, before one far
+        # from the wire (the checker names the wire through it).
+        for ratios, clearance in ((RATIOS, PORT_CLEARANCE), (SHORT_RATIOS, 8), (SHORT_RATIOS, 4)):
+            spot = beside_wire(ratios, clearance, strict=False)
             if spot is not None:
                 return spot
-        # Only a spot far off the wire is left: beside it, clear of what is
-        # drawn alone, wins -- a numbered caption's 24 px chip on a 28 px hop
-        # between stacked glyphs has no room for port clearance, and settled
-        # a hundred pixels away on the frame's edge.
-        spot = beside_wire(SHORT_RATIOS, 0) or on_line() or near_line()
+        spot = nearer(strict=False) or beside_wire(SHORT_RATIOS, 0, strict=False)
         if spot is not None:
             return spot
         if not first_blocked:

@@ -512,7 +512,12 @@
                       "detail": "App Service · no secrets in config",
                       "icon": "managed-identities",
                       "collection": "azure",
-                      "category": "identity"
+                      "category": "identity",
+                      "editor_edge_styles": {
+                        "key-vault": {
+                          "target_port": "top"
+                        }
+                      }
                     },
                     "children": [],
                     "connections": [

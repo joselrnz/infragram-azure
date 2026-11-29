@@ -12,8 +12,17 @@
     document.querySelectorAll('[data-png-scale-choice]').forEach(choice => {
       choice.setAttribute('aria-pressed', String(Number(choice.dataset.pngScaleChoice) === (state.canvas.pngScale || 2)));
     });
-    const qualityLabel = document.querySelector('[data-png-quality-label]');
-    if (qualityLabel) qualityLabel.textContent = ['Standard', 'Sharp', 'High', 'Maximum'][(state.canvas.pngScale || 2) - 1];
+    // The download menu's picture options (29-downloads): what is pressed is
+    // what a download gets, the document's own look when none was chosen.
+    const exportDisplay = state.canvas.exportDisplay || (state.canvas.displayMode === 'icon' ? 'icon' : 'card');
+    document.querySelectorAll('[data-export-theme-choice]').forEach(choice => {
+      choice.setAttribute('aria-pressed', String(choice.dataset.exportThemeChoice === (state.canvas.exportTheme || 'light')));
+    });
+    document.querySelectorAll('[data-export-display-choice]').forEach(choice => {
+      choice.setAttribute('aria-pressed', String(choice.dataset.exportDisplayChoice === exportDisplay));
+    });
+    const exportSize = document.querySelector('[data-export-size]');
+    if (exportSize) exportSize.value = state.canvas.exportSize || 'fit';
     updateLegend();
     document.querySelectorAll('[data-legend-setting]').forEach(control => {
       const enabled = Boolean(legendEnabled(control.dataset.legendSetting));
@@ -236,7 +245,7 @@
         arrow: () => edgeArrow(item),
         corners: () => edgeCorners(item),
         stroke: () => edgeThemeStroke(item) || canvasPalette().wire,
-        width: () => String(Number(item.style?.width) || item.width || 1.4),
+        width: () => String(Number(item.style?.width) || item.width || WIRE_WIDTH),
       };
       const value = !edgeSelected ? '' : (readers[key] || readers.kind)();
       // Only a drop-down keeps a list of options. Asked what kind it is, a

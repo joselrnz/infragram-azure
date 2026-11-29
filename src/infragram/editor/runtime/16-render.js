@@ -78,16 +78,27 @@
     // Routing may move a wire's ends to other sides of its cards; settle
     // every route first so terminals, markup and captions agree on them.
     edges.forEach(item => connectorPath(item));
-    const terminals = edges.flatMap(item => [
-      [item.edge.id, item.sourceSeat || item.sourcePoint],
-      [item.edge.id, item.targetSeat || item.targetPoint],
-    ])
-      .map(([id, point]) => `<circle data-edge-terminal data-edge-id="${escapeText(id)}" cx="${point.x}" cy="${point.y}" r="3" fill="${colors.handle}" stroke="${colors.accent}" stroke-width="1.5" pointer-events="none"/>`)
-      .join('');
-    // The routes as they are drawn -- the settled wires routed again from the
-    // sides they moved to -- then the wires on one line drawn apart.
+    // The sides every wire settled on, each wire given its own point there
+    // again; then the routes as they are drawn -- the settled wires routed
+    // again from the sides and points they moved to -- then the wires on one
+    // line drawn apart (render.py _route_all).
+    fanPorts(edges);
     edges.forEach(item => connectorPath(item));
     spreadLanes(edges);
+    // A wire's ends are marked only while it, or a card it meets, is
+    // selected: a dot at every end sat on every arrowhead, and on a dark
+    // canvas read as part of the drawing. The circles stay in the canvas,
+    // hidden, so a drag moves them with the wire as before.
+    const shownEnds = item => (selectedEdgeIds.has(item.edge.id)
+      || (selected?.type === 'edge' && selected.id === item.edge.id)
+      || selectedNodeIds.has(item.edge.source) || selectedNodeIds.has(item.edge.target)
+      || (selected?.type === 'node' && (selected.id === item.edge.source || selected.id === item.edge.target)));
+    const terminals = edges.flatMap(item => [
+      [item.edge.id, item.sourceSeat || item.sourcePoint, shownEnds(item)],
+      [item.edge.id, item.targetSeat || item.targetPoint, shownEnds(item)],
+    ])
+      .map(([id, point, shown]) => `<circle data-edge-terminal data-edge-id="${escapeText(id)}" cx="${point.x}" cy="${point.y}" r="3" fill="${colors.handle}" stroke="${colors.accent}" stroke-width="1.5" pointer-events="none"${shown ? '' : ' visibility="hidden"'}/>`)
+      .join('');
     // A selected connector shows a handle at each end: drag one onto another card to reconnect.
     const chosenEdge = selected?.type === 'edge' && !connection && selectedEdgeIds.size <= 1
       ? edges.find(item => item.edge.id === selected.id) : null;

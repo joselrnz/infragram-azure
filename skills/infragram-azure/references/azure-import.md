@@ -1,6 +1,6 @@
 # Drawing a live Azure subscription
 
-`infragram export:azure` reads what is deployed and draws it. It holds no
+`infragram-azure export:azure` reads what is deployed and draws it. It holds no
 credential of its own: every call goes through the Azure CLI, so whatever
 `az login` established (a user, a service principal, a managed identity) is
 what reads the estate, with that identity's permissions. The read is one
@@ -8,17 +8,17 @@ paged Azure Resource Graph query over `az rest`, so no CLI extension and no
 Python package beyond this one is needed.
 
 ```text
-az login                                        # once; --tenant <id> for another tenant
-infragram export:azure --list-subscriptions     # what az can see; * marks the current one
-infragram export:azure                          # current subscription, network view, icons
-infragram export:azure -s "Production" -s "Connectivity" --view both --formats template,html,svg,png
-infragram export:azure --all-subscriptions -g "rg-hub-*" -g "rg-prod-*"
-infragram export:azure -m "mg-platform"         # every enabled subscription under a management group
+az login                                              # once; --tenant <id> for another tenant
+infragram-azure export:azure --list-subscriptions     # what az can see; * marks the current one
+infragram-azure export:azure                          # current subscription, network view, icons
+infragram-azure export:azure -s "Production" -s "Connectivity" --grouping both --formats template,html,svg,png
+infragram-azure export:azure --all-subscriptions -g "rg-hub-*" -g "rg-prod-*"
+infragram-azure export:azure -m "mg-platform"         # every enabled subscription under a management group
 ```
 
 ## Two views of one read
 
-| `--view` | Frames | Where a resource lands |
+| `--grouping` | Frames | Where a resource lands |
 |---|---|---|
 | `network` (default) | tenant → subscription → resource group → VNet → subnet | in the subnet it has an address in, else in its resource group |
 | `groups` | tenant → subscription → resource group | in its resource group, as ARM files it |
@@ -220,7 +220,7 @@ subscription's inventory, not like a public file.
 done on it:
 
 ```text
-infragram export:azure --refresh azure-production-network.infragram.json \
+infragram-azure export:azure --refresh azure-production-network.infragram.json \
   --since estate.json --snapshot-out estate-2.json
 ```
 
@@ -247,7 +247,7 @@ infragram export:azure --refresh azure-production-network.infragram.json \
 - **The same subscriptions are read.** With no subscription named, those in
   the `--since` snapshot are read again. `--from-snapshot` replays a newer
   snapshot instead of calling Azure.
-- **One diagram per refresh.** Give the earlier diagram's `--view` (network or
+- **One diagram per refresh.** Give the earlier diagram's `--grouping` (network or
   groups), not `both`. The new files keep its name. A file edited since it
   was written is refused unless `--force` is given, or use another
   `--output-dir`.

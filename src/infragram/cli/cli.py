@@ -44,7 +44,7 @@ def build_parser() -> argparse.ArgumentParser:
     if not checkout:
         description = description.split(" The maintainer commands")[0]
     parser = argparse.ArgumentParser(
-        prog="infragram",
+        prog="infragram-azure",
         description=description,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

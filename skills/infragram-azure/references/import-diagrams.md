@@ -1,6 +1,6 @@
 # Importing diagrams from other tools
 
-`infragram import:diagram <file>` reads a diagram someone drew in another
+`infragram-azure import:diagram <file>` reads a diagram someone drew in another
 tool and writes it as an infragram diagram file (`<slug>.py`, the `with
 Diagram` form) beside a report (`<slug>.import.md`), then composes and
 exports it like any other (`--formats`, `--verify`, `--output-dir`, `--force`).

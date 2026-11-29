@@ -1,4 +1,4 @@
-"""``infragram schema``: the JSON Schema of an ``.infragram.json`` document,
+"""``infragram-azure schema``: the JSON Schema of an ``.infragram.json`` document,
 for an editor's completion and checking (see projects/schema.py)."""
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ def main(argv: list[str] | None = None) -> int:
     from ...projects.schema import schema_path, schema_text
 
     parser = argparse.ArgumentParser(
-        prog="infragram schema",
+        prog="infragram-azure schema",
         description="Print the JSON Schema of an .infragram.json document. Point an editor at it "
         '(VS Code: a "$schema" key in the document, or the json.schemas setting) '
         "for completion and checking while you write one by hand.",

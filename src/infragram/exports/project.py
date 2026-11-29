@@ -26,6 +26,7 @@ from . import written
 from .browser import (
     EXPORT_ROUTINGS,
     EXPORT_THEMES,
+    PNG_CONTENT_MARGIN,
     browser_missing,
     playwright_png_renderer,
     playwright_static_png_renderer,
@@ -33,7 +34,7 @@ from .browser import (
     playwright_svg_to_png,
 )
 from .errors import ExportError
-from .framing import frame_size, frame_svg
+from .framing import MIN_TEXT_PX, frame_size, frame_svg, framed_text_px
 from .palette import dark as dark_theme
 from .render import (
     EXPORT_LIBRARIES,
@@ -122,6 +123,36 @@ def _accepts_display(renderer: Callable[..., None]) -> bool:
     )
 
 
+#: How far a fit drawing by the static renderer stands from its picture's
+#: edges at the least (builders/scene.py ``Canvas.margin_x``).
+_STATIC_INSET = 32
+
+
+def _small_text_note(project: CloudProject, svg: str, size: str, inset: float) -> str | None:
+    """What to say when the smallest text of ``svg`` comes out under
+    :data:`~.framing.MIN_TEXT_PX` on the canvas ``size`` names: how small,
+    and how to draw one part of the diagram on its own (``--view``), with a
+    few of its frames to name; None when the text reads."""
+    px = framed_text_px(svg, size, inset=inset)
+    if px is None or px >= MIN_TEXT_PX:
+        return None
+    from ..projects.views import frames_of
+
+    frames = frames_of(project)
+    # the shallowest level that splits the diagram into parts
+    level = next(
+        (d for d in sorted({d for d, _ in frames}) if sum(d == e for e, _ in frames) > 1), None
+    )
+    names = [frame.id for depth, frame in frames if level is None or depth == level][:3]
+    width, height, _ = frame_size(size) or (0, 0, 0)
+    hint = f" (this diagram's frames include {', '.join(names)})" if names else ""
+    return (
+        f"{size}: the smallest text comes out about {px:.1f} px high on the {width}x{height} "
+        f"canvas, under the {MIN_TEXT_PX:g} px a reader can make out; draw one part on its "
+        f"own with --view <frame>{hint}, or keep --size fit"
+    )
+
+
 def _check_renderer(renderer: Callable[..., None], display: str | None) -> None:
     """Refuse, before anything is written, a renderer that cannot draw ``display``.
 
@@ -200,8 +231,10 @@ def export_project(
     result carries a note saying so.
 
     ``size`` places the SVG and PNG on the canvas a size preset names
-    (``slide-16x9``, ``social-og`` ...), the drawing centred and scaled to fit
-    (:mod:`.framing`); ``fit``, the default, crops them to the drawing.
+    (``slide-16x9``, ``social-og`` ...), the drawing centred and filling it
+    up to the preset's margin (:mod:`.framing`), with a note when its
+    smallest text comes out under :data:`~.framing.MIN_TEXT_PX` there;
+    ``fit``, the default, crops them to the drawing.
     ``renderer="static"`` draws them with the static renderer on purpose,
     with no browser for the SVG and no note, where ``editor`` (the default)
     falls back to it only when the runtime cannot. ``routing="direct"`` draws
@@ -396,27 +429,42 @@ def export_project(
                 )
 
             def draw_svg(look: str | None, output: Path) -> None:
+                # The margin the picture's crop left round the drawing, which
+                # a size preset takes off so that only its own margin shows:
+                # the editor's capture crops at PNG_CONTENT_MARGIN, and the
+                # static renderer keeps a fit drawing at least _STATIC_INSET
+                # clear of its edges. A renderer passed in is the caller's,
+                # and a document drawn on a fixed size has its own margins:
+                # nothing is cut from either.
+                inset: float = 0
                 if renderer == "static":
                     static_svg(look, output)
+                    inset = _STATIC_INSET
                 else:
                     page, _ = page_for(look)
                     try:
                         _call_renderer(render_svg, page, output, display=look)
+                        inset = PNG_CONTENT_MARGIN if svg_renderer is None else 0
                     except ExportError as error:
                         # No browser, or the page had no runtime: the static
                         # render is the honest fallback, and the note says
                         # which layout it shows.
                         static_svg(look, output)
+                        inset = _STATIC_INSET
                         notes.append(
                             f"{output.name} was drawn by the static renderer, not the editor "
                             f"runtime: {error}"
                         )
                 if canvas is not None:
+                    drawn = output.read_text(encoding="utf-8")
+                    if project.presentation.size != "fit":
+                        inset = 0
                     output.write_text(
-                        frame_svg(output.read_text(encoding="utf-8"), size),
-                        encoding="utf-8",
-                        newline="\n",
+                        frame_svg(drawn, size, inset=inset), encoding="utf-8", newline="\n"
                     )
+                    small = _small_text_note(project_for(look), drawn, size, inset)
+                    if small and small not in notes:
+                        notes.append(small)
 
             for name, look in svg_jobs:
                 draw_svg(look, paths[name])

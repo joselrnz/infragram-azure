@@ -25,6 +25,7 @@ import pytest
 
 import infragram.nodes.frames as frames_package
 from infragram.builders.architecture import from_topology, load_icon_set, load_style, load_theme
+from infragram.builders.frame_style import frame_paint
 from infragram.builders.ink import contrast
 from infragram.editor.state import _editor_state
 from infragram.exports import render_project_svg
@@ -98,7 +99,11 @@ def test_the_badge_stands_apart_from_its_tab(group: str, cls: type, reference: s
     assert tabs, f"{group}.{cls.__name__} drew no badge tab"
     tab_paint = tabs[0].lower()
     if style.cluster.tab_fill == "paper":
-        assert tab_paint == theme["paper"].lower(), f"{group}: paper tab painted {tab_paint}"
+        # Changed 2026-11-28: a paper tab is painted the ground it stands on --
+        # a tinted frame's tint over the paper, else the paper -- where it was
+        # always the paper and showed as a light patch on a tinted subnet.
+        ground = frame_paint(style.cluster, theme, cls.KIND).ground or theme["paper"]
+        assert tab_paint == ground.lower(), f"{group}: paper tab painted {tab_paint}"
         colours = _main_colours(reference)
         if colours:
             best = max(contrast(colour, tab_paint) for colour in colours)
@@ -168,15 +173,17 @@ def test_the_tab_seats_inside_the_border(group: str, cls: type, reference: str) 
 
 
 def test_frame_lines_are_one_pixel_unless_the_deck_says_otherwise() -> None:
-    """One weight for every library: no shipped deck publishes a heavier line."""
+    """One weight for every library: no shipped deck publishes a heavier line,
+    and the outermost cloud is no heavier than the VNet inside it: it was the
+    heaviest line in the picture and drew the eye away from what it holds."""
     from infragram.editor.artwork import _boundary_component_style
 
     for provider in ("azure", "kubernetes", "generic"):
         assert load_style(provider).cluster.width_for("network") == 1.0
         assert _boundary_component_style(provider, "network")["strokeWidth"] == 1.0
-    # The house rule keeps one heavier line for an outermost cloud frame.
-    assert load_style("generic").cluster.width_for("cloud") == 1.8
-    assert _boundary_component_style("generic", "cloud")["strokeWidth"] == 1.8
+    assert load_style("generic").cluster.width_for("cloud") == 1.0
+    assert _boundary_component_style("generic", "cloud")["strokeWidth"] == 1.0
+    assert load_style("azure").cluster.width_for("cloud") == 1.0
 
 
 def test_azure_uses_paper_tabs_and_kubernetes_keeps_the_frame() -> None:

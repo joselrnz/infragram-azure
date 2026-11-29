@@ -26,13 +26,14 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import re
 from functools import cache
 from html import escape as html_escape
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
-from ..builders import metrics
+from ..builders import arrowheads, metrics
 from ..paths import skill_assets
 from ..projects import CloudProject
 from ..themes.colour import hex_rgb
@@ -212,6 +213,8 @@ def render_project_drawio(project: CloudProject, *, icons: str = "native") -> st
         origin[own] = (float(cluster.x), float(cluster.y))
         chain[own] = [*chain[parent], own]
         parent_of[id(cluster)] = parent
+        # a wire aimed at a frame is joined to the frame's cell
+        boxes[id(cluster)] = (cluster.x, cluster.y, cluster.width, cluster.height)
         visit(cluster, own)
 
     def panel(item, parent: str) -> None:
@@ -233,6 +236,12 @@ def render_project_drawio(project: CloudProject, *, icons: str = "native") -> st
                 words = "<br>".join(
                     ([f"<b>{html_escape(cell.title)}</b>"] if cell.title else [])
                     + [html_escape(line) for line in cell.lines]
+                    # a meter in draw.io's own text: filled and empty dots
+                    + (
+                        ["&#9679;" * cell.meter[0] + "&#9675;" * (cell.meter[1] - cell.meter[0])]
+                        if cell.meter
+                        else []
+                    )
                 )
                 paint = tones.get(cell.tone)
                 parts.append(
@@ -301,9 +310,13 @@ def render_project_drawio(project: CloudProject, *, icons: str = "native") -> st
 
     for number, link in enumerate(scene.links):
         points = _polyline(R._path_for(link, scene))
-        if len(points) < 2 or id(link.source) not in ids or id(link.target) not in ids:
+        # the frame a wire is aimed at, where it meets the frame's border
+        drawn_source, drawn_target = R._ends(link)
+        source = link.source_frame if drawn_source is not link.source else link.source
+        target = link.target_frame if drawn_target is not link.target else link.target
+        if len(points) < 2 or id(source) not in ids or id(target) not in ids:
             continue
-        a, b = chain[parent_of[id(link.source)]], chain[parent_of[id(link.target)]]
+        a, b = chain[parent_of[id(source)]], chain[parent_of[id(target)]]
         common = "1"
         for x, y in zip(a, b, strict=False):
             if x != y:
@@ -320,23 +333,37 @@ def render_project_drawio(project: CloudProject, *, icons: str = "native") -> st
                 round(min(1, max(0, (point[1] - y) / h)), 4),
             )
 
-        ex, ey = pin(boxes[id(link.source)], points[0])
-        nx, ny = pin(boxes[id(link.target)], points[-1])
+        ex, ey = pin(boxes[id(source)], points[0])
+        nx, ny = pin(boxes[id(target)], points[-1])
         ls = style.link(link.kind)
         paint = link.stroke or ls.color or scene.theme[ls.role]
         start_head, end_head = R._heads(link, scene)
+        stroke = link.width or ls.width
+        # draw.io carries what it can of the picture: the bend (an edge's
+        # arcSize is the bend's diameter), the crossing mark (a jump goes on the
+        # edge drawn later, as the picture's gap does), and the head's length
+        bend = metrics.corner_radius(link.corners)
+        head = arrowheads.head(link.arrow).length
+        router = metrics.load().router
+        jump = {
+            "bridge": f"jumpStyle=arc;jumpSize={router.crossing_radius * 2:g};",
+            "gap": f"jumpStyle=gap;jumpSize={router.crossing_gap * 2 + stroke:g};",
+        }.get(project.presentation.crossings, "jumpStyle=none;")
         edge_style = (
-            "edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;"
-            + (
-                f"jumpStyle=arc;jumpSize={metrics.load().router.crossing_radius * 2:g};"
-                if project.presentation.crossings == "bridge"
-                else "jumpStyle=none;"
-            )
-            + f"strokeColor={paint};strokeWidth={(link.width or ls.width):g};fontSize=11;"
+            f"edgeStyle=orthogonalEdgeStyle;rounded={1 if bend > 0 else 0};"
+            + (f"arcSize={bend * 2:g};" if bend > 0 else "")
+            + "html=1;jettySize=auto;orthogonalLoop=1;"
+            + jump
+            + f"strokeColor={paint};strokeWidth={stroke:g};fontSize=11;"
             f"exitX={ex:g};exitY={ey:g};exitDx=0;exitDy=0;entryX={nx:g};entryY={ny:g};entryDx=0;entryDy=0;"
-            + (f"dashed=1;dashPattern={ls.dash.replace(',', ' ')};" if ls.dash else "")
-            + ("endArrow=block;endFill=1;" if end_head else "endArrow=none;")
-            + ("startArrow=block;startFill=1;" if start_head else "startArrow=none;")
+            # fixDash: the pattern in pixels, as the picture draws it, not in stroke widths
+            + (f"dashed=1;fixDash=1;dashPattern={ls.dash.replace(',', ' ')};" if ls.dash else "")
+            + (f"endArrow=block;endFill=1;endSize={head:g};" if end_head else "endArrow=none;")
+            + (
+                f"startArrow=block;startFill=1;startSize={head:g};"
+                if start_head
+                else "startArrow=none;"
+            )
         )
         inner = "".join(f'<mxPoint x="{x - ox:g}" y="{y - oy:g}"/>' for x, y in points[1:-1])
         geometry = (
@@ -346,9 +373,52 @@ def render_project_drawio(project: CloudProject, *, icons: str = "native") -> st
         )
         cells.append(
             f'<mxCell id="wire-{number + 1}" value={quoteattr(html_escape(link.label or ""))} '
-            f'style="{edge_style}" edge="1" parent="{common}" source="{ids[id(link.source)]}" '
-            f'target="{ids[id(link.target)]}">{geometry}</mxCell>'
+            f'style="{edge_style}" edge="1" parent="{common}" source="{ids[id(source)]}" '
+            f'target="{ids[id(target)]}">{geometry}</mxCell>'
         )
+
+    # The title and description above the drawing, as the picture carries
+    # them (builders/title_block.py): text cells that read back as notes.
+    block = R.scene_title_block(scene)
+    if block is not None:
+        bounds = R.drawn_bounds(scene)
+        width = math.ceil(max(block.width, (bounds[2] - bounds[0]) if bounds else 0))
+        description_top = block.top + len(block.title) * block.title_line + block.desc_gap
+        for cell, role, lines, top, size, line, colour, bold in (
+            (
+                "infragram:title-block",
+                "title",
+                block.title,
+                block.top,
+                block.title_size,
+                block.title_line,
+                scene.theme["ink"],
+                True,
+            ),
+            (
+                "infragram:description",
+                "description",
+                block.description,
+                description_top,
+                block.desc_size,
+                block.desc_line,
+                R._detail_ink(scene.theme),
+                False,
+            ),
+        ):
+            if not lines:
+                continue
+            text_style = (
+                "text;html=0;whiteSpace=wrap;align=left;verticalAlign=top;"
+                f"fontSize={size};fontFamily=Inter;{'fontStyle=1;' if bold else ''}"
+                f"fontColor={colour};strokeColor=none;fillColor=none;spacing=0;"
+            )
+            cells.append(
+                f'<mxCell id="{cell}" value={quoteattr(chr(10).join(lines))} '
+                f'infragram_role="{role}" style="{text_style}" vertex="1" parent="1">'
+                f'<mxGeometry x="{block.x}" y="{top}" width="{width}" '
+                f'height="{len(lines) * line}" as="geometry"/></mxCell>'
+            )
 
     body = "\n    ".join(cells)
     return (

@@ -7,7 +7,7 @@ Three readers fill one :class:`Estate`, in Terraform's own terms:
 - a live estate, read-only, through the provider's CLI (:mod:`.discover`).
 
 :func:`draw` places what it holds into frames with the wires between them,
-and :func:`write_spec` writes that as a diagram file ``infragram compose``
+and :func:`write_spec` writes that as a diagram file ``infragram-azure compose``
 draws, and a person edits. ``references/terraform.md`` section 3 is the
 method.
 """

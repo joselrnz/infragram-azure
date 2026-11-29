@@ -33,3 +33,14 @@ def test_only_installed_libraries_and_generic_patterns_are_advertised() -> None:
     assert find_patterns("MultiAZ") == []
     assert find_patterns("DirectConnectUplink") == []
     assert find_patterns("Blueprint")
+
+
+def test_a_word_finds_its_forms_not_every_word_its_stem_starts() -> None:
+    """A stem is cut short so "balancer" finds "Load Balancers"; it also started
+    every name that begins "open" for "openai", burying the OpenAI classes."""
+    from infragram.catalog.find import find
+
+    assert [hit.name for hit in find("openai")] == ["AzureOpenAI", "BrandOpenAI"]
+    assert not any(hit.library == "databricks" for hit in find("database"))
+    assert "Monitor" in [hit.name for hit in find("monitoring", "azure")]
+    assert "LoadBalancers" in [hit.name for hit in find("load balancer")]

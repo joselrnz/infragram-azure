@@ -34,18 +34,18 @@ Terraform output is a skeleton with explicit variables and omissions to review. 
 
 ```powershell
 uv tool install .
-infragram new --template azure-hub-spoke-landing-zone
-infragram export:project azure-hub-spoke-landing-zone.infragram.json --formats template,html,svg --renderer static
+infragram-azure new --template azure-hub-spoke-landing-zone
+infragram-azure export:project azure-hub-spoke-landing-zone.infragram.json --formats template,html,svg --renderer static
 ```
 
-Open the exported HTML directly from disk to edit it. Add `png` after installing the optional browser dependencies:
+Open the exported HTML directly from disk to edit it. The SVG and PNG carry the diagram's title and description above the drawing (`--no-title` leaves them off; see [export](skills/infragram-azure/references/export.md)). Add `png` after installing the optional browser dependencies:
 
 ```powershell
 uv tool install ".[png]"
 playwright install chromium
 ```
 
-Install one edition per Python environment: the distribution is `infragram-azure`, while the import and command names remain `infragram`. Its plugin name is distinct from the full product's.
+The distribution, the command and the MCP server are all called `infragram-azure`, so this edition installs beside the full product's `infragram` without either replacing the other. The Python import name stays `infragram` in both, so a single Python environment (a virtualenv, not `uv tool` or `pipx`, which give each tool its own) holds one edition at a time.
 
 ## Compose as Python
 
@@ -64,16 +64,16 @@ with Diagram("Azure web service", slug="azure-web-service"):
     users >> Edge("HTTPS :443") >> gateway >> Edge("HTTP :8080") >> app
 ```
 
-`infragram compose diagram.py` exports the file. Use `infragram find aks` to find component classes. [compose.md](skills/infragram-azure/references/compose.md) explains authoring; [patterns.md](skills/infragram-azure/references/patterns.md) covers reusable patterns and batch generation.
+`infragram-azure compose diagram.py` exports the file. Use `infragram-azure find aks` to find component classes. [compose.md](skills/infragram-azure/references/compose.md) explains authoring; [patterns.md](skills/infragram-azure/references/patterns.md) covers reusable patterns and batch generation.
 
 ## Read Azure and Kubernetes
 
 ```powershell
 az login
-infragram export:azure --list-subscriptions
-infragram export:azure -s "Production" -s "Connectivity" --view both --snapshot-out estate.json
-infragram export:azure --from-snapshot estate.json --view network --formats template,html
-infragram discover:kubernetes --context production
+infragram-azure export:azure --list-subscriptions
+infragram-azure export:azure -s "Production" -s "Connectivity" --grouping both --snapshot-out estate.json
+infragram-azure export:azure --from-snapshot estate.json --grouping network --formats template,html
+infragram-azure discover:kubernetes --context production
 ```
 
 `export:azure` uses the Azure CLI's session to read Azure Resource Graph across selected subscriptions. Its network view places resources into their actual subnets; its groups view follows resource groups. It keeps peering endpoints in other subscriptions, tells subnet and NIC security attachments apart, and shows NSG, route-table and NAT gateway badges. Unknown resource types keep a generic icon and are listed in the summary. Snapshots can be replayed without credentials.
@@ -83,13 +83,13 @@ infragram discover:kubernetes --context production
 ## Import, review and export infrastructure
 
 ```powershell
-infragram import:terraform ./infra --no-export
-infragram import:diagram architecture.drawio --formats template,html
-infragram diff before.infragram.json after.infragram.json --report-only
-infragram costs project.infragram.json --csv monthly-costs.csv
-infragram check:policy project.infragram.json --strict
-infragram export:project project.infragram.json --formats terraform,terraform-modules
-infragram check:terraform project.infragram.json
+infragram-azure import:terraform ./infra --no-export
+infragram-azure import:diagram architecture.drawio --formats template,html
+infragram-azure diff before.infragram.json after.infragram.json --report-only
+infragram-azure costs project.infragram.json --csv monthly-costs.csv
+infragram-azure check:policy project.infragram.json --strict
+infragram-azure export:project project.infragram.json --formats terraform,terraform-modules
+infragram-azure check:terraform project.infragram.json
 ```
 
 Configuration, plan and state imports produce editable diagrams and a report. Plan imports show create, update, replace, destroy and drift actions. Policy checks review diagram exposure; Terraform folder scanning uses Checkov or Trivy when installed. A passing diagram check is not a complete security assessment.
@@ -126,7 +126,7 @@ Configuration, plan and state imports produce editable diagrams and a report. Pl
 | `import:mermaid` | import:diagram for Mermaid: a .mmd file, or a Markdown page's mermaid blocks |
 | `discover:azure` | draw a live Azure estate, read-only through the az CLI |
 | `discover:kubernetes` | draw a live Kubernetes cluster, read-only through kubectl |
-| `mcp` | serve these commands to an MCP client over stdio (the plugin's MCP server) |
+| `mcp` | serve these commands to an MCP client over stdio, or over HTTP with --http (the plugin's MCP server) |
 | `hook:check` | the plugin's check hook: check a diagram an agent just wrote (event JSON on stdin) |
 | `plugin:install` | register the plugin this copy carries with Claude Code, Codex or Pi |
 | `plugin:path` | print the plugin folder this copy carries |
@@ -135,7 +135,7 @@ The maintainer commands need a checkout of the repository; `infragram --help` li
 
 [//]: # (commands:end)
 
-`infragram mcp` serves these workflows over stdio. It includes `export_azure` for multi-subscription inventory and snapshot replay, alongside import, diff, costs, checks and normal exports.
+`infragram-azure mcp` serves these workflows over stdio. It includes `export_azure` for multi-subscription inventory and snapshot replay, alongside import, diff, costs, checks and normal exports.
 
 ## Install the agent plugin
 
@@ -154,29 +154,109 @@ codex plugin add infragram-azure@infragram-azure
 pi install git:https://github.com/joselrnz/infragram-azure
 ```
 
-### GitHub Copilot, Cursor and other MCP clients
+### Claude Desktop, GitHub Copilot, Cursor and other MCP clients
 
 They use two pieces: the MCP server, whose tools draw, check, price and
-export, and the skill. The server needs [uv](https://docs.astral.sh/uv/) and
-runs in the folder the editor opens, so diagrams land in your project.
+export, and the skill. The server needs [uv](https://docs.astral.sh/uv/).
+Every example starts it from this source, with the `png` extra so it can
+draw PNGs:
+
+```text
+infragram-azure[png] @ git+https://github.com/joselrnz/infragram-azure
+```
+
+A PNG also needs Chromium, downloaded once:
+`uvx --from "infragram-azure[png] @ git+https://github.com/joselrnz/infragram-azure" playwright install chromium`.
+Without it the server still writes the HTML and SVG.
+
+**The work folder.** Relative paths in a tool call are read against the
+server's work folder, and every answer names files by their absolute path;
+absolute paths work too. The work folder is `--workdir PATH` on the server's
+command line, else the `INFRAGRAM_WORKDIR` environment variable, else the
+folder the client started the server in, which for an editor is the project
+it opened. The server records what it writes in
+`<work folder>/.infragram/written.json`, so sending a fixed diagram again
+replaces its own file without `force`; a file someone else wrote, or one
+edited since, is replaced only with `force`.
+
+**Claude Desktop** starts a server in a folder of its own choosing, so give
+the server a work folder. Open Settings, Developer, Edit Config (the file is
+`%APPDATA%\Claude\claude_desktop_config.json` on Windows,
+`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS):
+
+```json
+{
+  "mcpServers": {
+    "infragram-azure": {
+      "command": "uvx",
+      "args": [
+        "--from", "infragram-azure[png] @ git+https://github.com/joselrnz/infragram-azure",
+        "infragram-azure", "mcp",
+        "--workdir", "C:\Users\<you>\Documents\Infragram Azure"
+      ]
+    }
+  }
+}
+```
+
+On macOS the work folder is a path such as `/Users/<you>/Documents/Infragram Azure`,
+and `command` is uvx's full path (`which uvx` prints it), because Claude
+Desktop does not read your shell's `PATH`. The folder is made when it is
+missing. Restart Claude Desktop, then ask it to draw something: the files land
+in that folder. Claude Desktop has no skills folder, so the server's own
+instructions and its `infragram://references/...` resources are the guide.
 
 ```text
 # GitHub Copilot in VS Code: the server in your profile
-code --add-mcp '{"name":"infragram","command":"uvx","args":["--from","git+https://github.com/joselrnz/infragram-azure","infragram","mcp"]}'
+code --add-mcp '{"name":"infragram-azure","command":"uvx","args":["--from","infragram-azure[png] @ git+https://github.com/joselrnz/infragram-azure","infragram-azure","mcp"]}'
 # then copy skills/infragram-azure into the project's .github/skills/
 
 # Cursor: in .cursor/mcp.json (or ~/.cursor/mcp.json)
-{"mcpServers": {"infragram": {"command": "uvx", "args": ["--from", "git+https://github.com/joselrnz/infragram-azure", "infragram", "mcp"]}}}
+{"mcpServers": {"infragram-azure": {"command": "uvx", "args": ["--from", "infragram-azure[png] @ git+https://github.com/joselrnz/infragram-azure", "infragram-azure", "mcp"]}}}
 # then copy skills/infragram-azure into .cursor/skills/
 
 # Codex: the plugin above is enough; for the MCP tools too
-codex mcp add infragram -- uvx --from git+https://github.com/joselrnz/infragram-azure infragram mcp
+codex mcp add infragram-azure -- uvx --from "infragram-azure[png] @ git+https://github.com/joselrnz/infragram-azure" infragram-azure mcp
 ```
 
 In VS Code the server can also go in a project's `.vscode/mcp.json` as
-`{"servers": {"infragram": {...}}}`. A skill copied out on its own runs
+`{"servers": {"infragram-azure": {...}}}`. A skill copied out on its own runs
 through the package installed once:
-`uv tool install "git+https://github.com/joselrnz/infragram-azure[png]"`.
+`uv tool install "infragram-azure[png] @ git+https://github.com/joselrnz/infragram-azure"`.
+The server and its command are `infragram-azure`, so the full Infragram
+product's `infragram` server can be installed beside it.
+
+### ChatGPT and other remote clients
+
+ChatGPT cannot start a program on your computer: it only connects to an MCP
+server at a public HTTPS URL, added as a custom connector once developer mode
+is on in its settings. The server speaks Streamable HTTP when asked:
+
+```bash
+uvx --from "infragram-azure[png] @ git+https://github.com/joselrnz/infragram-azure" infragram-azure mcp --http --workdir ~/InfragramAzure
+```
+
+It listens on `http://127.0.0.1:8765/mcp` (`--port` changes the port), which
+only this computer can reach. ChatGPT needs a tunnel in front of it that gives
+a public HTTPS address (for example `cloudflared tunnel --url http://127.0.0.1:8765`
+or `ngrok http 8765`), and the tunnel's URL ending in `/mcp`.
+
+**What that exposes.** The tools write files in the work folder (and at any
+absolute path the caller names), run diagram files as Python, and `discover`
+and `export_azure` read your Azure subscriptions with the credentials you are
+signed in with. Whoever can reach the URL can do all of that as you.
+ChatGPT's connectors sign in with OAuth or not at all; they cannot send a
+fixed token, and this server does not implement OAuth, so through a tunnel it
+is open to anyone who learns the URL. Use a work folder holding nothing else,
+run the tunnel only while you use it, and stop both afterwards; do not run it
+on a machine whose Azure access or files you would not hand to a stranger.
+
+**Listening beyond this computer.** A `--host` other than `127.0.0.1` is
+refused unless `INFRAGRAM_MCP_TOKEN` is set, and every request must then carry
+`Authorization: Bearer <token>` (a token set on a localhost server is required
+the same way). Requests from a web page on another site are refused by their
+`Origin`. The server answers each POSTed message in the response and keeps no
+session.
 
 Once installed, the plugin adds these commands: `compose`, `export-project`, `export-azure`, `import`, `discover`, `check` and `check-terraform` (in Claude Code, `/infragram-azure:compose` and so on). A hook checks each diagram an agent writes, and the `diagram-reviewer` agent reviews a finished one.
 

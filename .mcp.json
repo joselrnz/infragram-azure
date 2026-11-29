@@ -1,11 +1,11 @@
 {
   "mcpServers": {
-    "infragram": {
+    "infragram-azure": {
       "command": "uvx",
       "args": [
         "--from",
         "${CLAUDE_PLUGIN_ROOT}[png]",
-        "infragram",
+        "infragram-azure",
         "mcp"
       ]
     }

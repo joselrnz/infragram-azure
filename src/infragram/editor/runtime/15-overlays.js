@@ -667,9 +667,40 @@
   // The step list stands right of the drawing, level with its top, as the
   // static picture drew it; it moves right with the rightmost frame or card
   // and returns to its drawn place when they come back.
+  // The step list is drawn into the page once, on paper; on a dark canvas
+  // its panel, its words and its badges take the dark look the page carries
+  // (state.py stepListDark, stepMarksDark), the light one back again, so a
+  // dark export draws it as the static picture does (render.py _step_list)
+  // instead of a white panel on the dark ground.
+  const themeStepList = list => {
+    const dark = darkCanvas() && state.stepListDark;
+    const marks = (darkCanvas() && state.stepMarksDark) || state.stepMarks || {};
+    const repaint = (element, attribute, value) => {
+      const kept = `light${attribute[0].toUpperCase()}${attribute.slice(1)}`;
+      if (value != null) {
+        if (!(kept in element.dataset)) element.dataset[kept] = element.getAttribute(attribute) || '';
+        element.setAttribute(attribute, value);
+      } else if (kept in element.dataset) {
+        element.setAttribute(attribute, element.dataset[kept]);
+        delete element.dataset[kept];
+      }
+    };
+    const panel = list.querySelector(':scope > rect');
+    if (panel) {
+      repaint(panel, 'fill', dark ? state.stepListDark.fill : null);
+      repaint(panel, 'stroke', dark ? state.stepListDark.stroke : null);
+    }
+    list.querySelectorAll('[data-step-ink]').forEach(text => repaint(text, 'fill', dark ? state.stepListDark.ink : null));
+    list.querySelectorAll('[data-step-row]').forEach(row => {
+      const mark = row.dataset.stepFlow ? marks.second : marks.main;
+      const badge = row.querySelector('circle,rect');
+      if (badge && mark?.color) badge.setAttribute('fill', mark.color);
+    });
+  };
   const placeStepList = () => {
     const list = diagram.querySelector('[data-step-list]');
     if (!list) return;
+    themeStepList(list);
     const drawnX = Number(list.getAttribute('data-drawn-x')) || 0;
     const bounds = contentBounds();
     const x = bounds ? Math.max(drawnX, bounds.right + STEP.listGap) : drawnX;
@@ -692,6 +723,86 @@
     if (mark.getAttribute('y') !== String(y)) mark.setAttribute('y', String(y));
   };
 
+  // The title block an export carries above the drawing, laid out by the
+  // rules builders/title_block.py follows, number for number: the same
+  // scale, the same word wrap (counted in code points, as Python counts),
+  // the same line limits, the same place. `room`, on a canvas of fixed
+  // size, is how far the drawing's top stands below the canvas's top.
+  const titleBlockScale = width => Math.min(TITLE_BLOCK.max_scale,
+    Math.max(1, Math.floor(width / TITLE_BLOCK.scale_width * 100) / 100));
+  const wrapTitleLines = (text, capacity, limit) => {
+    const lines = [];
+    let line = [];
+    String(text || '').trim().split(/\s+/).filter(Boolean).forEach(raw => {
+      let word = Array.from(raw);
+      while (word.length > capacity) {
+        if (line.length) { lines.push(line); line = []; }
+        lines.push(word.slice(0, capacity));
+        word = word.slice(capacity);
+      }
+      if (!word.length) return;
+      if (line.length && line.length + 1 + word.length > capacity) { lines.push(line); line = word; }
+      else line = line.length ? [...line, ' ', ...word] : word;
+    });
+    if (line.length) lines.push(line);
+    if (limit <= 0) return [];
+    const kept = lines.slice(0, limit);
+    if (lines.length > limit) {
+      const last = kept[kept.length - 1];
+      kept[kept.length - 1] = [...(last.length < capacity ? last : Array.from(last.slice(0, capacity - 1).join('').trimEnd())), '…'];
+    }
+    return kept.map(chars => chars.join(''));
+  };
+  const titleBlockLayout = (title, description, {left, top, width, room = null}) => {
+    const words = text => String(text || '').trim().split(/\s+/).filter(Boolean).join(' ');
+    title = words(title);
+    description = words(description);
+    // a diagram written without a description repeats its title there
+    if (description.toLowerCase() === title.toLowerCase()) description = '';
+    if (!title && !description) return null;
+    const grown = titleBlockScale(width), sized = value => Math.floor(value * grown);
+    const titleSize = sized(TITLE_BLOCK.title_size), titleLine = sized(TITLE_BLOCK.title_line);
+    const descSize = sized(TITLE_BLOCK.desc_size), descLine = sized(TITLE_BLOCK.desc_line);
+    const descGap = sized(TITLE_BLOCK.desc_gap), gap = sized(TITLE_BLOCK.gap);
+    const roomWidth = Math.max(width, TITLE_BLOCK.min_width);
+    const titleCapacity = Math.max(8, Math.floor(roomWidth / (titleSize * TITLE_BLOCK.title_advance)));
+    const descCapacity = Math.max(8, Math.floor(roomWidth / (descSize * TITLE_BLOCK.desc_advance)));
+    let titles = title ? wrapTitleLines(title, titleCapacity, TITLE_BLOCK.title_lines) : [];
+    let descriptions = description ? wrapTitleLines(description, descCapacity, TITLE_BLOCK.desc_lines) : [];
+    if (room !== null && room !== undefined) {
+      const free = room - TITLE_BLOCK.edge - gap;
+      const titleLimit = Math.min(titles.length, Math.max(0, Math.floor(free / titleLine)));
+      if (title && titleLimit === 0) return null;
+      const leftOver = free - titleLimit * titleLine;
+      const descLimit = leftOver < descGap + descLine ? 0
+        : Math.min(descriptions.length, Math.floor((leftOver - descGap) / descLine));
+      if (titleLimit < titles.length) titles = wrapTitleLines(title, titleCapacity, titleLimit);
+      if (descLimit < descriptions.length) descriptions = wrapTitleLines(description, descCapacity, descLimit);
+      if (!titles.length && !descriptions.length) return null;
+    }
+    const height = titles.length * titleLine + (descriptions.length ? descGap + descriptions.length * descLine : 0);
+    const x = Math.floor(left), blockTop = Math.floor(top - gap - height);
+    return {x, top: blockTop, height, gap, titles, descriptions, titleSize, titleLine, descSize, descLine, descGap,
+      width: Math.max(0, ...titles.map(line => Array.from(line).length * titleSize * TITLE_BLOCK.title_advance),
+        ...descriptions.map(line => Array.from(line).length * descSize * TITLE_BLOCK.desc_advance))};
+  };
+  const titleBlockSvg = (block, colors) => '<g data-title-block="">'
+    + `<rect data-title-extent="" x="${block.x}" y="${block.top}" width="${Math.ceil(block.width)}" height="${block.height}" fill="none"/>`
+    + block.titles.map((line, index) => `<text data-title-line="" x="${block.x}" y="${block.top + index * block.titleLine + block.titleSize}" fill="${escapeText(colors.text)}" font-size="${block.titleSize}" font-weight="${TITLE_BLOCK.title_weight}" font-family="'Inter',sans-serif">${escapeText(line)}</text>`).join('')
+    + block.descriptions.map((line, index) => `<text data-description-line="" x="${block.x}" y="${block.top + block.titles.length * block.titleLine + block.descGap + index * block.descLine + block.descSize}" fill="${escapeText(colors.secondary)}" font-size="${block.descSize}" font-family="'Inter',sans-serif">${escapeText(line)}</text>`).join('')
+    + '</g>';
+  // Whether exports carry the title block: the document's own choice
+  // (presentation.title_block), set from the download menu or the Diagram
+  // panel. A title shown below the drawing (Diagram title: Below) is the
+  // picture's title already, so the block above steps aside for it.
+  const titleBlockEnabled = () => state.canvas.titleBlock !== false && state.canvas.titlePlacement !== 'caption';
+  const exportTitleBlock = drawn => {
+    if (!titleBlockEnabled() || !drawn) return null;
+    return titleBlockLayout(originalProject.title, originalProject.description, {
+      left: drawn.left, top: drawn.top, width: drawn.right - drawn.left,
+      room: state.canvas.fixedSize ? drawn.top : null,
+    });
+  };
   const legendEnabled = setting => state.canvas[setting]
     ?? Boolean(originalProject.presentation?.legend?.length || originalProject.presentation?.tones?.length);
   const legendEntries = () => {
@@ -715,6 +826,12 @@
     // Explicit template meanings travel even when the template uses a kind
     // whose wires are not present in this particular view.
     authored.forEach((label, kind) => {
+      // a component's state (state:standby, state:off): a square glyph at
+      // the opacity its artwork is drawn at (render-metrics.json state)
+      if (kind.startsWith('state:')) {
+        entries.set(`authored:${kind}`, {label, type: 'state', opacity: stateOpacity(kind.slice(6)), stroke: palette.text});
+        return;
+      }
       if (edges.some(edge => edge.kind === kind)) return;
       entries.set(`authored:${kind}`, {label, type: 'line', dash: linkStyle(kind)?.dash || EDGE_DASHES[kind] || '',
         direction: 'none', arrow: 'triangle', stroke: linkStyle(kind)?.color || palette.wire});
@@ -766,6 +883,11 @@
   const legendSymbol = (entry, x, y, id) => {
     const stroke = escapeText(entry.stroke), dash = escapeText(entry.dash || '');
     if (entry.type === 'tone') return `<rect data-legend-tone x="${x}" y="${y - 10}" width="32" height="14" rx="2" fill="${escapeText(entry.fill)}" stroke="${stroke}" stroke-width="1"/>`;
+    if (entry.type === 'state') {
+      // a small server at the state's strength (render-metrics.json state.glyph)
+      const side = STATE.swatch || 16;
+      return `<path data-legend-state d="${escapeText(STATE.glyph || '')}" transform="translate(${x + 8} ${y - 3 - side / 2}) scale(${side / 16})" fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="${entry.opacity}"/>`;
+    }
     if (entry.type === 'frame') return `<rect x="${x}" y="${y - 10}" width="32" height="14" rx="2" fill="none" stroke="${stroke}" stroke-width="1.5" stroke-dasharray="${dash}"/>`;
     const marker = `url(#${id})`;
     return `<defs>${markerMarkup(id, entry.arrow, stroke)}</defs><line x1="${x}" y1="${y - 3}" x2="${x + 32}" y2="${y - 3}" stroke="${stroke}" stroke-width="1.5" stroke-dasharray="${dash}"`

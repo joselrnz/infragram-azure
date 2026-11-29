@@ -4,6 +4,7 @@ import json
 import re
 from pathlib import Path
 
+from infragram.builders import metrics
 from infragram.catalog import (
     ARCHITECTURE_BOUNDARY_GROUPS,
     ARCHITECTURE_BOUNDARY_SPECS,
@@ -164,7 +165,8 @@ def test_architecture_boundaries_are_grouped_and_use_the_decks_own_styles() -> N
     assert cloud["boundaryStyle"]["stroke"] == "#bdbdbd"
     # Light-only: the editor carries no second stroke for a dark canvas.
     assert "darkStroke" not in cloud["boundaryStyle"]
-    assert cloud["boundaryStyle"]["strokeWidth"] == 1.8
+    # The outermost cloud is no heavier than the networks inside it.
+    assert cloud["boundaryStyle"]["strokeWidth"] == 1.0
     # Azure's palette is sampled from the deck's own badge icons.
     assert subscription["boundaryStyle"]["stroke"] == "#ffcb12"
     assert region["boundaryStyle"]["stroke"] == "#ef7100"
@@ -226,7 +228,14 @@ def test_every_architecture_frame_has_a_visible_semantic_icon() -> None:
 
     assert len(frames) == len(ARCHITECTURE_BOUNDARY_SPECS)
     assert all(frame["boundaryStyle"]["tabbed"] for frame in frames)
-    assert all(frame["boundaryStyle"]["iconUri"] for frame in frames)
+    # A plain grouping draws no glyph: the generic one said nothing. Every
+    # other frame shows one, and so does a grouping its library badges
+    # (Databricks' Unity Catalog).
+    bare = set(metrics.frame()["bare_kinds"])
+    blank = [frame for frame in frames if not frame["boundaryStyle"]["iconUri"]]
+    assert blank and all(frame.get("boundaryKind") in bare for frame in blank), [
+        frame["name"] for frame in blank
+    ]
     for group in library["frameGroups"]:
         group_frames = [frame for frame in frames if frame["frameGroup"] == group["id"]]
         assert len({frame["boundaryStyle"]["iconUri"] for frame in group_frames}) >= 3
@@ -242,8 +251,8 @@ def test_editor_runtime_declares_nested_custom_sections_and_frame_galleries() ->
     assert "renderCustomCategory" in html
     assert "const iconOnly = node.displayMode === 'icon'" in html
     assert "const iconY = iconOnly" in html
-    assert "const titleY = node.height / 2 - 2" in html
-    assert "const detailY = node.height / 2 + 14" in html
+    assert "const titleY = node.height / 2 + CARD.title_dy" in html
+    assert "const detailY = node.height / 2 + CARD.detail_dy" in html
 
 
 def test_editor_declares_compact_frames_provider_presets_and_full_selection_tools() -> None:

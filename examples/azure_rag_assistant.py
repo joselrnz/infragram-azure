@@ -71,7 +71,7 @@ with Diagram(
     orchestrator >> Edge("2 · ground + generate") >> model
     model >> Edge("answer") >> orchestrator
     orchestrator >> Edge("turn") >> memory
-    orchestrator >> Edge("answer") >> person
+    orchestrator >> Edge("answer", leaves="bottom") >> person
 
     # the indexing path: never on a user request
     docs >> Edge("new + changed") >> cracker

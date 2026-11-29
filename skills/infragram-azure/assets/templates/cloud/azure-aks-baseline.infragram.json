@@ -277,7 +277,12 @@
                                   "detail": "autoscale 3-12 · workloads",
                                   "icon": "kubernetes-services",
                                   "collection": "azure",
-                                  "category": "compute"
+                                  "category": "compute",
+                                  "editor_edge_styles": {
+                                    "azure-firewall": {
+                                      "source_port": "right"
+                                    }
+                                  }
                                 },
                                 "children": [],
                                 "connections": [
@@ -290,7 +295,7 @@
                                   {
                                     "target": "azure-firewall",
                                     "kind": "dashed",
-                                    "label": "VNet peering · UDR 0.0.0.0/0 · egress",
+                                    "label": "peered · UDR 0.0.0.0/0",
                                     "direction": "forward"
                                   },
                                   {

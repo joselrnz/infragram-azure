@@ -25,10 +25,11 @@ def _png_size(data: bytes) -> tuple[int, int]:
     return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
 
 
-def _one_frame_project() -> CloudProject:
+def _one_frame_project(title_block: bool = False) -> CloudProject:
     # One empty Azure frame far from the origin of the editor canvas. The
     # capture must hold the frame and its margin, not the canvas or the
-    # editor chrome around it.
+    # editor chrome around it. The title block above the drawing is left off
+    # unless asked for, so the crop is measured against the drawing alone.
     return CloudProject.model_validate(
         {
             "schema_version": 2,
@@ -38,7 +39,7 @@ def _one_frame_project() -> CloudProject:
             "description": "A single VNet frame with nothing inside it.",
             "providers": [{"id": "azure", "enabled": True}],
             "default_library": "azure",
-            "presentation": {"size": "fit"},
+            "presentation": {"size": "fit", "title_block": title_block},
             "topology": {
                 "id": "root",
                 "name": "One frame",
@@ -86,6 +87,20 @@ def test_editor_png_is_cropped_to_the_drawn_content(tmp_path: Path) -> None:
     assert expected_width <= width <= expected_width + 24
     assert band_floor < height <= band_ceiling + 24, (width, height)
     assert data[25] in {4, 6}
+
+    # With the title block, the crop grows by the block above the drawing
+    # and its gap, and by nothing else.
+    from infragram.builders.title_block import lay_out
+
+    titled = _one_frame_project(title_block=True)
+    source.write_text(render_project_html(titled), encoding="utf-8")
+    playwright_png_renderer(source, output, 1)
+    titled_width, titled_height = _png_size(output.read_bytes())
+    block = lay_out(titled.title, titled.description, left=704, top=564, width=400)
+    assert block is not None
+    assert titled_width == width
+    grown = titled_height - height
+    assert block.height + block.gap - 4 <= grown <= block.height + block.gap + 24, grown
 
 
 def test_exports_draw_cards_in_the_requested_theme(tmp_path: Path) -> None:

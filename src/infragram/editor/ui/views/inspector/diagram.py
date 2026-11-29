@@ -97,6 +97,12 @@ def panel(scene: Scene, brief_markup: str) -> str:
         "inspector-crossings-label",
         (
             (
+                "Gap",
+                'data-crossings="gap"',
+                "Break the later wire either side of the one it crosses",
+                scene.crossings not in ("bridge", "plain"),
+            ),
+            (
                 "Bridge",
                 'data-crossings="bridge"',
                 "Mark separate crossing wires with a small bridge",
@@ -105,8 +111,8 @@ def panel(scene: Scene, brief_markup: str) -> str:
             (
                 "Plain",
                 'data-crossings="plain"',
-                "Draw crossing wires without a bridge",
-                scene.crossings != "bridge",
+                "Draw crossing wires without a mark",
+                scene.crossings == "plain",
             ),
         ),
         attrs="data-inspector-crossings",
@@ -163,7 +169,6 @@ def panel(scene: Scene, brief_markup: str) -> str:
               {setting("Frame lines", frame_lines, "inspector-frame-lines-label")}
               {setting("Diagram title", title_placement, "inspector-title-label")}
               {setting("Show legend", '<button type="button" class="md-switch" role="switch" aria-checked="false" aria-labelledby="inspector-legend-label" data-legend-setting="showLegend"></button>', "inspector-legend-label")}
-              {setting("Legend in exports", '<button type="button" class="md-switch" role="switch" aria-checked="false" aria-labelledby="inspector-export-legend-label" data-legend-setting="exportLegend"></button>', "inspector-export-legend-label")}
               {brief_markup}
             </section>"""
 

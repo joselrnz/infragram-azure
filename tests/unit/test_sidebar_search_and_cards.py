@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from infragram.builders import metrics
 from infragram.builders.scene import Node, Style
 from infragram.editor import load_sidebar_catalog
 from infragram.editor.shell import library_catalog_from_html
@@ -80,11 +81,14 @@ def test_a_card_grows_to_fit_its_own_name() -> None:
     long = Node(name="Application Load Balancer", detail="HTTPS :443")
     short.resolve(style)
     long.resolve(style)
-    assert short.width == style.node.width
-    assert long.width > style.node.width
+    # on a canvas sized to its content a card is as wide as its text, from
+    # the card's floor: a short name no longer sits in a mostly empty card
+    card = metrics.card()
+    assert short.width == card["min_width"] < style.node.width
+    assert long.width > card["min_width"]
     # what the card is sized for is what the renderer will fit: the runtime
-    # budget is (width - 54 - 12) / (font size * 0.58) characters.
-    budget = int((long.width - 66) / (style.node.title_size * 0.58))
+    # budget is (width - text_x - text_end) / (font size * 0.58) characters.
+    budget = int((long.width - card["text_x"] - card["text_end"]) / (style.node.title_size * 0.58))
     assert budget >= len(long.name)
     assert long.width % 4 == 0, "cards stay on the editor's 4px grid"
 
@@ -123,5 +127,6 @@ def test_long_names_reach_the_editor_untruncated() -> None:
     state = json.JSONDecoder().raw_decode(html[html.rfind("{", 0, anchor) :])[0]
     by_name = {node["name"]: node for node in state["nodes"]}
     card = by_name["Application Gateway"]
-    budget = int((card["width"] - 66) / 6.96)
+    lane = metrics.card()["text_x"] + metrics.card()["text_end"]
+    budget = int((card["width"] - lane) / 6.96)
     assert budget >= len(card["name"])

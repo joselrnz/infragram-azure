@@ -1,4 +1,4 @@
-"""``infragram hook:check``: the plugin's check hook.
+"""``infragram-azure hook:check``: the plugin's check hook.
 
 Claude Code and Codex run it after the agent writes or edits a file
 (``PostToolUse``), with the tool call as JSON on stdin: Claude Code's
@@ -90,7 +90,10 @@ def main(argv: list[str] | None = None) -> int:
         with contextlib.redirect_stdout(sys.stderr):
             findings = [text for path in written_paths(event) if (text := _check(path)) is not None]
     except BaseException as error:  # noqa: BLE001 - the hook never fails the call it follows
-        print(f"infragram hook:check did not run: {type(error).__name__}: {error}", file=sys.stderr)
+        print(
+            f"infragram-azure hook:check did not run: {type(error).__name__}: {error}",
+            file=sys.stderr,
+        )
         return 0
     if findings:
         reason = (

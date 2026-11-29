@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from infragram.builders import metrics
 from infragram.nodes import reset_ids
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".claude-plugin").is_dir())
@@ -70,16 +71,18 @@ def test_a_fan_out_enters_every_leaf_level_at_its_left_edge(tmp_path: Path) -> N
         assert _arrives_level_from_the_left(points), (
             f"{edge_id} enters its leaf from the left: {points[-2:]}"
         )
-    # All four wires leave the switch's right side from its one point: a node
-    # has one connection point a side, not a row of them (ADR 0006, rule 3).
+    # All four wires leave the switch's right side, each from its own point,
+    # so none reads as a fork of another (ADR 0006, rule 3, as amended).
     starts = {points[0] for points in wires.values()}
-    assert len(starts) == 1
+    assert len(starts) == 4
+    assert len({round(x, 1) for x, _ in starts}) == 1, "all on the one side"
 
 
 def test_a_fan_out_leaves_from_one_point_seated_on_the_switch(tmp_path: Path) -> None:
-    """ADR 0006, rules 1 and 3: the four wires share the switch's one right
-    side point, and that point is where the switch's drawing begins on its
-    line, not the edge of the box around it.
+    """ADR 0006, rules 1 and 3: the four wires leave the switch's right side
+    each from its own point, no more than router.port_gap apart, and each
+    point is where the switch's drawing begins
+    on its line, not the edge of the box around it.
 
     Request icons explicitly: a forced card now stays a card, including a
     resource-tier switch, and cards are seated on their own border rather
@@ -95,7 +98,10 @@ def test_a_fan_out_leaves_from_one_point_seated_on_the_switch(tmp_path: Path) ->
         seated = checker._seat_line(picture, source, "right", y)
         assert seated is not None and abs(x - seated) <= 1, (edge["id"], x, seated)
         starts.add((round(x, 1), round(y, 1)))
-    assert len(starts) == 1, starts
+    assert len(starts) == 4, starts
+    rows = sorted(y for _, y in starts)
+    gap = metrics.router()["port_gap"]
+    assert all(0 < b - a <= gap + 0.5 for a, b in zip(rows, rows[1:], strict=False)), rows
 
 
 def test_a_wire_passing_a_third_node_still_enters_level_at_the_far_side(tmp_path: Path) -> None:

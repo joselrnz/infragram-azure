@@ -299,7 +299,7 @@ signed in, which only the user runs.
 ### What a reviewer would stop: `check:policy`
 
 ```bash
-infragram check:policy diagram.py plan.infragram.json ./infra --strict
+infragram-azure check:policy diagram.py plan.infragram.json ./infra --strict
 ```
 
 `--json` prints what was read and found as one JSON document (each finding
@@ -441,7 +441,7 @@ marks every resource changed outside Terraform `≈ drifted`, in blue, with
 Infragram only reads the JSON. In an ordinary plan a drifted resource the
 plan also acts on shows the planned action, which is what an apply does.
 
-**Two versions.** `infragram diff before after` compares any two diagrams (two discovery runs, two commits of a document, a design and what was imported), matched by element id, and draws the second with the same marks, what was removed drawn back in; `--report-only` just lists it. `--json` prints the change report as one JSON document, `--comment FILE` writes it as Markdown for a pull request, and `--exit-code` exits 1 when the two differ (0 when they are the same, 2 on an error), as `git diff --exit-code` does.
+**Two versions.** `infragram-azure diff before after` compares any two diagrams (two discovery runs, two commits of a document, a design and what was imported), matched by element id, and draws the second with the same marks, what was removed drawn back in; `--report-only` just lists it. `--json` prints the change report as one JSON document, `--comment FILE` writes it as Markdown for a pull request, and `--exit-code` exits 1 when the two differ (0 when they are the same, 2 on an error), as `git diff --exit-code` does.
 
 **On every pull request.** `--comment FILE` writes the plan's changes as Markdown (the count, then each resource by action with what it is drawn as) for a pull request comment; `import:diagram --comment` does the same for what a draw.io or Mermaid file was drawn as, with the guesses to check. [`../assets/ci/terraform-plan-diagram.yml`](../assets/ci/terraform-plan-diagram.yml) is a workflow Forgejo Actions and GitHub Actions both run as it is: it plans, draws the plan, uploads the picture, page and diagram file, puts the comment in the job summary, and on GitHub posts it on the pull request. It never applies.
 

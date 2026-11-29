@@ -18,6 +18,7 @@ a caller can substitute a subclass that routes differently.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
@@ -44,6 +45,7 @@ __all__ = [
     "Rect",
     "Route",
     "Router",
+    "ease_jogs",
     "fence_crossings",
     "nearest",
     "rail_run",
@@ -59,9 +61,12 @@ class Point:
     y: float
 
     def toward(self, other: Point, distance: float) -> Point:
-        """A point `distance` along the way to *other*, in Manhattan terms."""
+        """A point `distance` along the straight way to *other*, as the
+        runtime's roundedPath and trimHeads measure it: on a level or upright
+        leg the same as in Manhattan terms, and on a leg a tidied route left a
+        hair off the axis the same point the editor takes."""
         dx, dy = other.x - self.x, other.y - self.y
-        span = abs(dx) + abs(dy)
+        span = math.hypot(dx, dy)
         if span < 0.5 or distance <= 0:
             return self
         ratio = min(1.0, distance / span)
@@ -141,8 +146,8 @@ class Route:
     #: way the runtime's ``routedPath`` draws it; a searched route keeps its
     #: corners and only its ends move.
     plain: bool = False
-    #: Shaped by hand or laned beside its twin: its corners are the author's
-    #: or the lane's, and lane spreading (``spread``) leaves them alone.
+    #: Shaped by hand: its corners are the author's, and lane spreading
+    #: (``spread``) leaves them alone.
     shaped: bool = False
 
     def __len__(self) -> int:
@@ -178,7 +183,7 @@ class Route:
         if tip_clear > 0:
 
             def span(a: Point, b: Point) -> float:
-                return abs(a.x - b.x) + abs(a.y - b.y)
+                return math.hypot(a.x - b.x, a.y - b.y)
 
             if heads[1] and span(corners[-1], corners[-2]) > tip_clear + 1:
                 corners[-1] = corners[-1].toward(corners[-2], tip_clear)
@@ -189,8 +194,9 @@ class Route:
         for index, (before, corner, after) in enumerate(
             zip(corners, corners[1:], corners[2:], strict=False), start=1
         ):
-            leg_in = max(abs(corner.x - before.x), abs(corner.y - before.y))
-            leg_out = max(abs(after.x - corner.x), abs(after.y - corner.y))
+            # straight lengths, as the runtime's roundedPath measures them
+            leg_in = math.hypot(corner.x - before.x, corner.y - before.y)
+            leg_out = math.hypot(after.x - corner.x, after.y - corner.y)
             reach = min(radius, leg_in / 2, leg_out / 2)
             if heads[1] and index == last_corner:
                 reach = min(reach, max(0.0, leg_out - shaft))
@@ -285,6 +291,24 @@ def _entered(wire: Sequence[Point], boxes: Sequence[Rect]) -> int:
     return sum(1 for a, b in zip(wire, wire[1:], strict=False) for box in boxes if box.blocks(a, b))
 
 
+def _borders_crossed(wire: Sequence[Point], rails: Sequence[Rail]) -> int:
+    """How many times a wire crosses a border: a segment across a rail's
+    line, strictly within the rail's stretch and past the segment's ends."""
+    count = 0
+    for a, b in zip(wire, wire[1:], strict=False):
+        if abs(a.y - b.y) < _ALONG:
+            lo, hi = min(a.x, b.x), max(a.x, b.x)
+            for axis, at, low, high in rails:
+                if axis == "v" and lo < at < hi and low < a.y < high:
+                    count += 1
+        elif abs(a.x - b.x) < _ALONG:
+            lo, hi = min(a.y, b.y), max(a.y, b.y)
+            for axis, at, low, high in rails:
+                if axis == "h" and lo < at < hi and low < a.x < high:
+                    count += 1
+    return count
+
+
 def _turn(run: tuple[str, float, float, float, int, int], out: list[list[Point] | None]) -> int:
     """Which way a run's wire turns at both its ends, -2 to 2: the lower way
     first, so a group's wires take lanes in an order where they do not cross."""
@@ -306,6 +330,7 @@ def spread(
     end: float,
     reach: float,
     band: float,
+    captioned: Sequence[bool] = (),
 ) -> list[tuple[Point, ...] | None]:
     """Wires that run along one line, drawn apart (the runtime's ``spreadWires``).
 
@@ -313,12 +338,19 @@ def spread(
     reader sees one wire where there are two -- or three, up a frame's edge
     beside a column of cards. Every run of a wire but its first and last
     (those meet its cards) is matched against the other wires' runs; runs on
-    one line that overlap form a group, and the group is spread ``gap``
-    apart across the room the cards (``boxes``) and the frames' borders
-    (``rails``) leave either side of the line, within ``reach`` of it --
-    closer when the room is narrow, and not at all below ``least``. Wires
+    one line, or on lines closer than ``gap``, that overlap form a group. The
+    group is laid ``gap`` apart and ``gap`` off every frame border (``rails``)
+    and card (``boxes``), together, nearest where it ran -- across a border
+    when the room is there and no wire crosses more borders than it did.
+    Where no such room is found within ``reach`` and a step per wire of the
+    line, it is spread across the room the cards and the borders leave
+    either side of the line, within ``reach`` of it -- closer when the room
+    is narrow, and not at all below ``least``. Runs on lines of their own
+    keep their order. Wires
     whose ends turn the lower way take the lower lanes, so they do not cross
-    in the group. A run alone is moved too when it lies within ``band`` of
+    in the group; of the wires that turn the same way, one with a caption
+    (``captioned``) takes the outer lane, where its caption has room off the
+    others, rather than one between them. A run alone is moved too when it lies within ``band`` of
     a frame's border, off it to the roomier side. Moving a level run moves only its ends' y and an upright
     run only their x, so the groups apply one after another in any order; a
     group is left as it was if a moved wire would enter a box or leave a
@@ -351,7 +383,7 @@ def spread(
             if (
                 one[0] == other[0]
                 and one[4] != other[4]
-                and abs(one[1] - other[1]) < 0.5
+                and abs(one[1] - other[1]) < gap - 0.5
                 and min(one[3], other[3]) - max(one[2], other[2]) > 1
             ):
                 first_root, second_root = top(p), top(q)
@@ -362,25 +394,34 @@ def spread(
         groups.setdefault(top(i), []).append(i)
 
     for members in groups.values():
-        axis, at = runs[members[0]][0], runs[members[0]][1]
+        # runs on one line, or on lines closer than a step: about their middle
+        axis = runs[members[0]][0]
+        at = (min(runs[i][1] for i in members) + max(runs[i][1] for i in members)) / 2
         lo = min(runs[i][2] for i in members)
         hi = max(runs[i][3] for i in members)
-        low, high = at - reach, at + reach
+        count = len(members)
+        # the cards either side bound the room hard; the frames' borders
+        # are lines a lane keeps a step off, on either side of them
+        wide = reach + gap * count
+        box_low, box_high = at - wide, at + wide
         for box in boxes:
             if axis == "v" and box.bottom > lo and box.top < hi:
                 if box.right <= at:
-                    low = max(low, box.right)
+                    box_low = max(box_low, box.right)
                 elif box.left >= at:
-                    high = min(high, box.left)
+                    box_high = min(box_high, box.left)
             elif axis == "h" and box.right > lo and box.left < hi:
                 if box.bottom <= at:
-                    low = max(low, box.bottom)
+                    box_low = max(box_low, box.bottom)
                 elif box.top >= at:
-                    high = min(high, box.top)
+                    box_high = min(box_high, box.top)
+        low, high = max(box_low, at - reach), min(box_high, at + reach)
         hugged = False
         under: list[float] = []
+        lines: list[float] = []
         for kind, line, start, stop in rails:
             if kind == axis and stop > lo and start < hi:
+                lines.append(line)
                 hugged = hugged or abs(line - at) <= band
                 if abs(line - at) < 0.5:
                     under.append(line)
@@ -390,54 +431,199 @@ def spread(
                     high = min(high, line)
         if len({runs[i][4] for i in members}) < 2 and not hugged:
             continue
-        # a border right under the run bounds the side with less room
-        for line in under:
-            if high - at >= at - low:
-                low = max(low, line)
-            else:
-                high = min(high, line)
-        count = len(members)
-        step = min(gap, (high - low) / (count + 1))
-        if step < least:
-            continue
 
-        ordered = sorted(members, key=lambda i: (_turn(runs[i], out), i))
-        first = at - step * (count - 1) / 2
-        last = first + step * (count - 1)
-        shift = 0.0
-        if first < low + step:
-            shift = low + step - first
-        elif last > high - step:
-            shift = high - step - last
-        moved: dict[int, list[Point]] = {}
-        fits = True
-        for j, i in enumerate(ordered):
-            _, _, _, _, w, k = runs[i]
-            wire = moved.get(w) or list(out[w] or [])
-            place = first + step * j + shift
-            for n in (k, k + 1):
-                point = wire[n]
-                wire[n] = Point(place, point.y) if axis == "v" else Point(point.x, place)
-            moved[w] = wire
-        for w, wire in moved.items():
-            was = out[w]
-            assert was is not None
-            for a, b, c, d in (
-                (wire[0], wire[1], was[0], was[1]),
-                (wire[-1], wire[-2], was[-1], was[-2]),
-            ):
-                if (
-                    abs(b.x - a.x) + abs(b.y - a.y) < end
-                    or _sign(b.x - a.x) != _sign(d.x - c.x)
-                    or _sign(b.y - a.y) != _sign(d.y - c.y)
-                ):
-                    fits = False
-            if _entered(wire, boxes) > _entered(was, boxes):
-                fits = False
-        if fits:
+        def lane_order(i: int) -> tuple[float, int, int, int]:
+            turn = _turn(runs[i], out)
+            # a captioned wire toward the outside of its turn's lanes
+            outer = runs[i][4] < len(captioned) and captioned[runs[i][4]]
+            # runs on lines of their own keep their order
+            return (runs[i][1], turn, (_sign(turn) or 0) if outer else 0, i)
+
+        ordered = sorted(members, key=lane_order)
+
+        def lay(
+            places: list[float], ordered: list[int] = ordered, axis: str = axis
+        ) -> dict[int, list[Point]] | None:
+            """The group's wires with their runs on ``places``, or None when
+            a moved wire would enter a box, cross more borders than it did,
+            or leave a card along a leg shorter than ``end``."""
+            moved: dict[int, list[Point]] = {}
+            for j, i in enumerate(ordered):
+                _, _, _, _, w, k = runs[i]
+                wire = moved.get(w) or list(out[w] or [])
+                for n in (k, k + 1):
+                    point = wire[n]
+                    wire[n] = (
+                        Point(places[j], point.y) if axis == "v" else Point(point.x, places[j])
+                    )
+                moved[w] = wire
             for w, wire in moved.items():
+                was = out[w]
+                assert was is not None
+                for a, b, c, d in (
+                    (wire[0], wire[1], was[0], was[1]),
+                    (wire[-1], wire[-2], was[-1], was[-2]),
+                ):
+                    if (
+                        abs(b.x - a.x) + abs(b.y - a.y) < end
+                        or _sign(b.x - a.x) != _sign(d.x - c.x)
+                        or _sign(b.y - a.y) != _sign(d.y - c.y)
+                    ):
+                        return None
+                if _entered(wire, boxes) > _entered(was, boxes):
+                    return None
+                if _borders_crossed(wire, rails) > _borders_crossed(was, rails):
+                    return None
+            return moved
+
+        # First the full step, every lane a step off each border, the group
+        # kept together nearest where it ran: across a border if the room is
+        # there. Two frames a step apart leave no lane between them, and a
+        # bundle run between them is moved out to where it fits.
+        laid = None
+        width = gap * (count - 1)
+        free = [(box_low + gap, box_high - gap)]
+        for line in sorted(lines):
+            free = [
+                piece
+                for room_low, room_high in free
+                for piece in (
+                    (room_low, min(room_high, line - gap)),
+                    (max(room_low, line + gap), room_high),
+                )
+                if piece[1] - piece[0] >= -1e-9
+            ]
+        best: float | None = None
+        for room_low, room_high in free:
+            if room_high - room_low + 1e-9 < width:
+                continue
+            centre = min(max(at, room_low + width / 2), room_high - width / 2)
+            if best is None or abs(centre - at) < abs(best - at):
+                best = centre
+        if best is not None:
+            first = best - width / 2
+            laid = lay([first + gap * j for j in range(count)])
+        if laid is None:
+            # Else the room the borders leave about the line, the step
+            # narrowed to fit it, never under ``least``.
+            for line in under:
+                if high - at >= at - low:
+                    low = max(low, line)
+                else:
+                    high = min(high, line)
+            step = min(gap, (high - low) / (count + 1))
+            if step < least:
+                continue
+            first = at - step * (count - 1) / 2
+            last = first + step * (count - 1)
+            shift = 0.0
+            if first < low + step:
+                shift = low + step - first
+            elif last > high - step:
+                shift = high - step - last
+            laid = lay([first + step * j + shift for j in range(count)])
+        if laid is not None:
+            for w, wire in laid.items():
                 out[w] = wire
     return [None if wire is None else Router._tidy(wire) for wire in out]
+
+
+def ease_jogs(
+    points: Sequence[Point],
+    boxes: Sequence[Rect],
+    rails: Sequence[Rail],
+    *,
+    jog: float,
+    stub: float,
+    grid: float,
+    band: float = 0.0,
+) -> list[Point]:
+    """A searched route with its end jogs eased (the runtime's ``easeJogs``).
+
+    A search turns wherever turning costs least, and that is often the first
+    lane it meets: a wire leaves its card, runs a stub, steps sideways and
+    runs on -- a zig-zag a few pixels from the card that reads as a kink at
+    the head. Where a route's end leg is shorter than ``jog`` and the run
+    after it is sideways with the next leg going on the same way (a Z), the
+    sideways run is slid along the end leg's axis, every ``grid`` px between
+    a ``stub`` off either end of the Z, to where it keeps farthest from the
+    borders it runs along (``rails`` parallel to it, overlapping its span)
+    and from the card it leaves, counted up to a ``stub`` away -- and of
+    those, nearest the Z's middle. A
+    place where a moved segment would enter a box, or where the Z would run
+    farther within ``band`` of a border than it did, is not taken, and the run
+    stays where it was unless the new place keeps farther from the borders,
+    or as far and nearer the middle. The start is eased first, then the end.
+    """
+    pts = list(points)
+    for end in (0, 1):
+        if len(pts) < 4:
+            break
+        seq = pts if end == 0 else pts[::-1]
+        p0, p1, p2, p3 = seq[0], seq[1], seq[2], seq[3]
+        upright = abs(p0.x - p1.x) < 0.01 and abs(p2.x - p3.x) < 0.01 and abs(p1.y - p2.y) < 0.01
+        level = abs(p0.y - p1.y) < 0.01 and abs(p2.y - p3.y) < 0.01 and abs(p1.x - p2.x) < 0.01
+        if not (upright or level):
+            continue
+        # along: the end leg's axis; the run lies across it, at ``along``
+        a0, a1, a3 = (p0.y, p1.y, p3.y) if upright else (p0.x, p1.x, p3.x)
+        lead, follow = a1 - a0, a3 - (p2.y if upright else p2.x)
+        if not (abs(lead) < jog and lead * follow > 0):
+            continue
+        way = 1.0 if lead > 0 else -1.0
+        low, high = a0 + way * stub, a3 - way * stub
+        if (high - low) * way < 0:
+            continue
+        across = (
+            (min(p1.x, p2.x), max(p1.x, p2.x)) if upright else (min(p1.y, p2.y), max(p1.y, p2.y))
+        )
+        # the borders the run lies along, and the card its end leg leaves
+        lines = [
+            at
+            for axis, at, start, stop in rails
+            if axis == ("h" if upright else "v") and start < across[1] and stop > across[0]
+        ] + [a0]
+
+        def room(value: float, lines: list[float] = lines) -> float:
+            return min([stub, *(abs(value - line) for line in lines)])
+
+        def place(value: float, p0=p0, p1=p1, p2=p2, p3=p3, upright=upright) -> list[Point]:
+            if upright:
+                return [p0, Point(p1.x, value), Point(p2.x, value), p3]
+            return [p0, Point(value, p1.y), Point(value, p2.y), p3]
+
+        def along(corners: list[Point]) -> float:
+            # how far the Z runs within ``band`` of a border
+            return sum(
+                rail_run(rails, band, a, b) for a, b in zip(corners, corners[1:], strict=False)
+            )
+
+        was_along = along([p0, p1, p2, p3])
+
+        def clear(corners: list[Point], was_along: float = was_along) -> bool:
+            return along(corners) <= was_along + 0.01 and not any(
+                box.blocks(a, b)
+                for a, b in zip(corners, corners[1:], strict=False)
+                for box in boxes
+            )
+
+        middle = (a0 + a3) / 2
+        best, best_room = a1, room(a1)
+        steps = int(abs(high - low) / grid)
+        for k in range(steps + 1):
+            value = low + way * grid * k
+            here = room(value)
+            if here < best_room or (
+                here == best_room and abs(value - middle) >= abs(best - middle)
+            ):
+                continue
+            if clear(place(value)):
+                best, best_room = value, here
+        if best != a1:
+            moved = place(best)
+            seq = [*moved, *seq[4:]]
+            pts = seq if end == 0 else seq[::-1]
+    return pts
 
 
 def outward(point: Point, side: str, distance: float) -> Point:
@@ -626,7 +812,7 @@ class Router(BaseModel):
             and fence.top <= bottom
             and fence.bottom >= top
         ]
-        xs, ys = self._lanes(boxes, (start, end), beside)
+        xs, ys = self._lanes(boxes, (start, end), beside, rails)
         if not xs or not ys:
             return None
         blocking = [*boxes, *walls]
@@ -646,21 +832,46 @@ class Router(BaseModel):
 
     # -- internals ------------------------------------------------------
     def _lanes(
-        self, boxes: Sequence[Rect], anchors: Sequence[Point], fences: Sequence[Rect] = ()
+        self,
+        boxes: Sequence[Rect],
+        anchors: Sequence[Point],
+        fences: Sequence[Rect] = (),
+        rails: Sequence[Rail] = (),
     ) -> tuple[list[float], list[float]]:
         """Candidate x and y values: every box's edges, plus the anchors, plus
         one and two clearances outside each fence (one may fall on a
-        neighbour's border), plus one lane a margin outside everything -- the grid the runtime's ``routeCorners`` lays, value for
-        value."""
+        neighbour's border), plus one clearance either side of every border
+        (``rails``) that reaches across the span between the two anchors --
+        so a wire that has to run between two frames, or around one, has a
+        lane clear of the borders, not only one on a card's edge beside them
+        -- plus one lane a margin outside everything -- the grid the
+        runtime's ``routeCorners`` lays, value for value."""
         xs = {p.x for p in anchors}
         ys = {p.y for p in anchors}
         for box in boxes:
             xs.update(box.edges_x)
             ys.update(box.edges_y)
+        left, right = min(p.x for p in anchors), max(p.x for p in anchors)
+        top, bottom = min(p.y for p in anchors), max(p.y for p in anchors)
+
+        # a border's or a fence's lane within a pixel of a lane already laid
+        # is left out: two lanes that close make a step a tidied route drops,
+        # and the run between them slopes
+        def lay(lanes: set[float], value: float) -> None:
+            if all(abs(value - lane) >= 1 for lane in lanes):
+                lanes.add(value)
+
+        for axis, at, low, high in rails:
+            lanes = ys if axis == "h" else xs
+            if (low <= right and high >= left) if axis == "h" else (low <= bottom and high >= top):
+                for value in (at - self.clearance, at + self.clearance):
+                    lay(lanes, value)
         for fence in fences:
             for gap in (self.clearance, 2 * self.clearance):
-                xs.update((fence.left - gap, fence.right + gap))
-                ys.update((fence.top - gap, fence.bottom + gap))
+                lay(xs, fence.left - gap)
+                lay(xs, fence.right + gap)
+                lay(ys, fence.top - gap)
+                lay(ys, fence.bottom + gap)
         lanes_x, lanes_y = sorted(xs), sorted(ys)
         if lanes_x and lanes_y:
             lanes_x = [lanes_x[0] - self.margin, *lanes_x, lanes_x[-1] + self.margin]

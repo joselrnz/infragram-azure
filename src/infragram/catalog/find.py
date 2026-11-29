@@ -1,6 +1,6 @@
 """Find the node and frame classes a diagram file imports, ranked.
 
-The MCP server's ``find_components`` and ``infragram find`` both answer from
+The MCP server's ``find_components`` and ``infragram-azure find`` both answer from
 here. The search used to list every class whose words matched in
 alphabetical order, so "s3" listed twenty S3 resource glyphs and never
 ``SimpleStorageService``, and "aks" missed ``KubernetesServices``: the names
@@ -14,8 +14,16 @@ split at the capitals, its title, its icon id, its library and its aliases
 
 0. the query is the class name itself ("vpc" finds ``VPC``);
 1. the query is one of its aliases, its icon id or its title ("s3", "aks");
-2. every word starts a word of its own name, title or icon;
-3. only an alias's words make the match.
+2. every word is a whole word of its own name, title or icon;
+3. every word starts a word of its own name, title or icon;
+4. only an alias's words make the match;
+5. only another form of a word makes the match ("balancer" finds "Load
+   Balancing", "monitoring" finds "Monitor"), its own words or an alias's.
+
+Another form is the same stem with a word ending after it (-er, -ing, -s,
+-ion...), not any word the stem starts: "openai" cut to "open" started
+OpenStack, OpenSearch and ninety other names, and "database" cut to "datab"
+every Databricks icon, burying the classes meant under prefix matches.
 
 Within a tier an earlier alias beats a later one (Amazon S3 lists "s3"
 first, DigitalOcean Spaces further down), a frame beats a node of the same
@@ -174,6 +182,10 @@ def _constants(node: ast.ClassDef) -> dict[str, object]:
     return values
 
 
+#: The tier of a match only a word's stem makes.
+_STEMMED = 5
+
+
 def _rank(item: Found, phrase: str, words: list[str]) -> tuple[int, int] | None:
     """The item's tier for the query and, in the alias tier, which alias
     matched (0 the first); None when it does not match."""
@@ -191,13 +203,39 @@ def _rank(item: Found, phrase: str, words: list[str]) -> tuple[int, int] | None:
     aliases = [alias.casefold() for alias in item.aliases]
     if phrase in aliases:
         return 1, aliases.index(phrase)
+    typed = phrase.split()
     own = _words(f"{item.library} {_spoken(item.name)} {item.title} {item.icon}")
-    if all(any(token.startswith(word) for token in own) for word in words):
+    if all(word in own for word in typed):
         return 2, 0
-    every = own + _words(" ".join(item.aliases))
-    if all(any(token.startswith(word) for token in every) for word in words):
+    if all(any(token.startswith(word) for token in own) for word in typed):
         return 3, 0
+    every = own + _words(" ".join(item.aliases))
+    if all(any(token.startswith(word) for token in every) for word in typed):
+        return 4, 0
+    if all(
+        any(token.startswith(stem) and _form_of(word, token) for token in every)
+        for word, stem in zip(typed, words, strict=True)
+    ):
+        return _STEMMED, 0
     return None
+
+
+#: The endings that make another form of the same word.
+_ENDINGS = frozenset(
+    ("", "s", "es", "e", "r", "d", "er", "ers", "ed", "ing", "ings", "ion", "ions", "ation")
+    + ("ations", "or", "ors", "y", "ies", "ment", "ments", "ance", "ances", "al")
+)
+
+
+def _form_of(word: str, token: str) -> bool:
+    """Whether *token* is another form of *word*: past what they share, each
+    goes on with nothing or a word ending ("balancer" and "balancing")."""
+    shared = 0
+    for left, right in zip(word, token, strict=False):
+        if left != right:
+            break
+        shared += 1
+    return word[shared:] in _ENDINGS and token[shared:] in _ENDINGS
 
 
 def _in_library(item: Found, wanted: str) -> bool:
@@ -302,7 +340,7 @@ def library_classes(library: str) -> list[Found]:
 _OWN_LIBRARIES = {
     "infragram": "Shared components (every library offers them)",
     "logos": "Brand logos",
-    "iso": "3D items rendered by spec (infragram recipes)",
+    "iso": "3D items rendered by spec (infragram-azure recipes)",
     "frames": "Every frame, each library's and the generic ones",
     "patterns": "Patterns and the Blueprint (infragram.patterns)",
 }

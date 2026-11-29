@@ -97,6 +97,19 @@ def artwork_key(data: bytes) -> str:
 DARK_INK = 0.12
 
 
+#: A pixel at or under this luma (Rec. 709 weights on the encoded sRGB
+#: values) is a dark part: under it, a detail drawn in it cannot be read on
+#: the dark canvas. GitLab's indigo "CI/CD" lettering (0.28) sits under it; the
+#: AWS reds and purples, and GitLab's own orange, sit over it.
+DARK_PART = 0.3
+#: Artwork whose dark parts make up this share of its opaque pixels, or
+#: more, and at most ``DARK_PARTS_MOST``, has its dark parts drawn light on
+#: a dark canvas and the rest left in its vendor's colours. Past the upper
+#: share the drawing is a dark tile carrying a light mark, which reads.
+DARK_PARTS_LEAST = 0.03
+DARK_PARTS_MOST = 0.5
+
+
 def tone_key(data: bytes) -> str:
     """The table's key for one icon's *colour*: a hash of the artwork with
     its colours kept, where ``artwork_key`` drops them. How dark a drawing
@@ -121,6 +134,11 @@ class InkTable(BaseModel):
     #: to need drawing light on a dark canvas. Artwork that reads as drawn is
     #: left out, which keeps the shipped table small.
     tones: dict[str, float] = Field(default_factory=dict)
+    #: The share of dark parts per ``tone_key``, for colourful artwork with
+    #: dark details (a brand mark's dark lettering): only those parts are
+    #: drawn light on a dark canvas. Artwork in ``tones`` is left out, as is
+    #: artwork with too few or too many dark parts.
+    parts: dict[str, float] = Field(default_factory=dict)
     #: A side's connection point set by hand, as a fraction along the side,
     #: where the middle of the drawing's stretch is the wrong place (a
     #: person's neck): artwork key -> side -> fraction.
@@ -259,6 +277,22 @@ def is_dark(data: bytes | None, limit: float = DARK_INK) -> bool:
     return tone is not None and tone < limit
 
 
+def has_dark_parts(data: bytes | None) -> bool:
+    """Whether this artwork has dark details to draw light on a dark canvas,
+    while the rest of it keeps its colours. Artwork the table never saw
+    answers no; the editor measures it in the page instead."""
+    if not data:
+        return False
+    return tone_key(data) in load_table().parts
+
+
+def dark_parts(tone: float | None, share: float | None) -> float | None:
+    """The table's ``parts`` entry for one measurement, or None for none."""
+    if share is None or (tone is not None and tone < DARK_INK):
+        return None
+    return share if DARK_PARTS_LEAST <= share <= DARK_PARTS_MOST else None
+
+
 def edge_depth(code: str | None, side: str, along: float) -> float | None:
     """How deep into the square, as a fraction of it, the ink begins on
     ``side`` at ``along`` of the way from the side's start to its end.
@@ -352,6 +386,28 @@ def inked_along(code: str | None, side: str, along: float) -> float:
         return along
     nearest = min(lines, key=lambda index: (abs(index - position), index))
     return nearest / (count - 1)
+
+
+def usable_span(code: str | None, side: str) -> tuple[float, float] | None:
+    """The stretch of ``side`` the device's drawing reaches -- from the first
+    to the last line whose first ink is the device, short of the square's
+    middle -- as fractions along the side; None when no line is usable.
+    Several wires on one side spread along it (the runtime's ``inkSpan``)."""
+    if not code or side not in SIDES:
+        return None
+    parts = code.split("|")
+    if len(parts) != len(SIDES):
+        return None
+    line = parts[SIDES.index(side)]
+    count = len(line)
+    usable = [
+        index
+        for index in range(count)
+        if line[index] != EDGE_NONE and 0 <= EDGE_LEVELS.find(line[index]) <= 64 * EDGE_MAX_DEPTH
+    ]
+    if count < 2 or not usable:
+        return None
+    return usable[0] / (count - 1), usable[-1] / (count - 1)
 
 
 def usable_middle(code: str | None, side: str) -> float | None:

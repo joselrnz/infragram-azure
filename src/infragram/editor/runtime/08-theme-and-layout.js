@@ -50,13 +50,34 @@
   const INK_ON_DARK_FILTER = `<filter id="${INK_ON_DARK}" color-interpolation-filters="sRGB">`
     + '<feColorMatrix type="matrix" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0"/>'
     + '<feColorMatrix type="hueRotate" values="180"/></filter>';
+  // Colourful artwork with dark details -- GitLab's indigo "CI/CD" lettering
+  // beside its orange fox -- keeps its colours and has only those details
+  // turned over: a pixel whose luma is at most DARK_PART (1 - luma at least
+  // 0.7, the eighth of ten steps) is lifted, every other pixel kept. The
+  // same filter, byte for byte, as builders/render.py DARK_PARTS_FILTER.
+  const DARK_PARTS = 'infragram-dark-parts';
+  const DARK_PARTS_FILTER = `<filter id="${DARK_PARTS}" color-interpolation-filters="sRGB">`
+    + '<feColorMatrix in="SourceGraphic" type="matrix" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0" result="flipped"/>'
+    + '<feColorMatrix in="flipped" type="hueRotate" values="180" result="lifted"/>'
+    + '<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -0.2126 -0.7152 -0.0722 0 1" result="shade"/>'
+    + '<feComponentTransfer in="shade" result="dark"><feFuncA type="discrete" tableValues="0 0 0 0 0 0 0 1 1 1"/></feComponentTransfer>'
+    + '<feComposite in="lifted" in2="dark" operator="in" result="light"/>'
+    + '<feComposite in="SourceGraphic" in2="dark" operator="out" result="kept"/>'
+    + '<feMerge><feMergeNode in="kept"/><feMergeNode in="light"/></feMerge></filter>';
   //: Below this mean relative luminance, ink cannot hold 3:1 against a dark canvas.
   const DARK_INK_LUMINANCE = 0.12;
+  //: A dark part's luma, and the share of an icon's ink dark parts must make
+  //: up for it to be drawn through DARK_PARTS (catalog/ink.py DARK_PART,
+  //: DARK_PARTS_LEAST and DARK_PARTS_MOST).
+  const DARK_PART = 0.3;
+  const DARK_PARTS_LEAST = 0.03;
+  const DARK_PARTS_MOST = 0.5;
   const inkIsDark = new Map();
   const inkMeasures = new Map();
   const measureInk = uri => {
     if (!inkMeasures.has(uri)) {
       inkMeasures.set(uri, new Promise(resolve => {
+        // 'dark', 'parts' or false: which filter the artwork is drawn through
         const settle = dark => { inkIsDark.set(uri, dark); resolve(dark); };
         const image = new Image();
         image.onerror = () => settle(false);
@@ -76,13 +97,17 @@
             };
             let total = 0;
             let count = 0;
+            let shade = 0;
             for (let index = 0; index < pixels.length; index += 4) {
               if (pixels[index + 3] < 128) continue;
               total += 0.2126 * linear(pixels[index]) + 0.7152 * linear(pixels[index + 1])
                 + 0.0722 * linear(pixels[index + 2]);
+              if ((0.2126 * pixels[index] + 0.7152 * pixels[index + 1] + 0.0722 * pixels[index + 2]) / 255 <= DARK_PART) shade += 1;
               count += 1;
             }
-            dark = count > 0 && total / count < DARK_INK_LUMINANCE;
+            const share = count ? shade / count : 0;
+            dark = count > 0 && total / count < DARK_INK_LUMINANCE ? 'dark'
+              : share >= DARK_PARTS_LEAST && share <= DARK_PARTS_MOST ? 'parts' : false;
           } catch (_) { /* artwork the canvas will not read back is left as drawn */ }
           settle(dark);
         };
@@ -110,7 +135,36 @@
       }
       return '';
     }
-    return inkIsDark.get(uri) ? ` filter="url(#${INK_ON_DARK})"` : '';
+    const drawn = inkIsDark.get(uri);
+    return drawn === 'dark' ? ` filter="url(#${INK_ON_DARK})"`
+      : drawn === 'parts' ? ` filter="url(#${DARK_PARTS})"` : '';
+  };
+  // A brand mark whose colour the dark ground would swallow is drawn there in
+  // the colour Theme.brand_mark lifts it to, as the dark static picture draws
+  // it (builders/render.py _drawn_markup). The page's state carries the pair
+  // (iconDark: the brand's colour and its lift); only the swap happens here.
+  // The lifted copy already holds its contrast, so it is never turned over
+  // by INK_ON_DARK as well. Artwork is base64 (editor/artwork.py _data_uri);
+  // anything else is drawn as it is.
+  const liftedArtwork = new Map();
+  const drawnIconUri = item => {
+    const uri = item?.iconUri || '';
+    const swap = item?.iconDark;
+    if (!uri || !Array.isArray(swap) || swap.length !== 2 || !darkCanvas()) return uri;
+    const prefix = 'data:image/svg+xml;base64,';
+    if (!uri.startsWith(prefix)) return uri;
+    const key = `${swap[0]}>${swap[1]}|${uri}`;
+    if (!liftedArtwork.has(key)) {
+      let lifted = uri;
+      try {
+        const text = new TextDecoder().decode(Uint8Array.from(atob(uri.slice(prefix.length)), c => c.charCodeAt(0)));
+        const painted = text.split(swap[0]).join(swap[1]);
+        lifted = prefix + btoa(Array.from(new TextEncoder().encode(painted), byte => String.fromCharCode(byte)).join(''));
+      } catch (_) { /* artwork that will not decode is drawn as it is */ }
+      if (lifted !== uri) inkIsDark.set(lifted, false);
+      liftedArtwork.set(key, lifted);
+    }
+    return liftedArtwork.get(key);
   };
   // The palette offers three themes. Darker is the dark theme on neutral
   // near-black surfaces: it keeps data-workspace-theme="dark", so every rule

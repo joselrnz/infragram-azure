@@ -36,7 +36,7 @@ body:
       label: Steps to reproduce
       description: Concrete steps - commands, template names, and inputs matter here. Attach the .infragram.json if you can.
       placeholder: |
-        1. Run `infragram export:project skills/infragram-azure/assets/templates/cloud/<template>.infragram.json --formats html --output-dir dist`
+        1. Run `infragram-azure export:project skills/infragram-azure/assets/templates/cloud/<template>.infragram.json --formats html --output-dir dist`
         2. Open dist/<slug>.html and …
     validations:
       required: true

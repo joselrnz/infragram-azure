@@ -270,7 +270,15 @@ def test_official_azure_badges_keep_their_artwork_on_the_tab() -> None:
         # Azure's badges are the deck's own full-colour icons on a paper tab:
         # real artwork, never a blank plate.
         assert "<path" in svg or "<polygon" in svg, service_id
-        assert frames[service_id]["boundaryStyle"]["tabFill"].casefold() == "#ffffff", service_id
+        # Changed 2026-11-28: the paper tab is painted the ground it stands on
+        # -- a tinted frame's tint over the paper (the subnet), else the paper
+        # -- where it was always white and showed as a patch on the tint.
+        style = frames[service_id]["boundaryStyle"]
+        ground = style.get("ground") or "#ffffff"
+        assert style["tabFill"].casefold() == ground.casefold(), service_id
+    assert (
+        frames["custom-boundary-azure-subnet"]["boundaryStyle"]["tabFill"].casefold() != "#ffffff"
+    )
 
 
 def test_public_and_private_subnet_glyphs_differ() -> None:

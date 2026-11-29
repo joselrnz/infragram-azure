@@ -1093,7 +1093,12 @@
                   "detail": "landing-zone guardrails",
                   "icon": "policy",
                   "collection": "azure",
-                  "category": "management-governance"
+                  "category": "management-governance",
+                  "editor_edge_styles": {
+                    "vm-scale-set": {
+                      "target_port": "left"
+                    }
+                  }
                 },
                 "children": [],
                 "connections": [

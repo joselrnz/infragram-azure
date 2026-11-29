@@ -1,4 +1,4 @@
-"""``infragram compose <file.py> --watch``: draw the diagram again every time
+"""``infragram-azure compose <file.py> --watch``: draw the diagram again every time
 its file is saved, and show it in a browser page that reloads by itself.
 
 D2, LikeC4 and Structurizr all have this loop; without it, every change to a

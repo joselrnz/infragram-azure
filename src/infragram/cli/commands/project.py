@@ -126,7 +126,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     ),
     "mcp": (
         _USER + "mcp:main",
-        "serve these commands to an MCP client over stdio (the plugin's MCP server)",
+        "serve these commands to an MCP client over stdio, or over HTTP with --http "
+        "(the plugin's MCP server)",
     ),
     "hook:check": (
         _USER + "hook_check:main",

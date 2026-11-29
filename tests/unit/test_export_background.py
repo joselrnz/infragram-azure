@@ -14,6 +14,7 @@ old behaviour, and a hex colour asks for anything else.
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -147,3 +148,26 @@ def test_the_ground_sits_behind_the_drawing_not_inside_a_card() -> None:
     ground = svg.index("data-export-background")
     assert ground < svg.index("<g "), "the ground is behind everything drawn"
     assert "data-node=" not in svg[:ground], "and outside every component's group"
+
+
+def test_the_ground_follows_the_root_defs_not_one_nested_in_an_icon() -> None:
+    """An icon's <symbol> in the root <defs> can carry <defs> of its own. The
+    preamble once ended at the first </defs>, the icon's, and the ground was
+    written inside that symbol, where nothing draws it: every export of a
+    page with such an icon came out clear, which on a dark picture is dark
+    ink on whatever the viewer shows."""
+    svg = (
+        '<svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg">'
+        "<title>t</title><defs>"
+        '<symbol id="icon"><defs><linearGradient id="g"/></defs><path d="M0 0h1"/></symbol>'
+        '<symbol id="other"><path d="M0 0h2"/></symbol>'
+        "</defs><defs/>"
+        '<g data-graph-node="n"><use href="#icon"/></g></svg>'
+    )
+    finished = finish_standalone_svg(svg, "#0f1b2a")
+    root = ET.fromstring(finished)
+    ground = [child for child in root if "data-export-background" in child.attrib]
+    assert len(ground) == 1, "the ground is a child of the root element"
+    children = list(root)
+    assert children.index(ground[0]) == len(children) - 2, "after the preamble, before the drawing"
+    assert ground[0].get("fill") == "#0f1b2a"

@@ -377,8 +377,9 @@
           "type": "string"
         },
         "crossings": {
-          "default": "plain",
+          "default": "gap",
           "enum": [
+            "gap",
             "plain",
             "bridge"
           ],
@@ -394,6 +395,11 @@
           ],
           "title": "Frame Lines",
           "type": "string"
+        },
+        "title_block": {
+          "default": true,
+          "title": "Title Block",
+          "type": "boolean"
         },
         "status": {
           "default": "",

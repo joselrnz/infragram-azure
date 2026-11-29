@@ -56,12 +56,18 @@ static renderer (the same drawing ships in the skill as
    wire arriving from below never crosses the caption text.
 3. **Ports sit where wires touch.** The four handles draw at the same points
    the wires use, so what an author drags from is where the wire will leave.
-   Every wire on a side meets at that side's one port: a node has four
-   connection points, not a row of them fanned along an edge like a circuit
-   board. On a bare glyph the port sits at the middle of the stretch of that
-   side the device's drawing reaches, so a wire meets the middle of a
-   router's body, not the middle of its body and wifi arcs together. (Amended 2026-09-11: the editor used to spread several wires along
-   a side, and made a crowded card taller to fit them.)
+   A side has one port, at the middle of the stretch of that side the
+   device's drawing reaches on a bare glyph (so a wire meets the middle of a
+   router's body, not the middle of its body and wifi arcs together). A
+   lone wire meets that port; two or more wires on one side each take their
+   own point, `router.port_gap` (16 px) apart about the port, closer when
+   the stretch is short, ordered so they do not cross, and each still seated
+   on the drawing (rule 1). (Amended 2026-09-11: the editor used to spread
+   several wires along a side, and made a crowded card taller to fit them.
+   Amended 2026-11-27: every wire meeting the one point read as one wire that
+   forks or merges, so wires sharing a side are spread again, in both
+   renderers, by one rule: render.py `_port_plan`, the runtime's `fanPorts`;
+   the card keeps its height.)
 4. **A wire never crosses its own glyph or caption.** For its own two nodes
    a wire treats the glyph box and the caption band as hard obstacles at
    their true size; the air beside the glyph is free, which is how the wire
@@ -113,7 +119,7 @@ underside beneath the caption -- within two pixels, the segment at that end
 must run straight out of the side it touches, not along it, at least a
 head's length of straight wire must run under every arrowhead, and every
 marker in the picture must be the house head from the shared spec. Because the checker runs
-in `infragram check`, `verify:render`, `compose --verify`, the golden
+in `infragram-azure check`, `verify:render`, `compose --verify`, the golden
 pictures and the CI export step, the rule holds on every generation path, in
 both looks, for every template, and for any document a user exports. The
 drawings illustrate; the checker enforces.

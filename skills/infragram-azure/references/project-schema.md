@@ -10,7 +10,7 @@ loudly instead of being ignored.
 
 The same rules ship as a JSON Schema,
 [`../assets/schema/infragram-project.schema.json`](../assets/schema/infragram-project.schema.json)
-(`infragram schema` prints it, `infragram schema --path` says where it is),
+(`infragram-azure schema` prints it, `infragram-azure schema --path` says where it is),
 generated from the model the package validates with. An editor pointed at it
 completes keys and flags a typo as the document is written: in VS Code, a
 `"$schema"` key naming the file, or the `json.schemas` setting. A document may
@@ -54,10 +54,11 @@ members without touching the graph; order controls z-order groups only.
 | `detail` | `faithful`, `balanced` (default), `simplified` |
 | `audience` | `engineer`, `mixed` (default), `executive` |
 | `display` | `icon` (default: bare marks with captions) or `card` (titled boxes); a node's own `attributes.editor_display_mode` wins |
-| `crossings` | `plain` (default) or `bridge`: a small semicircular hop at safe crossings between separate wires; saved and used by HTML, SVG, and PNG |
+| `crossings` | `gap` (default): the wire drawn later breaks a few pixels either side of the one it crosses; `bridge`: a small semicircular hop at safe crossings between separate wires; `plain`: no mark. Saved and used by HTML, SVG, PNG and draw.io (`jumpStyle`) |
 | `frame_lines` | `thin` (default: each frame kind's own border width), `medium` (1.75 times it) or `thick` (2.5 times it); every frame alike, in HTML, SVG, PNG and draw.io |
+| `title_block` | `true` (default): every SVG, PNG and draw.io export draws the document's `title` and `description` above the drawing; `false` exports the drawing alone |
 | `eyebrow`, `heading` | short text above and as the diagram title (`eyebrow` defaults to "Architecture") |
-| `legend` | list of `[label, connection kind]` pairs |
+| `legend` | list of `[connection kind, label]` pairs; a kind written `state:standby` or `state:off` (or `state:live`) says instead what a component in that `attributes.state` means |
 | `status`, `notes`, `drawn` | optional document metadata describing the drawing's status, warnings, and date; never printed in the editor header or diagrams; put explanations in companion documentation |
 
 ## Elements

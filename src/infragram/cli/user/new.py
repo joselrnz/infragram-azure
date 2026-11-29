@@ -1,4 +1,4 @@
-"""``infragram new``: start a diagram file from one of the shipped examples.
+"""``infragram-azure new``: start a diagram file from one of the shipped examples.
 
 A blank file means knowing the class names, the frame nesting and the
 ``with Diagram(...)`` form before drawing anything; the examples already show
@@ -8,7 +8,7 @@ the user's own with its own title and slug -- so its exported page keeps its
 own saved state, apart from the example's -- and says how to draw it.
 
 ``new --template NAME`` does the same from a shipped reference diagram, a
-``.infragram.json`` document (``infragram templates`` lists them): for the
+``.infragram.json`` document (``infragram-azure templates`` lists them): for the
 reader who edits in the exported editor, or keeps the document rather than
 code.
 """
@@ -87,11 +87,11 @@ def _from_template(options: argparse.Namespace) -> int:
     if template is None:
         near = difflib.get_close_matches(options.template, list(templates()), n=3)
         if options.template.removesuffix(".py") in examples():
-            hint = f"; {options.template} is an example: infragram new {options.template}"
+            hint = f"; {options.template} is an example: infragram-azure new {options.template}"
         elif near:
             hint = f"; did you mean {', '.join(near)}?"
         else:
-            hint = "; infragram templates names them"
+            hint = "; infragram-azure templates names them"
         print(f"ERROR: no template {options.template!r}{hint}", file=sys.stderr)
         return 2
     target = _document(Path(options.example) if options.example else Path(template.name + SUFFIX))
@@ -113,13 +113,15 @@ def _from_template(options: argparse.Namespace) -> int:
         json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
     )
     print(f"NEW      {target} (from template {template.name}, slug {slug})")
-    print(f"         infragram export:project {target.as_posix()}   draws it to HTML, SVG and PNG")
+    print(
+        f"         infragram-azure export:project {target.as_posix()}   draws it to HTML, SVG and PNG"
+    )
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="infragram new",
+        prog="infragram-azure new",
         description="Start a diagram file from a shipped example: a copy with its own title and "
         "slug, ready to edit and compose. With --template, start an .infragram.json document "
         "from a shipped template the same way.",
@@ -140,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         "--template",
         default=None,
         metavar="NAME",
-        help="start from this shipped template instead (infragram templates names them): "
+        help="start from this shipped template instead (infragram-azure templates names them): "
         "writes an .infragram.json document (default: <template>.infragram.json here)",
     )
     parser.add_argument(
@@ -163,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
 
         near = difflib.get_close_matches(options.example, list(shipped), n=3)
         if lookup(options.example) is not None:
-            hint = f"; {options.example} is a template: infragram new --template {options.example}"
+            hint = f"; {options.example} is a template: infragram-azure new --template {options.example}"
         else:
             hint = f"; did you mean {', '.join(near)}?" if near else "; --list names them"
         print(f"ERROR: no example {options.example!r}{hint}", file=sys.stderr)
@@ -200,6 +202,6 @@ def main(argv: list[str] | None = None) -> int:
     target.write_text(text, encoding="utf-8", newline="\n")
     print(f"NEW      {target} (from {source.stem}, slug {slug})")
     print(
-        f"         infragram compose {target.as_posix()} --watch   draws it and redraws on every save"
+        f"         infragram-azure compose {target.as_posix()} --watch   draws it and redraws on every save"
     )
     return 0

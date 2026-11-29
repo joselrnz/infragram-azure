@@ -13,6 +13,7 @@ from ...exports.project import EXPORT_DISPLAYS, EXPORT_FORMATS, EXPORT_RENDERERS
 from ...exports.render import EXPORT_LIBRARIES
 
 __all__ = [
+    "CROSSINGS",
     "DEFAULT_FORMATS",
     "DISPLAYS",
     "FORMATS",
@@ -76,6 +77,9 @@ DISPLAYS = EXPORT_DISPLAYS
 RENDERERS = EXPORT_RENDERERS
 #: How the wires in the SVG and PNG are routed (exports/browser.py).
 ROUTINGS = EXPORT_ROUTINGS
+#: How two unconnected wires cross (projects/parts.py Presentation.crossings):
+#: a line jump that breaks the later wire, a semicircular hop, or no mark.
+CROSSINGS = ("gap", "bridge", "plain")
 # SIZES, the canvases a picture can be framed on -- fit (cropped to the
 # drawing) and the document's size presets -- is exports/framing.py's own.
 
@@ -160,7 +164,7 @@ def add_export_options(
         help="draw one part of the diagram on its own, laid out afresh, as <slug>-<view>.*: a "
         "frame by id or caption (a subscription, a resource group, a VNet, a VPC, a namespace), "
         "a view the diagram declares, or a rule: tag:env=prod, category:networking, "
-        "name:*-prod-*; `all` draws every declared view (`infragram views` lists them)",
+        "name:*-prod-*; `all` draws every declared view (`infragram-azure views` lists them)",
     )
     parser.add_argument(
         "--infracost",
@@ -193,7 +197,8 @@ def add_export_options(
         help="the canvas the SVG and PNG are drawn on: fit (cropped to the drawing, the "
         "default) or a preset -- doc-inline 960x600, doc-wide 1280x720, slide-16x9 1280x720, "
         "slide-4x3 1024x768, social-og 1200x632, social-square 1080x1080, print-a4-landscape "
-        "1120x792, print-letter-landscape 1056x816 -- the drawing centred and scaled to fit",
+        "1120x792, print-letter-landscape 1056x816 -- the drawing centred, filling it up to the "
+        "preset's margin; a note says when its text comes out too small to read there",
     )
     parser.add_argument(
         "--renderer",
@@ -211,6 +216,15 @@ def add_export_options(
         "straight from port to port, as the editor's routing switch draws them",
     )
     parser.add_argument(
+        "--crossings",
+        choices=CROSSINGS,
+        default=None,
+        help="how two unconnected wires cross in the SVG, PNG, page and draw.io, in place of "
+        "the diagram's own choice: gap (the later wire breaks either side of the other, a line "
+        "jump; the default a diagram starts with), bridge (a level wire hops an upright one "
+        "with a semicircle) or plain (no mark)",
+    )
+    parser.add_argument(
         "--terraform-zip",
         action="store_true",
         dest="terraform_zip",
@@ -224,6 +238,15 @@ def add_export_options(
             metavar="TEXT",
             help="the title the exported diagram carries, in place of the document's own",
         )
+    parser.add_argument(
+        "--no-title",
+        action="store_false",
+        dest="title_block",
+        default=None,
+        help="draw the SVG, PNG and draw.io without the title and description above the "
+        "drawing (they are drawn by default); saved in the document as "
+        "presentation.title_block, so the page's exports leave them off too",
+    )
     parser.add_argument(
         "--status",
         default=None,
@@ -293,16 +316,26 @@ def apply_render_settings(options: argparse.Namespace) -> None:
 
 
 def with_overrides(project, options: argparse.Namespace):
-    """``project`` with the title and status ``--title`` and ``--status`` give,
-    or ``project`` itself when neither was given. Applied to what is drawn --
+    """``project`` with the title, status, title block and crossings
+    ``--title``, ``--status``, ``--no-title`` and ``--crossings`` give, or
+    ``project`` itself when none was given. Applied to what is drawn --
     after a view is selected -- so a view keeps the name it adds."""
     title = getattr(options, "title", None)
     status = getattr(options, "status", None)
-    if title is None and status is None:
+    title_block = getattr(options, "title_block", None)
+    crossings = getattr(options, "crossings", None)
+    if title is None and status is None and title_block is None and crossings is None:
         return project
     update: dict[str, Any] = {}
     if title is not None:
         update["title"] = title
+    presentation: dict[str, Any] = {}
     if status is not None:
-        update["presentation"] = project.presentation.model_copy(update={"status": status})
+        presentation["status"] = status
+    if title_block is not None:
+        presentation["title_block"] = title_block
+    if crossings is not None:
+        presentation["crossings"] = crossings
+    if presentation:
+        update["presentation"] = project.presentation.model_copy(update=presentation)
     return project.model_copy(update=update)

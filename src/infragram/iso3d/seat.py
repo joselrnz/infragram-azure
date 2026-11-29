@@ -8,7 +8,7 @@ the point must be on ink (``ok``), not in air more than a few pixels past
 it (``floats``), and the line running inward from it must not meet air
 after ink (``cuts`` -- a thin protrusion at the edge with nothing solid
 behind it, where a wire would seem to pierce the thing). The build tools
-and ``infragram recipe:try`` run it on every render.
+and ``infragram-azure recipe:try`` run it on every render.
 """
 
 from __future__ import annotations

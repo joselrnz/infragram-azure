@@ -15,7 +15,7 @@
       if (!matrix) throw new Error('The export bounds could not be measured');
       const inverse = matrix.inverse();
       let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-      copy.querySelectorAll('[data-graph-node],[data-graph-boundary],[data-graph-edge],[data-edge-label],[data-static-meta-layer],[data-brand-mark],[data-legend-strip],[data-export-title],[data-step-list],[data-status-block]').forEach(element => {
+      copy.querySelectorAll('[data-graph-node],[data-graph-boundary],[data-graph-edge],[data-edge-label],[data-static-meta-layer],[data-brand-mark],[data-legend-strip],[data-export-title],[data-title-block],[data-step-list],[data-status-block]').forEach(element => {
         const screen = element.getBoundingClientRect();
         if (!screen.width && !screen.height) return;
         const transform = element.getCTM();
@@ -37,9 +37,9 @@
       copy.setAttribute('height', String(height));
     } finally { holder.remove(); }
   };
-  const exportSvg = ({includeLegend = legendEnabled('exportLegend'), background} = {}) => {
+  const exportSvg = ({includeLegend = legendEnabled('exportLegend'), background, margin = 32} = {}) => {
     // an open frame is a view: the picture is always the whole diagram
-    if (drillPath.length) return wholeDrawing(() => exportSvg({includeLegend, background}));
+    if (drillPath.length) return wholeDrawing(() => exportSvg({includeLegend, background, margin}));
     const copy = diagram.cloneNode(true);
     copy.setAttribute('xmlns', SVG_NS);
     copy.removeAttribute('tabindex');
@@ -48,12 +48,12 @@
       .forEach(element => element.remove());
     const colors = canvasPalette();
     copy.querySelectorAll('[data-legend-strip]').forEach(strip => strip.remove());
-    copy.querySelectorAll('[data-export-background],[data-export-title]').forEach(element => element.remove());
+    copy.querySelectorAll('[data-export-background],[data-export-title],[data-title-block]').forEach(element => element.remove());
     copy.querySelectorAll('[data-graph-edge]').forEach(element => {
       const edge = edgeById(element.dataset.edgeId);
       if (!edge) return;
       element.setAttribute('stroke', edgeThemeStroke(edge) || colors.wire);
-      element.setAttribute('stroke-width', String(Number(edge.style?.width) || edge.width || 1.4));
+      element.setAttribute('stroke-width', String(Number(edge.style?.width) || edge.width || WIRE_WIDTH));
       const direction = edgeDirection(edge);
       const marker = `url(#infragram-editor-arrow${EDGE_ARROWS[edgeArrow(edge)]})`;
       if (direction === 'none') element.removeAttribute('marker-end');
@@ -61,7 +61,7 @@
       if (direction === 'both') element.setAttribute('marker-start', marker);
       else element.removeAttribute('marker-start');
     });
-    // The chip keeps its thin border; a selected wire's accent is the page's, not the picture's.
+    // A caption's box is unpainted; a selected wire's accent is the page's, not the picture's.
     // comment markers are the page's, never the picture's (35-comments)
     copy.querySelectorAll('[data-comment-marker-layer]').forEach(element => element.remove());
     copy.querySelectorAll('[data-edge-label] .edge-label-mask').forEach(element => {
@@ -93,6 +93,10 @@
         }
       }
     }
+    // The title and description stand above the drawing, left-aligned with
+    // it (15-overlays titleBlockLayout); the crop below takes them in.
+    const titleBlock = exportTitleBlock(drawn);
+    if (titleBlock) copy.insertAdjacentHTML('beforeend', titleBlockSvg(titleBlock, colors));
     let footerBottom = Math.max(drawn?.bottom || 0,
       mark ? Number(mark.getAttribute('y')) + Number(mark.getAttribute('height') || MARK.height) : 0);
     // Footer annotations follow every drawn overlay, including a tall step list.
@@ -127,7 +131,8 @@
     }
     copy.style.width = '';
     copy.style.height = '';
-    cropExportSvg(copy);
+    // margin 0 for a picture a size preset frames: its margin is the preset's
+    cropExportSvg(copy, margin);
     // An SVG loaded as an image cannot borrow the editor's fonts. Carry the
     // inline faces for its named families, without pulling in unrelated UI CSS.
     const families = [...copy.querySelectorAll('[font-family]')]
@@ -171,22 +176,31 @@
   // Both limits avoid browser canvas allocation failures without cropping.
   const PNG_MAX_SIDE = 8192;
   const PNG_MAX_PIXELS = 16 * 1024 * 1024;
-  const exportPng = async (options = {}) => {
-    await document.fonts.ready;
-    const background = getComputedStyle(diagram).getPropertyValue('--diagram-surface').trim() || '#ffffff';
-    const svg = new DOMParser().parseFromString(exportSvg(options), 'image/svg+xml');
+  // The scale a picture of width x height is drawn at, asked for `requested`:
+  // smaller only where the browser's canvas limits leave no choice.
+  const pngScaleFor = (width, height, requested) => Math.min(requested, PNG_MAX_SIDE / width,
+    PNG_MAX_SIDE / height, Math.sqrt(PNG_MAX_PIXELS / width / height));
+  // A picture's size in its own pixels: the root's width and height, which
+  // the crop (cropExportSvg) and a size preset (frameExportSvg) both set.
+  const pictureSize = picture => {
+    const view = (picture.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    const width = Number(picture.getAttribute('width')) || view[2];
+    const height = Number(picture.getAttribute('height')) || view[3];
+    return {width, height};
+  };
+  // An SVG export drawn as a PNG at `requestedScale`, on `background`.
+  const rasterPng = async (markup, requestedScale, background = '#ffffff') => {
+    const svg = new DOMParser().parseFromString(markup, 'image/svg+xml');
     if (svg.querySelector('parsererror')) throw new Error('The diagram SVG could not be read');
     const picture = svg.documentElement;
-    const [, , width, height] = picture.getAttribute('viewBox').trim().split(/[\s,]+/).map(Number);
+    const {width, height} = pictureSize(picture);
     if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height))) {
       throw new Error('The diagram dimensions are invalid');
     }
-    const requestedScale = Number(options.scale ?? state.canvas.pngScale ?? 2);
     if (!Number.isFinite(requestedScale) || requestedScale < 1 || requestedScale > 4) {
       throw new Error('PNG resolution must be between 1× and 4×');
     }
-    const scale = Math.min(requestedScale, PNG_MAX_SIDE / width, PNG_MAX_SIDE / height,
-      Math.sqrt(PNG_MAX_PIXELS / width / height));
+    const scale = pngScaleFor(width, height, requestedScale);
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.floor(width * scale));
     canvas.height = Math.max(1, Math.floor(height * scale));
@@ -211,6 +225,11 @@
       URL.revokeObjectURL(url);
     }
   };
+  const exportPng = async (options = {}) => {
+    await document.fonts.ready;
+    const background = getComputedStyle(diagram).getPropertyValue('--diagram-surface').trim() || '#ffffff';
+    return rasterPng(exportSvg(options), Number(options.scale ?? state.canvas.pngScale ?? 2), background);
+  };
   // Editable draw.io cells use the current geometry, not the original project.
   // XML attributes are written through the DOM so names and labels stay data.
   const exportDrawio = ({includeLegend = legendEnabled('exportLegend')} = {}) => {
@@ -226,7 +245,9 @@
     const drawn = drawnBounds();
     const key = includeLegend ? legendLayout(legendEntries()) : null;
     const pictureWidth = Math.ceil(Math.max(drawn ? drawn.right - drawn.left : 320, key?.width || 0) + 64);
-    const pictureHeight = Math.ceil((drawn ? drawn.bottom - drawn.top : 180) + (key?.rows.length ? key.height + MARK.gap : 0) + 64);
+    const titleBlock = exportTitleBlock(drawn);
+    const pictureHeight = Math.ceil((drawn ? drawn.bottom - drawn.top : 180) + (key?.rows.length ? key.height + MARK.gap : 0)
+      + (titleBlock ? titleBlock.height + titleBlock.gap : 0) + 64);
     const sheet = append(xml.documentElement, 'diagram', {id: originalProject.slug,
       name: exportProject().title, infragram_crossings: crossingStyle()});
     const model = append(sheet, 'mxGraphModel', {dx: pictureWidth, dy: pictureHeight,
@@ -237,6 +258,21 @@
     append(root, 'mxCell', {id: '1', parent: '0'});
     const colors = canvasPalette();
     let annotationBottom = drawn?.bottom || 0;
+    if (titleBlock) {
+      // The title and description above the drawing, as text cells that
+      // read back as notes (convert/drawio.py), where the picture has them.
+      const textCell = (id, role, lines, top, size, lineHeight, colour, bold) => {
+        const cell = append(root, 'mxCell', {id, value: lines.join('\n'), infragram_role: role, vertex: 1, parent: '1',
+          style: `text;html=0;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=${size};fontFamily=Inter;${bold ? 'fontStyle=1;' : ''}fontColor=${colour};strokeColor=none;fillColor=none;spacing=0;`});
+        append(cell, 'mxGeometry', {x: titleBlock.x, y: top, width: Math.ceil(Math.max(titleBlock.width, drawn.right - drawn.left)),
+          height: lines.length * lineHeight, as: 'geometry'});
+      };
+      if (titleBlock.titles.length) textCell('infragram:title-block', 'title', titleBlock.titles, titleBlock.top,
+        titleBlock.titleSize, titleBlock.titleLine, colors.text, true);
+      if (titleBlock.descriptions.length) textCell('infragram:description', 'description', titleBlock.descriptions,
+        titleBlock.top + titleBlock.titles.length * titleBlock.titleLine + titleBlock.descGap,
+        titleBlock.descSize, titleBlock.descLine, colors.secondary, false);
+    }
     if (state.canvas.titlePlacement === 'caption') {
       const lines = legendLayout([{label: originalProject.title}], 640).rows[0]?.lines || [];
       const caption = append(root, 'mxCell', {id: 'infragram:title', value: lines.join('\n'),
@@ -266,7 +302,10 @@
       + (item.detail ? `<br>${escapeText(item.detail).split('\n').join('<br>')}` : '')
       + (isPanel(item) ? panelRows(item).map(row => '<hr>' + row.map(cell => {
         const tone = toneOf(cell.tone);
-        const words = [cell.title ? `<b>${escapeText(cell.title)}</b>` : '', ...cellLines(cell).map(escapeText)]
+        const meter = cellMeter(cell);
+        // a meter in draw.io's own text: filled and empty dots (drawio.py)
+        const words = [cell.title ? `<b>${escapeText(cell.title)}</b>` : '', ...cellLines(cell).map(escapeText),
+          meter ? '&#9679;'.repeat(meter[0]) + '&#9675;'.repeat(meter[1] - meter[0]) : '']
           .filter(Boolean).join('<br>');
         return tone ? `<span style="background-color:${tone[0]}">${words}</span>` : words;
       }).join(' &#124; ')).join('') : '');
@@ -298,10 +337,12 @@
       const icon = node.displayMode === 'icon' && !panel;
       const square = icon ? glyphSquare(node) : null;
       const box = square ? {x: square.x, y: square.y, width: square.size, height: square.size} : node;
-      let art = node.iconUri?.replace(/;base64,/, ',');
-      if (node.iconUri && inkFilter(node.iconUri)) {
-        const wrapped = `<svg xmlns="${SVG_NS}" viewBox="0 0 64 64"><defs>${INK_ON_DARK_FILTER}</defs>`
-          + `<image href="${escapeText(node.iconUri)}" width="64" height="64" filter="url(#${INK_ON_DARK})"/></svg>`;
+      const drawnIcon = drawnIconUri(node);
+      let art = drawnIcon?.replace(/;base64,/, ',');
+      if (drawnIcon && inkFilter(drawnIcon)) {
+        const parts = inkFilter(drawnIcon).includes(DARK_PARTS);
+        const wrapped = `<svg xmlns="${SVG_NS}" viewBox="0 0 64 64"><defs>${parts ? DARK_PARTS_FILTER : INK_ON_DARK_FILTER}</defs>`
+          + `<image href="${escapeText(drawnIcon)}" width="64" height="64" filter="url(#${parts ? DARK_PARTS : INK_ON_DARK})"/></svg>`;
         art = 'data:image/svg+xml,' + btoa(Array.from(new TextEncoder().encode(wrapped),
           byte => String.fromCharCode(byte)).join(''));
       }
@@ -337,14 +378,17 @@
     const wires = edgeGeometry();
     refreshRouteContext();
     wires.forEach(item => connectorPath(item));
+    fanPorts(wires);
     wires.forEach(item => connectorPath(item));
     spreadLanes(wires);
     wires.forEach(item => {
       const edge = item.edge;
-      if (!ids.has(edge.source) || !ids.has(edge.target)) return;
+      // a wire aimed at a frame is joined to the frame's cell (frameEnd)
+      const from = item.source.frameId || edge.source, to = item.target.frameId || edge.target;
+      if (!ids.has(from) || !ids.has(to)) return;
       const corners = captionCorners(item);
       if (corners.length < 2) return;
-      const source = ids.get(edge.source), target = ids.get(edge.target);
+      const source = ids.get(from), target = ids.get(to);
       const a = ancestors(source), b = ancestors(target);
       const parent = a.filter((id, index) => id === b[index]).at(-1) || '1';
       const origin = originFor(parent);
@@ -361,16 +405,26 @@
       const dash = edgeDash(edge);
       const text = edgeTextStyle(edge);
       const arrow = {triangle: 'block', open: 'open', circle: 'oval', diamond: 'diamond'}[edgeArrow(edge)];
-      const style = `edgeStyle=none;rounded=${cornerRadius(edge) > 0 ? 1 : 0};html=1;`
-        + (crossingStyle() === 'bridge' ? `jumpStyle=arc;jumpSize=${METRICS.router.crossing_radius * 2};` : 'jumpStyle=none;')
-        + pin(edge.source, corners[0], 'exit') + pin(edge.target, corners.at(-1), 'entry')
+      const strokeWidth = Number(edge.style?.width) || edge.width || WIRE_WIDTH;
+      // draw.io carries what it can of the picture: the bend (an edge's
+      // arcSize is the bend's diameter), the crossing mark (a jump goes on the
+      // edge drawn later, as the picture's gap does), and the head's length
+      const bend = cornerRadius(edge);
+      const headLength = (ARROWHEADS.heads[edgeArrow(edge)] || ARROWHEADS.heads[ARROWHEADS.default]).length;
+      const crossing = crossingStyle();
+      const style = `edgeStyle=none;rounded=${bend > 0 ? 1 : 0};${bend > 0 ? `arcSize=${bend * 2};` : ''}html=1;`
+        + (crossing === 'bridge' ? `jumpStyle=arc;jumpSize=${METRICS.router.crossing_radius * 2};`
+          : crossing === 'gap' ? `jumpStyle=gap;jumpSize=${METRICS.router.crossing_gap * 2 + strokeWidth};` : 'jumpStyle=none;')
+        + pin(from, corners[0], 'exit') + pin(to, corners.at(-1), 'entry')
         // a wire's stored colours and face pass the same checks as a card's,
         // so a stored value can never add a style key of its own
-        + `strokeColor=${paintOf(edgeThemeStroke(edge), colors.wire)};strokeWidth=${Number(edge.style?.width) || edge.width || 1.4};`
+        + `strokeColor=${paintOf(edgeThemeStroke(edge), colors.wire)};strokeWidth=${strokeWidth};`
         + `endArrow=${direction === 'none' ? 'none' : arrow};startArrow=${direction === 'both' ? arrow : 'none'};`
+        + `endSize=${headLength};startSize=${headLength};`
         + `fontColor=${paintOf(text.textColor, colors.text)};fontSize=${Number(text.fontSize) || 12};`
         + `fontFamily=${styleWord(text.fontFamily || 'Inter')};textOpacity=${Number.isFinite(Number(text.opacity)) ? Number(text.opacity) : 100};`
-        + (dash ? `dashed=1;dashPattern=${styleWord(dash).replace(/,/g, ' ')};` : '');
+        // fixDash: the pattern in pixels, as the picture draws it, not in stroke widths
+        + (dash ? `dashed=1;fixDash=1;dashPattern=${styleWord(dash).replace(/,/g, ' ')};` : '');
       const cell = append(root, 'mxCell', {id: `wire:${edge.id}`, value: escapeText(edge.label || ''),
         edge: 1, parent, source, target, style});
       const geometry = append(cell, 'mxGeometry', {relative: 1, as: 'geometry'});
@@ -481,17 +535,152 @@
   document.querySelector('[data-download-html]').addEventListener('click', () => download(
     `${originalProject.slug}.html`, 'text/html', exportHtml(),
   ));
-  document.querySelector('[data-download-svg]').addEventListener('click', () => download(
-    `${originalProject.slug}.svg`, 'image/svg+xml', exportSvg(),
-  ));
-  document.querySelector('[data-download-drawio]')?.addEventListener('click', () => download(
-    `${originalProject.slug}.drawio`, 'application/xml', exportDrawio(),
-  ));
+  // ---- The download menu's picture options (header.py download_menu) ----
+  // Theme, display and size, spelled as the command line spells them
+  // (--theme, --display, --size) and with its defaults: light, the
+  // document's own look, fit. They shape what the menu downloads and nothing
+  // else: the page keeps its own theme and look, and the editor's export API
+  // (window.infragramEditor.exportSvg, which the command line drives) is
+  // untouched by them.
+  const exportSizeSelect = document.querySelector('[data-export-size]');
+  const exportSizes = new Map([...(exportSizeSelect?.options || [])].map(option => [option.value,
+    option.dataset.width ? {width: Number(option.dataset.width), height: Number(option.dataset.height),
+      margin: Number(option.dataset.margin)} : null]));
+  const exportChoices = () => ({
+    theme: state.canvas.exportTheme === 'dark' ? 'dark' : 'light',
+    display: ['card', 'icon'].includes(state.canvas.exportDisplay) ? state.canvas.exportDisplay : null,
+    size: exportSizes.has(state.canvas.exportSize) ? state.canvas.exportSize : 'fit',
+  });
+  // Draws `draw()` with the chosen theme and look, then puts the page back
+  // exactly as it was, before anything is painted: the look is laid out on
+  // a copy of the state that is thrown away, never saved and never undone.
+  const withExportChoices = draw => {
+    const {theme, display} = exportChoices();
+    const palette = document.body.dataset.workspacePalette || 'light';
+    const retheme = palette !== theme;
+    const current = state.canvas.displayMode === 'icon' ? 'icon' : 'card';
+    const saved = display && display !== current ? JSON.stringify(state) : null;
+    if (retheme) applyWorkspaceTheme(theme);
+    if (saved) applyProjectDisplayMode(display, {persist: false});
+    else if (retheme) renderGraph();
+    try {
+      return draw();
+    } finally {
+      if (retheme) applyWorkspaceTheme(palette);
+      if (saved) {
+        state = JSON.parse(saved);
+        syncCanvasGeometry();
+      }
+      if (retheme || saved) renderGraph();
+    }
+  };
+  // A picture on the canvas a size preset names, as exports/framing.py puts
+  // it: the drawing, cropped with no margin, centred and filling the canvas
+  // up to the preset's margin, the ground carried out to the edges. Returns
+  // the markup and the drawing's scale on the canvas.
+  const frameExportSvg = (markup, preset) => {
+    const parsed = new DOMParser().parseFromString(markup, 'image/svg+xml');
+    const picture = parsed.documentElement;
+    const [x, y, w, h] = picture.getAttribute('viewBox').trim().split(/[\s,]+/).map(Number);
+    const scale = Math.min((preset.width - 2 * preset.margin) / w, (preset.height - 2 * preset.margin) / h);
+    const view = {width: preset.width / scale, height: preset.height / scale};
+    view.x = x - (view.width - w) / 2;
+    view.y = y - (view.height - h) / 2;
+    const round = value => String(Math.round(value * 100) / 100);
+    picture.setAttribute('viewBox', [view.x, view.y, view.width, view.height].map(round).join(' '));
+    picture.setAttribute('width', String(preset.width));
+    picture.setAttribute('height', String(preset.height));
+    const ground = picture.querySelector('[data-export-background]');
+    if (ground) ['x', 'y', 'width', 'height'].forEach(name => ground.setAttribute(name, round(view[name])));
+    return {markup: `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(picture)}`, scale};
+  };
+  // Text under this many pixels at a preset's own size cannot be read on a
+  // slide or a page (exports/framing.py MIN_TEXT_PX).
+  const MIN_TEXT_PX = 9;
+  // The picture the menu's PNG and SVG download, with what the menu reports
+  // about it: its size in its own pixels, its ground and how tall its
+  // smallest text comes out (null when that is its own size, as on Fit).
+  const menuPicture = () => withExportChoices(() => {
+    const preset = exportSizes.get(exportChoices().size);
+    const background = getComputedStyle(diagram).getPropertyValue('--diagram-surface').trim() || '#ffffff';
+    let markup = exportSvg({margin: preset ? 0 : 32}), textPx = null;
+    if (preset) {
+      const framed = frameExportSvg(markup, preset);
+      const sizes = [...markup.matchAll(/font-size(?:\s*=\s*"|\s*:\s*)([\d.]+)/g)].map(match => Number(match[1])).filter(size => size > 0);
+      markup = framed.markup;
+      textPx = sizes.length ? Math.min(...sizes) * framed.scale : null;
+    }
+    const opening = markup.match(/<svg\b[^>]*>/)?.[0] || '';
+    const number = name => Number(opening.match(new RegExp(`\\s${name}="([\\d.]+)"`))?.[1]);
+    return {markup, background, textPx, width: number('width'), height: number('height')};
+  });
+  // A dark picture needs every icon's ink measured (08-theme-and-layout), or
+  // a dark-ink icon is drawn unfiltered on the dark ground.
+  const readyForChoices = async () => {
+    await document.fonts.ready;
+    if (exportChoices().theme === 'dark') {
+      await Promise.all([...new Set(state.nodes.map(node => node.iconUri).filter(Boolean))].map(measureInk));
+    }
+  };
+  const groupDigits = value => Math.round(value).toLocaleString('en-US');
+  // What the menu says about the picture: the PNG's size in pixels beside
+  // its scale, and a note when a size preset leaves the text too small.
+  const scaleLabel = document.querySelector('[data-png-scale-label]');
+  const sizeNote = document.querySelector('[data-export-size-note]');
+  const describeDownload = () => {
+    if (!scaleLabel) return;
+    const requested = Number(state.canvas.pngScale) || 2;
+    try {
+      const {width, height, textPx} = menuPicture();
+      const scale = pngScaleFor(width, height, requested);
+      scaleLabel.textContent = `${requested}× · ${groupDigits(Math.floor(width * scale))} × ${groupDigits(Math.floor(height * scale))} px`
+        + (scale < requested ? ', browser limit' : '');
+      if (sizeNote) {
+        sizeNote.hidden = !(textPx !== null && textPx < MIN_TEXT_PX);
+        sizeNote.textContent = sizeNote.hidden ? '' : `The smallest text comes out about ${textPx.toFixed(1)} px high at this size, too small to read. Fit keeps it at full size.`;
+      }
+    } catch (error) {
+      scaleLabel.textContent = `${requested}×`;
+    }
+  };
+  document.querySelectorAll('[data-export-theme-choice]').forEach(choice => choice.addEventListener('click', () => {
+    state.canvas.exportTheme = choice.dataset.exportThemeChoice === 'dark' ? 'dark' : 'light';
+    persist();
+    updateInspector();
+    describeDownload();
+  }));
+  document.querySelectorAll('[data-export-display-choice]').forEach(choice => choice.addEventListener('click', () => {
+    const look = choice.dataset.exportDisplayChoice;
+    // the document's own look is no choice at all, so it follows the document
+    state.canvas.exportDisplay = look === (state.canvas.displayMode === 'icon' ? 'icon' : 'card') ? null : look;
+    persist();
+    updateInspector();
+    describeDownload();
+  }));
+  exportSizeSelect?.addEventListener('change', () => {
+    state.canvas.exportSize = exportSizes.has(exportSizeSelect.value) ? exportSizeSelect.value : 'fit';
+    persist();
+    describeDownload();
+  });
+  // Scale, title and legend are set by 25-panels; the report follows them.
+  document.querySelectorAll('.download-options [data-png-scale-choice]').forEach(choice => choice.addEventListener('click', describeDownload));
+  document.querySelectorAll('.download-options [data-legend-setting]').forEach(control => control.addEventListener('change', describeDownload));
+  document.querySelector('[data-download-svg]').addEventListener('click', async () => {
+    await readyForChoices();
+    download(`${originalProject.slug}.svg`, 'image/svg+xml', menuPicture().markup);
+  });
+  document.querySelector('[data-download-drawio]')?.addEventListener('click', async () => {
+    await readyForChoices();
+    download(`${originalProject.slug}.drawio`, 'application/xml', withExportChoices(() => exportDrawio()));
+  });
   document.querySelector('[data-download-png]')?.addEventListener('click', async event => {
     const button = event.currentTarget;
     button.disabled = true;
     try {
-      download(`${originalProject.slug}.png`, 'image/png', await exportPng());
+      await readyForChoices();
+      const picture = menuPicture();
+      download(`${originalProject.slug}.png`, 'image/png',
+        await rasterPng(picture.markup, Number(state.canvas.pngScale) || 2, picture.background));
     } catch (error) {
       setStatus(`PNG download failed: ${error.message}`);
     } finally {
@@ -593,12 +782,19 @@
   }));
   // The download menu is a <details>. It closes when an item is chosen --
   // before the item's own handler runs, so a saved page never keeps it
-  // open -- on a press anywhere else, and on Escape.
+  // open -- on a press anywhere else, on Escape and, where the panel covers
+  // the page (a phone), on its Close button; the last two hand the focus
+  // back to the Download button. Opened, it measures the picture it offers.
   const downloadMenu = document.querySelector('[data-download-menu]');
   if (downloadMenu) {
+    const closeDownloadMenu = () => {
+      downloadMenu.open = false;
+      downloadMenu.querySelector('summary').focus();
+    };
     downloadMenu.addEventListener('click', event => {
       if (event.target.closest('[data-download-action]')) downloadMenu.open = false;
     }, true);
+    downloadMenu.querySelector('[data-download-close]')?.addEventListener('click', closeDownloadMenu);
     document.addEventListener('pointerdown', event => {
       if (downloadMenu.open && !downloadMenu.contains(event.target)) downloadMenu.open = false;
     });
@@ -606,7 +802,11 @@
       if (event.key !== 'Escape' || !downloadMenu.open) return;
       event.preventDefault();
       event.stopPropagation();
-      downloadMenu.open = false;
-      downloadMenu.querySelector('summary').focus();
+      closeDownloadMenu();
     });
+    downloadMenu.addEventListener('toggle', () => {
+      if (downloadMenu.open) requestAnimationFrame(describeDownload);
+    });
+    // a page saved or opened with the menu open has missed its toggle
+    if (downloadMenu.open) requestAnimationFrame(describeDownload);
   }

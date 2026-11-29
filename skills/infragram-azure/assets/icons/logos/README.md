@@ -33,8 +33,8 @@ logos/
 `python scripts/importers/brand-icons.py --source-root scripts/cloud-diagram-sources`
 rebuilds the *complete* thesvg set (thousands of slugs). After running it,
 prune back to the referenced slugs so the catalog counts, `families.json`,
-node classes (`infragram gen:nodes`), and the icon index
-(`infragram build:index`) stay consistent. Adding a slug is a deliberate
+node classes (`infragram-azure gen:nodes`), and the icon index
+(`infragram-azure build:index`) stay consistent. Adding a slug is a deliberate
 decision recorded in `THIRD_PARTY_LICENSES.md`.
 
 ## Licensing — check `license_status` before use

@@ -2,7 +2,7 @@
 """Check infrastructure project documents, exported pages and pictures.
 
 Usage:
-    infragram check <file or folder> [more...]
+    infragram-azure check <file or folder> [more...]
     python project_check.py <file or folder> [more...]
 
 A project document (``.infragram.json``, schema version 1, 2 or 3) is checked
@@ -1029,6 +1029,9 @@ _ATTR = re.compile(r'([a-zA-Z:-]+)="([^"]*)"')
 #: The provider mark, seated by both renderers in a band below the drawing.
 _MARK_SVG = re.compile(r"<svg\b([^>]*\bdata-brand-mark\b[^>]*)>")
 _STATUS_BLOCK = re.compile(r'<g data-status-block="[^"]*">(.*?)</g>', re.S)
+#: The title and description an export carries above the drawing
+#: (builders/title_block.py, the editor's titleBlockSvg).
+_TITLE_BLOCK = re.compile(r'<g data-title-block="[^"]*"[^>]*>(.*?)</g>', re.S)
 _TEXT_HEAD = re.compile(r"<text\s([^>]*)>")
 _VIEWBOX = re.compile(r'viewBox="' + _NUM + r"\s+" + _NUM + r"\s+" + _NUM + r"\s+" + _NUM + '"')
 _TAG = re.compile(r"<[^>]+>")
@@ -1196,8 +1199,13 @@ class Picture:
         self.frames: dict[str, Box] = {}  # each frame's box
         self.mark: Box | None = None  # the provider mark, if drawn
         self.status: list[Box] = []  # the status lines above the drawing
+        self.title_block: list[Box] = []  # the title and description lines above it
         self.edges: list[Edge] = []
         self.labels: dict[str, Box] = {}
+        #: the wire each caption names, by the wire's id, where the picture
+        #: says (the static picture's ``data-caption-edge``); the editor's
+        #: captions are keyed by their wire's own id
+        self.label_edges: dict[str, str] = {}
         self.static = False
 
 
@@ -1233,6 +1241,15 @@ def read_picture(svg: str) -> Picture:
         attrs = _attrs(raw)
         size, x, base = _num(attrs.get("font-size"), 10), _num(attrs.get("x")), _num(attrs.get("y"))
         picture.status.append(Box(x, base - 0.8 * size, x + 1, base + 0.25 * size, "status line"))
+
+    # The title block's lines, measured as the checker measures all text;
+    # read so it can be held inside the picture and clear of the drawing,
+    # and never mistaken for a card's or a caption's text.
+    for block in _TITLE_BLOCK.findall(svg):
+        for raw, text in _TEXT.findall(block):
+            line = _text_box(_attrs(raw), text)
+            if line is not None:
+                picture.title_block.append(line)
 
     for head, node_id, display, dx, dy, body in _NODE_GROUP.findall(svg):
         dx, dy = float(dx), float(dy)
@@ -1341,8 +1358,11 @@ def read_picture(svg: str) -> Picture:
             # a caption is the chip drawn behind its text, where there is one:
             # a numbered caption's text starts past its step circle, so the
             # text alone stands away from the wire the chip sits beside
-            chips = [_rect_box(_attrs(raw)) for raw in _RECT.findall(link_layer.group(1))]
-            for index, (raw, text) in enumerate(_TEXT.findall(link_layer.group(1))):
+            # a crossing's mask (a gap's rectangles, a bridge's full-picture
+            # ground) is no chip: only what is drawn counts
+            drawn = re.sub(r"<mask\b.*?</mask>", "", link_layer.group(1), flags=re.S)
+            chips = [_rect_box(_attrs(raw)) for raw in _RECT.findall(drawn)]
+            for index, (raw, text) in enumerate(_TEXT.findall(drawn)):
                 # a step's number sits in its caption's chip: the caption, not a second one
                 if "data-edge-step-number" in raw:
                     continue
@@ -1353,6 +1373,9 @@ def read_picture(svg: str) -> Picture:
                         (chip for chip in chips if chip.contains_point(middle_x, middle_y)), None
                     )
                     picture.labels[f"label-{index}"] = chip or box
+                    owner = _attrs(raw).get("data-caption-edge")
+                    if owner:
+                        picture.label_edges[f"label-{index}"] = owner
         return picture
 
     for boundary_id, body in _BOUNDARY_GROUP.findall(svg):
@@ -1448,6 +1471,112 @@ def _hug_run(frame: Box, ax: float, ay: float, bx: float, by: float) -> float:
         if any(abs(ax - edge) <= FRAME_HUG for edge in (frame.left, frame.right)):
             run = max(run, along)
     return run
+
+
+_GAP_COMMAND = re.compile(r"([MLQHV])([^MLQHV]*)")
+_MASK = re.compile(r'<mask\b[^>]*\bid="([^"]+)"[^>]*>(.*?)</mask>', re.S)
+_WIRE_TAG = re.compile(r"<path\b[^>]*>")
+
+
+def _gap_segments(d: str) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """A wire's level and upright runs as the renderers break them
+    (builders/crossings.py ``_segments``): the L, H and V steps that run
+    along one axis; a bend's curve is not a run."""
+    if set(re.findall(r"[A-Za-z]", d)) - set("MLQHVeE"):
+        return []
+    point = (0.0, 0.0)
+    runs = []
+    for command, body in _GAP_COMMAND.findall(d):
+        values = [float(number) for number in re.findall(_NUM, body)]
+        if not values:
+            continue
+        if command == "H":
+            end = (values[0], point[1])
+        elif command == "V":
+            end = (point[0], values[0])
+        else:
+            end = (values[-2], values[-1])
+        if command in "LHV" and (point[0] == end[0] or point[1] == end[1]):
+            runs.append((point, end))
+        point = end
+    return runs
+
+
+def _crossing_gaps(svg: str) -> list[tuple[str, float, float, float, float]]:
+    """Every crossing that must carry a gap, as (wire path, x, y, half
+    width, half height) of the stretch the gap must clear, by the house rule
+    (builders/crossings.py ``gap_plan``): the wire drawn later breaks
+    ``crossing_gap`` px either side of the earlier wire's stroke, wherever
+    the gap clears the broken run's ends -- and an arrowhead's shaft at the
+    wire's own ends -- and the earlier wire runs on past it."""
+    metrics = render_metrics().get("router", {})
+    gap = float(metrics.get("crossing_gap", 3.0))
+    spec = arrowhead_spec() or {}
+    shaft = float(spec.get("shaft", 12.0))
+    # the editor's wires, else the static picture's link layer, in the
+    # order they are drawn
+    if "data-graph-edge" in svg:
+        tags = _EDGE_PATH.findall(svg)
+    else:
+        layer = _STATIC_LINK_LAYER.search(svg)
+        drawn = re.sub(r"<mask\b.*?</mask>", "", layer.group(1), flags=re.S) if layer else ""
+        tags = _WIRE_TAG.findall(drawn)
+    wires = []
+    for raw in tags:
+        attrs = _attrs(raw)
+        d = attrs.get("d", "")
+        if d.startswith("M"):
+            wires.append((d, _num(attrs.get("stroke-width"), 1.0)))
+    found = []
+    segments = [(index, a, b) for index, (d, _) in enumerate(wires) for a, b in _gap_segments(d)]
+    ends: dict[int, tuple[int, int]] = {}
+    for position, (index, _, _) in enumerate(segments):
+        first, _last = ends.get(index, (position, position))
+        ends[index] = (first, position)
+    level = [(n, s) for n, s in enumerate(segments) if s[1][1] == s[2][1]]
+    upright = [(n, s) for n, s in enumerate(segments) if s[1][0] == s[2][0]]
+    for hn, h in level:
+        for vn, v in upright:
+            if h[0] == v[0]:
+                continue
+            x, y = v[1][0], h[1][1]
+            (bn, broken), (_, over) = ((hn, h), (vn, v)) if h[0] > v[0] else ((vn, v), (hn, h))
+            along = 0 if broken is h else 1
+            at = (x, y)[along]
+            reach = wires[over[0]][1] / 2 + gap
+            low = min(broken[1][along], broken[2][along])
+            high = max(broken[1][along], broken[2][along])
+            first, last = ends[broken[0]]
+
+            def meets(
+                value: float,
+                bn: int = bn,
+                broken=broken,
+                along: int = along,
+                first: int = first,
+                last: int = last,
+            ) -> bool:
+                return (bn == first and abs(broken[1][along] - value) < 0.01) or (
+                    bn == last and abs(broken[2][along] - value) < 0.01
+                )
+
+            near_low = reach + 1 + (shaft if meets(low) else 0)
+            near_high = reach + 1 + (shaft if meets(high) else 0)
+            if not low + near_low < at < high - near_high:
+                continue
+            across = 1 - along
+            side = wires[broken[0]][1] / 2 + 1
+            cross_at = (x, y)[across]
+            if not (
+                min(over[1][across], over[2][across]) + side
+                < cross_at
+                < max(over[1][across], over[2][across]) - side
+            ):
+                continue
+            stroke = wires[over[0]][1] / 2
+            half = (stroke + gap, 0.0) if broken is h else (0.0, stroke + gap)
+            found.append((wires[broken[0]][0], x, y, half[0], half[1]))
+    return found
 
 
 def _cut_by_border(box: Box, frame: Box) -> bool:
@@ -1579,7 +1708,8 @@ def _sides_met(picture: Picture, node_id: str, x: float, y: float) -> tuple[list
     complaint to make when it touches none. Cards: the box edge. Bare glyphs:
     the glyph's left, right or top edge, or the node's underside beneath the
     caption."""
-    box = picture.nodes[node_id]
+    # a wire aimed at a frame meets the frame's border, as it meets a card's
+    box = picture.nodes[node_id] if node_id in picture.nodes else picture.frames[node_id]
     if picture.node_display.get(node_id) == "icon":
         glyph = next((b for b in picture.node_text.get(node_id, []) if b.label == "glyph"), None)
         if glyph is None:
@@ -1693,12 +1823,26 @@ def _anchor_problem(
 
 
 def _endpoints_of(picture: Picture, edge: Edge) -> tuple[str | None, str | None]:
-    """The nodes a wire leaves and arrives at, found from where it touches."""
+    """The nodes a wire leaves and arrives at, found from where it touches:
+    a card or glyph, else the frame whose border it touches (a wire aimed at
+    a frame ends on the border), the innermost when several meet there."""
 
     def owner(point: tuple[float, float]) -> str | None:
         for node_id, box in picture.nodes.items():
             if box.contains_point(point[0], point[1], slack=2.5):
                 return node_id
+        x, y = point
+        bordered = [
+            (frame_id, box)
+            for frame_id, box in picture.frames.items()
+            if box.contains_point(x, y, slack=ANCHOR_TOLERANCE)
+            and not box.contains_point(x, y, slack=-ANCHOR_TOLERANCE)
+        ]
+        if bordered:
+            return min(
+                bordered,
+                key=lambda item: (item[1].right - item[1].left) * (item[1].bottom - item[1].top),
+            )[0]
         return None
 
     return owner(edge["start"]), owner(edge["end"])
@@ -1949,7 +2093,80 @@ def check_svg(svg: str, errors: list[str], project: dict | None = None) -> dict[
                     f"caption of connector {edge_id} stands {reach:.0f} px from the nearest wire"
                 )
 
-    # 3c. A wire keeps off the frames' borders: one running along a border
+    # 3c. No other wire runs through a caption's chip: the caption would
+    #     read as that wire's, or the two wires as one that meets there. A
+    #     caption set on its own wire, breaking the line it names, is fine.
+    for label_id, box in labels:
+        own = picture.label_edges.get(label_id, label_id)
+        if own not in {edge["id"] for edge in picture.edges}:
+            # the picture does not say: the nearest wire stands in for it
+            own = min(
+                picture.edges,
+                key=lambda edge: min(
+                    (
+                        _reach(box, ax, ay, bx, by)
+                        for (ax, ay), (bx, by) in zip(
+                            edge["points"], edge["points"][1:], strict=False
+                        )
+                    ),
+                    default=float("inf"),
+                ),
+                default={"id": ""},
+            )["id"]
+        inner = Box(box.left + 1, box.top + 1, box.right - 1, box.bottom - 1)
+        for edge in picture.edges:
+            if edge["id"] == own:
+                continue
+            checks += 1
+            points = edge["points"]
+            if any(
+                inner.crossed_by(ax, ay, bx, by)
+                for (ax, ay), (bx, by) in zip(points, points[1:], strict=False)
+            ):
+                errors.append(
+                    f"caption of connector {label_id} is crossed by connector {edge['id']}"
+                )
+
+    # 3e. Where two wires cross, the later one breaks (a line jump), so a
+    #     reader sees which way each goes: every crossing the house rule
+    #     marks carries a gap in the wire's mask that clears the other
+    #     wire's stroke. Only for a picture whose document asks for gaps,
+    #     the default; ``bridge`` and ``plain`` draw their own way.
+    crossing_style = "gap"
+    if isinstance(project, dict):
+        presentation = project.get("presentation")
+        if isinstance(presentation, dict):
+            crossing_style = str(presentation.get("crossings") or "gap")
+    if project is not None and crossing_style == "gap":
+        masks = {
+            mask_id: [
+                _rect_box(_attrs(raw))
+                for raw in _RECT.findall(body)
+                if _attrs(raw).get("fill", "").lower() in {"#000", "#000000", "black"}
+            ]
+            for mask_id, body in _MASK.findall(svg)
+        }
+        masked: dict[str, list[Box]] = {}
+        for raw in _WIRE_TAG.findall(svg):
+            attrs = _attrs(raw)
+            reference = re.match(r"url\(#([^)]+)\)", attrs.get("mask", ""))
+            if reference and attrs.get("d"):
+                masked[attrs["d"]] = masks.get(reference.group(1), [])
+        for path, x, y, half_x, half_y in _crossing_gaps(svg):
+            checks += 1
+            if not any(
+                box.left <= x - half_x + 0.01
+                and box.right >= x + half_x - 0.01
+                and box.top <= y - half_y + 0.01
+                and box.bottom >= y + half_y - 0.01
+                for box in masked.get(path, [])
+            ):
+                owner = next((edge["id"] for edge in picture.edges if edge["path"] == path), "?")
+                errors.append(
+                    f"connector {owner} crosses another wire at ({x:g},{y:g}) with no gap"
+                )
+
+    # 3d. A wire keeps off the frames' borders: one running along a border
     #     reads as the border, and the frame's outline as a wire.
     for edge in picture.edges:
         points = edge["points"]
@@ -1989,10 +2206,29 @@ def check_svg(svg: str, errors: list[str], project: dict | None = None) -> dict[
             checks += 1
             if not box.inside(picture.view):
                 errors.append("the status line above the drawing is cut off by the viewBox")
+        for box in picture.title_block:
+            checks += 1
+            if not box.inside(picture.view):
+                errors.append(f"the title block line {box.label!r} is cut off by the viewBox")
         for edge in picture.edges:
             checks += 1
             if any(not picture.view.contains_point(x, y, slack=0.5) for x, y in edge["points"]):
                 errors.append(f"connector {edge['id']} runs outside the viewBox")
+
+    # 5b. The title block stands clear of the drawing: no frame, card or
+    #     caption under its lines.
+    for line in picture.title_block:
+        for what, drawn in (
+            ("frame", picture.frames),
+            ("component", picture.nodes),
+            ("caption of connector", picture.labels),
+        ):
+            for item_id, item in drawn.items():
+                checks += 1
+                if line.overlaps(item):
+                    errors.append(
+                        f"the title block line {line.label!r} overlaps {what} {item_id!r}"
+                    )
 
     # 6. With the document beside it: every connection is drawn once, with the
     #    arrowheads and line the document asked for.
@@ -2350,7 +2586,7 @@ def utf8_output() -> None:
 def main(argv: list[str] | None = None) -> int:
     utf8_output()
     parser = argparse.ArgumentParser(
-        prog="infragram check",
+        prog="infragram-azure check",
         description="Check project documents, exported pages and pictures.",
         epilog="Exit status is 0 when every file passes and 1 otherwise.",
     )

@@ -1,4 +1,4 @@
-"""``infragram export:set``: every diagram in a folder, one folder per diagram.
+"""``infragram-azure export:set``: every diagram in a folder, one folder per diagram.
 
 A set is a folder of diagrams that belong together -- the views of one
 estate, a snapshot taken on one day: ``*.py`` diagram files, ``*.infragram.json``
@@ -23,7 +23,10 @@ The specs themselves are never moved or changed. Every spec is run before
 anything is written, so two specs drawing the same slug, or a file that
 closes no diagram, stop the set up front. Each diagram is checked in both
 looks, and each page is rendered several times and compared when a browser
-is available. Nothing is replaced without ``--force``.
+is available. A diagram folder the set wrote, untouched since, is rebuilt
+as an export rebuilds its files (exports/written.py); a folder someone else
+made, or one edited after the set wrote it, is replaced only with
+``--force``, so rebuilding a set is running it again.
 """
 
 from __future__ import annotations
@@ -66,7 +69,7 @@ _CHECKS = re.compile(r"(\d+) checks")
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="infragram export:set",
+        prog="infragram-azure export:set",
         description="Export every diagram spec in a folder, one folder per diagram, "
         "and write the set's README.",
     )
@@ -173,6 +176,10 @@ def _rebuild_flags(options: argparse.Namespace) -> list[str]:
         flags.append(f"--infracost {_quoted(options.infracost.as_posix())}")
     if options.status is not None:
         flags.append(f'--status "{options.status}"')
+    if options.title_block is False:
+        flags.append("--no-title")
+    if options.crossings is not None:
+        flags.append(f"--crossings {options.crossings}")
     if options.offline:
         flags.append("--offline")
     if options.timeout is not None:
@@ -215,7 +222,7 @@ def _quoted(path: str) -> str:
 
 
 #: The first line of a README export:set writes, so a rebuild knows the page is its own.
-README_MARK = "<!-- written by infragram export:set; rebuilt on every run -->"
+README_MARK = "<!-- written by infragram-azure export:set; rebuilt on every run -->"
 
 
 def _ours(readme: Path) -> bool:
@@ -334,11 +341,9 @@ def main(argv: list[str] | None = None) -> int:
             "its own; give them different titles or slugs: "
             + "; ".join(f"{slug} <- {', '.join(names)}" for slug, names in sorted(clashes.items()))
         )
-    taken = sorted(
-        str(output / project.slug)
-        for _, _, project, _ in loaded
-        if (output / project.slug).exists()
-    )
+    from ...exports import written
+
+    taken = [str(path) for path in written.blocking(output / p.slug for _, _, p, _ in loaded)]
     if taken and not options.force:
         return _refuse(f"refusing to replace {', '.join(taken)}; pass --force")
     # the folder's own README (the specs' folder is the default output) is
@@ -477,6 +482,8 @@ def main(argv: list[str] | None = None) -> int:
         f"{file_count} files | {total // 1024} KB"
     )
     print(f"README   {readme}")
+    # each diagram's folder as the set left it: the next run rebuilds it
+    written.remember(output / row["slug"] for row in rows)
     if not clean:
         print("ERROR: the set did not pass verification", file=sys.stderr)
         return 1

@@ -143,7 +143,7 @@
     const boundaryFill = boundary.style?.fill || boundary.fill || 'none';
     const label = boundary.labelCase === 'upper'
       ? String(boundary.name).toLocaleUpperCase() : boundary.name;
-    const labelSize = boundary.labelSize || 10;
+    const labelSize = boundary.labelSize || FRAME.labelSize;
     // Geometry from the document is read as numbers: a string here would
     // close the attribute it is interpolated into.
     const tab = Number(boundary.tab) || FRAME.tab;
@@ -151,7 +151,17 @@
     const by = Number(boundary.y) || 0;
     const bw = Number(boundary.width) || 0;
     const bh = Number(boundary.height) || 0;
-    const labelX = boundary.tabbed ? bx + tab + FRAME.labelGap : bx + 20;
+    // A plain grouping carries no glyph and draws no tab (builders/
+    // frame_style.py BARE_KINDS): its title starts just inside the border,
+    // on the tab's baseline, as the picture draws it.
+    const bare = boundary.tabbed && !boundary.iconUri;
+    // A narrow glyph (Azure's subscription key) leaves air on its right
+    // inside the tab: the title moves in by it, so every title starts about
+    // as far from its glyph's ink (labelPull, builders/frame_style.py
+    // title_pull, measured where the picture measures it).
+    const labelPull = Number(boundary.labelPull) || 0;
+    const labelX = bare ? bx + FRAME.bareLabelX
+      : boundary.tabbed ? bx + tab + FRAME.labelGap - labelPull : bx + 20;
     const labelY = boundary.tabbed
       ? boundary.y + tab / 2 + labelSize / FRAME.baselineDivisor
       : boundary.y + labelSize / FRAME.baselineDivisor;
@@ -168,7 +178,7 @@
     const textStyle = withCurrentFace({
       fontFamily: boundary.labelFont === 'sans' ? 'Inter' : 'Geist Mono',
       fontSize: labelSize,
-      fontWeight: boundary.labelWeight ?? 500,
+      fontWeight: boundary.labelWeight ?? FRAME.labelWeight,
       textAlign: 'left',
       textColor: boundary.style?.label || boundary.labelColor || colors.secondary,
       opacity: 100,
@@ -256,13 +266,24 @@
   // per character, at the face's advance: len * (size * advance), the order
   // Python multiplies in, so a share floors to the same pixel
   const panelText = (text, size, advance = null) => String(text).length * (advance ?? size * METRICS.text.advance);
-  const cellNeed = cell => Math.ceil(Math.max(panelText(cell.title || '', PANEL.cell_title_size),
+  // a value on a scale (cell.meter [value, of]), drawn as dots (panels.py)
+  const cellMeter = cell => (Array.isArray(cell.meter) && cell.meter.length === 2
+    && cell.meter.every(Number.isInteger) && cell.meter[1] >= 1 && cell.meter[1] <= 10
+    && cell.meter[0] >= 0 && cell.meter[0] <= cell.meter[1] ? cell.meter : null);
+  const meterWidth = meter => (meter ? meter[1] * PANEL.meter_dot + (meter[1] - 1) * PANEL.meter_gap : 0);
+  const cellNeed = cell => Math.ceil(Math.max(panelText(cell.title || '', PANEL.cell_title_size), meterWidth(cellMeter(cell)),
     ...cellLines(cell).map(line => panelText(line, 0, PANEL.cell_advance))) + 2 * PANEL.cell_pad_x);
   const cellHeight = cell => 2 * PANEL.cell_pad_y + (cell.title ? PANEL.cell_title_line : 0)
-    + cellLines(cell).length * PANEL.cell_line;
+    + cellLines(cell).length * PANEL.cell_line + (cellMeter(cell) ? PANEL.meter_line : 0);
   const rowHeight = row => Math.max(...row.map(cellHeight));
+  // A row's cells share it equally, so like rows in cards side by side line
+  // up; only when an equal share would cut a cell's text does each take a
+  // share by what its text needs (panels.py cell_widths).
   const cellWidths = (row, width) => {
     const needs = row.map(cellNeed);
+    const equal = row.slice(0, -1).map(() => Math.floor(width / row.length + 1e-9));
+    equal.push(width - equal.reduce((sum, share) => sum + share, 0));
+    if (equal.every((share, index) => share >= needs[index])) return equal;
     const total = needs.reduce((sum, need) => sum + need, 0);
     const shares = needs.slice(0, -1).map(need => Math.floor(need * width / total + 1e-9));
     return [...shares, width - shares.reduce((sum, share) => sum + share, 0)];
@@ -290,18 +311,23 @@
   const panelFloor = node => ({width: PANEL.min_width, height: panelSize(node).height});
   // Compartments as the Style tab writes them: a row a line, || between
   // cells, | before each line under a cell's title, [tone] first to fill it.
+  // A meter is its own line, (2/5).
   const sectionsText = node => panelRows(node).map(row => row.map(cell => `${cell.tone ? `[${cell.tone}] ` : ''}`
-    + [cell.title || '', ...cellLines(cell)].join(' | ').replace(/^ \| /, '| ')).join(' || ')).join('\n');
+    + [cell.title || '', ...cellLines(cell), ...(cellMeter(cell) ? [`(${cellMeter(cell).join('/')})`] : [])]
+      .join(' | ').replace(/^ \| /, '| ')).join(' || ')).join('\n');
   const parseSections = text => String(text).split('\n').map(line => line.trim()).filter(Boolean).map(line => line
     .split('||').map(part => {
       let rest = part.trim();
       const toned = rest.match(/^\[([a-z]+)\]\s*/);
       if (toned) rest = rest.slice(toned[0].length);
       const [title, ...lines] = rest.split('|').map(piece => piece.trim());
-      const cell = {title: title || '', lines: lines.filter(Boolean)};
+      const scale = lines.map(line => line.match(/^\((\d+)\/(\d+)\)$/)).find(Boolean);
+      const cell = {title: title || '', lines: lines.filter(line => line && !/^\(\d+\/\d+\)$/.test(line))};
       if (toned && TONES[toned[1]]) cell.tone = toned[1];
+      const meter = scale ? [Number(scale[1]), Number(scale[2])] : null;
+      if (meter && cellMeter({meter})) cell.meter = meter;
       return cell;
-    }).filter(cell => cell.title || cell.lines.length)).filter(row => row.length);
+    }).filter(cell => cell.title || cell.lines.length || cell.meter)).filter(row => row.length);
   const panelFit = (text, room, advance) => {
     const budget = Math.max(1, Math.floor(room / advance + 1e-9));
     const value = String(text);
@@ -331,7 +357,8 @@
     const lane = node.panelIcon ? PANEL.icon_x + PANEL.icon : 0;
     const lines = [`${panelOutline(shape, w, h)} fill="${escapeText(paint)}" stroke="none"/>`];
     if (node.panelIcon && node.iconUri) {
-      lines.push(`<image href="${escapeText(node.iconUri)}" x="${insetX + PANEL.icon_x}" y="${insetY + PANEL.icon_y}" width="${PANEL.icon}" height="${PANEL.icon}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"${inkFilter(node.iconUri)}/>`);
+      const art = drawnIconUri(node);
+      lines.push(`<image href="${escapeText(art)}" x="${insetX + PANEL.icon_x}" y="${insetY + PANEL.icon_y}" width="${PANEL.icon}" height="${PANEL.icon}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"${inkFilter(art)}${statePaint(node)}/>`);
     }
     const sans = "'Inter',sans-serif";
     const room = w - 2 * (insetX + PANEL.pad_x + lane);
@@ -371,6 +398,16 @@
           lines.push(`<text x="${middle}" y="${panelBaseline(lineTop, PANEL.cell_line, PANEL.cell_size)}" fill="${colors.secondary}" font-size="${PANEL.cell_size}" font-family="${sans}" text-anchor="middle">${escapeText(panelFit(text, textRoom, PANEL.cell_advance))}</text>`);
           lineTop += PANEL.cell_line;
         });
+        const meter = cellMeter(cell);
+        if (meter) {
+          // the first dots filled in the ink, the rest outlined in the detail
+          // ink (panels.py meter_dots)
+          const start = middle - meterWidth(meter) / 2 + PANEL.meter_dot / 2;
+          const dots = Array.from({length: meter[1]}, (_, dot) => `<circle cx="${start + dot * (PANEL.meter_dot + PANEL.meter_gap)}" cy="${lineTop + PANEL.meter_line / 2}" r="${PANEL.meter_dot / 2 - 0.6}" `
+            + (dot < meter[0] ? `fill="${colors.text}"/>` : `fill="none" stroke="${colors.secondary}" stroke-width="1.2"/>`)).join('');
+          lines.push(`<g data-panel-meter="${meter[0]}/${meter[1]}" role="img" aria-label="${meter[0]} of ${meter[1]}">${dots}</g>`);
+          lineTop += PANEL.meter_line;
+        }
         left += width;
       });
       lines.push(`<line x1="0" y1="${top}" x2="${w}" y2="${top}" stroke="${escapeText(border)}" stroke-width="1"/>`);
@@ -405,16 +442,24 @@
     const captioned = iconOnly && node.height >= ICON_NODE.captionMinHeight;
     const iconSize = iconOnly
       ? Math.min(ICON_NODE.glyph, node.width - 8, (captioned ? node.height - 34 : node.height) - 8)
-      : 32;
-    const iconX = iconOnly ? (node.width - iconSize) / 2 : 14;
-    const iconY = iconOnly ? (captioned ? ICON_NODE.glyphTop : (node.height - iconSize) / 2) : (node.height - 32) / 2;
-    const fallbackIconSize = iconOnly ? Math.min(40, node.width - 8, node.height - 8) : 28;
-    const fallbackIconX = iconOnly ? (node.width - fallbackIconSize) / 2 : 16;
+      : CARD.icon;
+    const iconX = iconOnly ? (node.width - iconSize) / 2 : CARD.icon_x;
+    const iconY = iconOnly ? (captioned ? ICON_NODE.glyphTop : (node.height - iconSize) / 2) : (node.height - CARD.icon) / 2;
+    const fallbackIconSize = iconOnly ? Math.min(40, node.width - 8, node.height - 8) : CARD.blank;
+    const fallbackIconX = iconOnly ? (node.width - fallbackIconSize) / 2 : CARD.blank_x;
     const fallbackIconY = (node.height - fallbackIconSize) / 2;
-    const titleY = node.height / 2 - 2;
-    const detailY = node.height / 2 + 14;
-    const icon = node.iconUri
-      ? `<image href="${escapeText(node.iconUri)}" x="${iconX}" y="${iconY}" width="${iconSize}" height="${iconSize}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"${inkFilter(node.iconUri)}/>`
+    const titleY = node.height / 2 + CARD.title_dy;
+    const detailY = node.height / 2 + CARD.detail_dy;
+    const art = drawnIconUri(node);
+    // under a faint glyph, its artwork's shape in its ground's colour: the
+    // smallest tinted frame round its middle, else the drawing's paper
+    const backing = art && iconOnly && stateOpacity(node.attributes?.state) < 1
+      ? `<image data-state-backing="" href="${escapeText(art)}" x="${iconX}" y="${iconY}" width="${iconSize}" height="${iconSize}" preserveAspectRatio="xMidYMid meet" aria-hidden="true" filter="url(#${stateBacking(captionGround(
+        node.x + iconX + iconSize / 2, node.y + iconY + iconSize / 2,
+        getComputedStyle(diagram).getPropertyValue('--diagram-surface').trim() || colors.card))})"/>`
+      : '';
+    const icon = art
+      ? `${backing}<image href="${escapeText(art)}" x="${iconX}" y="${iconY}" width="${iconSize}" height="${iconSize}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"${inkFilter(art)}${statePaint(node)}/>`
       : `<rect x="${fallbackIconX}" y="${fallbackIconY}" width="${fallbackIconSize}" height="${fallbackIconSize}" rx="4" fill="${colors.control}"/><text x="${fallbackIconX + fallbackIconSize / 2}" y="${node.height / 2 + 5}" text-anchor="middle" font-family="'Inter',sans-serif" font-size="12" font-weight="600" fill="${colors.secondary}">${escapeText(String(node.name).slice(0, 1).toUpperCase())}</text>`;
     const selectedNode = isNodeSelected(node.id);
     const focusDimmed = Boolean(currentFlow && !currentFlow.nodes.has(node.id));
@@ -427,15 +472,15 @@
     const normalizedSearch = activeSearchQuery.trim().toLocaleLowerCase();
     const searchMatch = Boolean(normalizedSearch && `${node.name} ${node.detail} ${node.componentId} ${node.componentProvider}`.toLocaleLowerCase().includes(normalizedSearch));
     const searchDimmed = Boolean(normalizedSearch && !searchMatch);
-    const textStyle = withCurrentFace({fontFamily: 'Inter', fontSize: 12, fontWeight: 600,
+    const textStyle = withCurrentFace({fontFamily: 'Inter', fontSize: CARD.title_size, fontWeight: CARD.title_weight,
       textAlign: 'left', textColor: colors.text, opacity: 100, ...(node.textStyle || {})});
     const anchor = textStyle.textAlign === 'center' ? 'middle' : textStyle.textAlign === 'right' ? 'end' : 'start';
-    const textX = textStyle.textAlign === 'center' ? node.width / 2 : textStyle.textAlign === 'right' ? node.width - 12 : 54;
+    const textX = textStyle.textAlign === 'center' ? node.width / 2 : textStyle.textAlign === 'right' ? node.width - CARD.text_end : CARD.text_x;
     const captionChars = Math.max(6, Math.floor((node.width - 8) / (Number(textStyle.fontSize) * 0.58)));
     const caption = captioned
-      ? `<text x="${node.width / 2}" y="${iconY + iconSize + 16}" fill="${escapeText(textStyle.textColor)}" fill-opacity="${Number(textStyle.opacity) / 100}" font-family="'${escapeText(textStyle.fontFamily)}',sans-serif" font-size="${Number(textStyle.fontSize)}" font-weight="${escapeText(textStyle.fontWeight)}" text-anchor="middle">${escapeText(truncate(node.name, captionChars))}</text>`
-        + (node.detail && node.height >= ICON_NODE.captionMinHeight + 12
-          ? `<text x="${node.width / 2}" y="${iconY + iconSize + 31}" fill="${colors.secondary}" font-family="'Inter',sans-serif" font-size="10" text-anchor="middle">${escapeText(truncate(node.detail, Math.floor((node.width - 8) / 5.8)))}</text>`
+      ? `<text x="${node.width / 2}" y="${iconY + iconSize + ICON_NODE.captionGap}" fill="${escapeText(textStyle.textColor)}" fill-opacity="${Number(textStyle.opacity) / 100}" font-family="'${escapeText(textStyle.fontFamily)}',sans-serif" font-size="${Number(textStyle.fontSize)}" font-weight="${escapeText(textStyle.fontWeight)}" text-anchor="middle">${escapeText(truncate(node.name, captionChars))}</text>`
+        + (node.detail && node.height >= ICON_NODE.detailMinHeight
+          ? `<text x="${node.width / 2}" y="${iconY + iconSize + ICON_NODE.detailGap}" fill="${colors.secondary}" font-family="'Inter',sans-serif" font-size="${ICON_NODE.detailSize}" text-anchor="middle">${escapeText(truncate(node.detail, Math.floor((node.width - 8) / ICON_NODE.detailAdvance)))}</text>`
           : '')
       : '';
     // A resource the estate keeps without using says Unused in its top-right
@@ -451,11 +496,12 @@
     // detail, so a bare icon still explains itself with no script running.
     const nativeTitle = `<title>${escapeText([node.name, node.detail].filter(Boolean).join(' · '))}</title>`;
     const availableTitleWidth = textStyle.textAlign === 'center'
-      ? node.width - 24 : Math.max(48, node.width - textX - 12);
+      ? node.width - 24 : Math.max(CARD.min_room, node.width - textX - CARD.text_end);
     const maxNameChars = Math.max(
-      8, Math.floor(availableTitleWidth / (Number(textStyle.fontSize) * 0.58)),
+      CARD.min_chars, Math.floor(availableTitleWidth / (Number(textStyle.fontSize) * 0.58)),
     );
-    const maxDetailChars = Math.max(8, Math.floor(Math.max(48, node.width - 66) / 5.2));
+    const maxDetailChars = Math.max(CARD.min_chars,
+      Math.floor(Math.max(CARD.min_room, node.width - CARD.text_x - CARD.text_end) / CARD.detail_advance));
     const rotate = Number(node.angle) ? ` rotate(${Number(node.angle)} ${node.width / 2} ${node.height / 2})` : '';
     const scaleX = node.flipX ? -1 : 1;
     const scaleY = node.flipY ? -1 : 1;
@@ -469,13 +515,13 @@
     // caption under it -- an icon's box is wider than both, and an outline
     // round the box stood far off the drawing.
     const captionWidth = (text, size) => text.length * size * 0.58;
-    const detailShown = captioned && node.detail && node.height >= ICON_NODE.captionMinHeight + 12;
+    const detailShown = captioned && node.detail && node.height >= ICON_NODE.detailMinHeight;
     const hugWidth = iconOnly ? Math.min(node.width, Math.max(iconSize,
       captioned ? captionWidth(truncate(node.name, captionChars), Number(textStyle.fontSize)) : 0,
-      detailShown ? truncate(node.detail, Math.floor((node.width - 8) / 5.8)).length * 5.8 : 0)) : node.width;
+      detailShown ? truncate(node.detail, Math.floor((node.width - 8) / ICON_NODE.detailAdvance)).length * ICON_NODE.detailAdvance : 0)) : node.width;
     const hug = iconOnly
       ? {x: (node.width - hugWidth) / 2 - 6, y: iconY - 6, width: hugWidth + 12,
-        height: (captioned ? iconSize + (detailShown ? 35 : 21) : iconSize) + 12}
+        height: (captioned ? iconSize + (detailShown ? ICON_NODE.detailGap + 4 : ICON_NODE.captionGap + 5) : iconSize) + 12}
       : {x: 0, y: 0, width: node.width, height: node.height};
     // the Unused word in the corner sits inside the outline, never under it
     if (iconOnly && tag && node.attributes?.unused) {
@@ -520,7 +566,7 @@
       ${panel ? '' : icon}
       ${caption}
       ${iconOnly || panel ? '' : `<text x="${textX}" y="${titleY}" fill="${escapeText(textStyle.textColor)}" fill-opacity="${Number(textStyle.opacity) / 100}" font-family="'${escapeText(textStyle.fontFamily)}',sans-serif" font-size="${Number(textStyle.fontSize)}" font-weight="${escapeText(textStyle.fontWeight)}" text-anchor="${anchor}">${escapeText(truncate(node.name, maxNameChars))}</text>
-      ${node.detail ? `<text x="54" y="${detailY}" fill="${colors.secondary}" font-family="'Inter',sans-serif" font-size="9">${escapeText(truncate(node.detail, maxDetailChars))}</text>` : ''}`}
+      ${node.detail ? `<text x="${CARD.text_x}" y="${detailY}" fill="${colors.secondary}" font-family="'Inter',sans-serif" font-size="${CARD.detail_size}">${escapeText(truncate(node.detail, maxDetailChars))}</text>` : ''}`}
       ${flag}
       ${outline}
       ${ports}
@@ -597,7 +643,9 @@
   // letter (1 is A) -- the theme's main flow, or the second flow a wire's
   // stepFlow names (builders/render.py _step_badge, themes StepMark).
   const stepMark = edge => {
-    const marks = state.stepMarks || {};
+    // on a dark canvas the flow's colour lifted until it holds 3:1 against
+    // the ground, as Theme.step_mark works it out (state.py stepMarksDark)
+    const marks = (darkCanvas() && state.stepMarksDark) || state.stepMarks || {};
     return (edge.stepFlow ? marks.second : marks.main)
       || {color: state.stepColor || canvasPalette().text, shape: edge.stepFlow ? 'square' : 'circle', marks: 'numbers'};
   };
@@ -617,6 +665,42 @@
   // Every wire's corners in the current caption pass, as its caption is
   // placed along them: a numbered chip is kept off all of them.
   let captionWires = [];
+  // How far the other wires keep off a chip in this placement pass:
+  // WIRE_KEEP on the first, none on the second (captions.py keep).
+  let captionKeep = 0;
+  // Whether the first pass also keeps the other wires farther off the chip
+  // than its own wire (captions.py own).
+  let captionOwn = false;
+  // Whether a wire's level or upright run passes through the box, 1 px in
+  // from its edges (captions.py crosses).
+  const wireThrough = (points, box) => points.some((a, index) => {
+    const b = points[index + 1];
+    if (!b) return false;
+    if (Math.abs(a.y - b.y) < 0.01) {
+      return Math.min(a.x, b.x) < box.x + box.width - 1 && Math.max(a.x, b.x) > box.x + 1
+        && box.y + 1 < a.y && a.y < box.y + box.height - 1;
+    }
+    if (Math.abs(a.x - b.x) < 0.01) {
+      return Math.min(a.y, b.y) < box.y + box.height - 1 && Math.max(a.y, b.y) > box.y + 1
+        && box.x + 1 < a.x && a.x < box.x + box.width - 1;
+    }
+    return false;
+  });
+  // In the first pass every other wire keeps farther off the chip than its
+  // own wire does by caption.own_margin, so the caption names its own wire
+  // and no other (render-metrics.json; captions.py through_others).
+  const CAPTION_OWN_MARGIN = Number(METRICS.caption?.own_margin) || 0;
+  const ownReach = (box, corners) => Math.min(...corners.slice(1).map((b, index) => {
+    const a = corners[index];
+    return Math.hypot(
+      Math.max(box.x - Math.max(a.x, b.x), 0, Math.min(a.x, b.x) - (box.x + box.width)),
+      Math.max(box.y - Math.max(a.y, b.y), 0, Math.min(a.y, b.y) - (box.y + box.height)));
+  }));
+  const keptBox = (box, corners) => {
+    const keep = captionKeep && captionOwn && corners && corners.length > 1
+      ? Math.max(captionKeep, ownReach(box, corners) + CAPTION_OWN_MARGIN) : captionKeep;
+    return {x: box.x - keep, y: box.y - keep, width: box.width + 2 * keep, height: box.height + 2 * keep};
+  };
   const captionBoxAt = (item, x, y, side) => {
     const width = edgeLabelWidth(item.edge);
     const lead = captionLead(item.edge);
@@ -733,40 +817,41 @@
   // Nudged toward its wire until the chip comes within 2 px of it: the wire
   // runs 12 px below a level caption's anchor, 10 px left of a vertical one's.
   // A chip asked for on a vertical wire's left keeps its right edge off it.
+  // A chip asked for on the wire's other side (left of a vertical wire,
+  // below a level one) is onto it when nudged past where it was asked.
   const ontoWire = (item, nudged, spot, left = false) => {
-    if (spot.side === 'horizontal') return nudged.y + captionHeight(item.edge) / 2 - 4 > spot.y + 10;
+    if (spot.side === 'horizontal') {
+      return left ? nudged.y < spot.y : nudged.y + captionHeight(item.edge) / 2 - 4 > spot.y + 10;
+    }
     return left ? nudged.x > spot.x : nudged.x - 4 < spot.x - 8;
   };
-  // The same chip on a vertical wire's other side: its right edge 6 px left
-  // of the wire, as its left edge is 6 px right of it on the right.
-  const leftOfWire = (item, spot) => ({
-    ...spot, x: spot.x - 12 - edgeLabelWidth(item.edge) - captionLead(item.edge),
-  });
-  // Whether a numbered chip would cover a drawn line: another wire, or its
-  // own at a bend (builders/captions.py crosses). A plain chip keeps to its
-  // placement as before.
+  // The same chip on the wire's other side: left of a vertical wire, its
+  // right edge 6 px left of it, as its left edge is 6 px right of it on the
+  // right; below a level wire, its top 8 px under it, as its bottom is 8 px
+  // over it above (builders/captions.py left_of).
+  const leftOfWire = (item, spot) => (spot.side === 'horizontal'
+    ? {...spot, y: spot.y + 24 + captionHeight(item.edge) / 2}
+    : {...spot, x: spot.x - 12 - edgeLabelWidth(item.edge) - captionLead(item.edge)});
+  // Whether a chip would cover a drawn line (builders/captions.py
+  // on_a_wire): a chip another wire runs through reads as that wire's, or as
+  // the two wires' meeting, so every chip keeps off the other wires, and a
+  // numbered one off its own at a bend too. One another wire runs along,
+  // nearer than its own, reads as that wire's caption: the first pass keeps
+  // the other wires captionKeep off the chip.
   const chipCrossesWire = (item, spot) => {
-    if (!captionLead(item.edge) || !collectingCaptions) return false;
+    if (!collectingCaptions) return false;
     const box = captionBoxAt(item, spot.x, spot.y, spot.side);
-    return captionWires.some(points => points.some((a, index) => {
-      const b = points[index + 1];
-      if (!b) return false;
-      if (Math.abs(a.y - b.y) < 0.01) {
-        return Math.min(a.x, b.x) < box.x + box.width - 1 && Math.max(a.x, b.x) > box.x + 1
-          && box.y + 1 < a.y && a.y < box.y + box.height - 1;
-      }
-      if (Math.abs(a.x - b.x) < 0.01) {
-        return Math.min(a.y, b.y) < box.y + box.height - 1 && Math.max(a.y, b.y) > box.y + 1
-          && box.x + 1 < a.x && a.x < box.x + box.width - 1;
-      }
-      return false;
-    }));
+    const own = JSON.stringify(captionCorners(item).map(point => [point.x, point.y]));
+    const others = captionWires.filter(points => JSON.stringify(points.map(point => [point.x, point.y])) !== own);
+    const kept = keptBox(box, captionCorners(item));
+    if (others.some(points => wireThrough(points, kept))) return true;
+    return Boolean(captionLead(item.edge)) && captionWires.some(points => wireThrough(points, box));
   };
   // Whether another wire runs along this one at a point: a level run through
   // a level point, an upright one through an upright point (builders/
-  // captions.py shares_run). Wires leaving one side of a card leave from its
-  // one point and run together before they part; a caption on that trunk
-  // names any of them, so it goes where its own wire runs alone.
+  // captions.py shares_run). Wires that run together before they part share
+  // a trunk; a caption on that trunk names any of them, so it goes where its
+  // own wire runs alone.
   const sharesRun = (spot, corners) => {
     if (!collectingCaptions) return false;
     const own = JSON.stringify(corners.map(point => [point.x, point.y]));
@@ -804,25 +889,116 @@
   // pushed off it reads as no wire's.
   const LINE_RATIOS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.15, 0.85, 0.1, 0.9];
   const LINE_CLEARANCE = 4;
+  // Where along each straight run of its wire a caption is tried, when none
+  // of the spots about the wire's middle is clear, and how far off the run
+  // its chip may stand (captions.py LEG_FRACTIONS, LEG_GAPS).
+  const LEG_FRACTIONS = [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92];
+  const LEG_GAPS = [6, 10, 3];
+  // The finer look along every run before a wire is let through the chip:
+  // this many px a step, these gaps off the run (captions.py SCAN_STEP,
+  // SCAN_GAPS); and how far the other wires keep off a chip where they can
+  // (captions.py WIRE_KEEP).
+  const SCAN_STEP = 4;
+  const SCAN_GAPS = [2, 6, 10];
+  const WIRE_KEEP = 8;
+  // Every straight run of the wire, nearest the wire's middle first: points
+  // along it, either side of it, a few gaps off it -- each spot taken as
+  // asked or not at all, clear of what is drawn and of every other wire
+  // (captions.py beside_runs).
+  const besideRuns = (item, corners, clearance) => {
+    const width = edgeLabelWidth(item.edge);
+    const lead = captionLead(item.edge);
+    const tall = captionHeight(item.edge);
+    const lengths = corners.slice(1).map((b, index) => Math.abs(b.x - corners[index].x) + Math.abs(b.y - corners[index].y));
+    const total = lengths.reduce((sum, length) => sum + length, 0);
+    const runs = [];
+    let walked = 0;
+    lengths.forEach((length, index) => {
+      if (length >= 1) runs.push([Math.abs(walked + length / 2 - total / 2), index]);
+      walked += length;
+    });
+    runs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for (const [, index] of runs) {
+      const a = corners[index];
+      const b = corners[index + 1];
+      const level = Math.abs(a.y - b.y) < 0.01;
+      for (const fraction of LEG_FRACTIONS) {
+        const px = a.x + (b.x - a.x) * fraction;
+        const py = a.y + (b.y - a.y) * fraction;
+        for (const gap of LEG_GAPS) {
+          const spots = level
+            ? [{x: px, y: py - gap - tall / 2 + 4, anchor: 'middle', side: 'horizontal'},
+              {x: px, y: py + gap + tall / 2 + 4, anchor: 'middle', side: 'horizontal'}]
+            : [{x: px + gap + 4, y: py + 3, anchor: 'start', side: 'vertical'},
+              {x: px - gap - width - lead + 4, y: py + 3, anchor: 'start', side: 'vertical'}];
+          for (const spot of spots) {
+            const nudged = keepEdgeLabelClearOfNodes(item, spot.x, spot.y, spot.side, clearance);
+            if (!nudged.blocked && Math.abs(nudged.x - spot.x) <= 0.5 && Math.abs(nudged.y - spot.y) <= 0.5
+                && nearOwnWire(item, nudged, spot.side, corners)
+                && !chipCrossesWire(item, {...nudged, side: spot.side})) {
+              return {x: nudged.x, y: nudged.y, anchor: spot.anchor, side: spot.side};
+            }
+          }
+        }
+      }
+    }
+    return null;
+  };
+  // The last look before a wire runs through the chip: every straight run of
+  // the wire, nearest the wire's middle first, its whole length in SCAN_STEP
+  // steps out from the run's middle and the chip's own length past either
+  // end, each gap of SCAN_GAPS off it, either side (captions.py scan_runs).
+  const scanRuns = (item, corners, clearance) => {
+    const width = edgeLabelWidth(item.edge);
+    const lead = captionLead(item.edge);
+    const tall = captionHeight(item.edge);
+    const lengths = corners.slice(1).map((b, index) => Math.abs(b.x - corners[index].x) + Math.abs(b.y - corners[index].y));
+    const total = lengths.reduce((sum, length) => sum + length, 0);
+    const runs = [];
+    let walked = 0;
+    lengths.forEach((length, index) => {
+      if (length >= 1) runs.push([Math.abs(walked + length / 2 - total / 2), index]);
+      walked += length;
+    });
+    runs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for (const [, index] of runs) {
+      const a = corners[index];
+      const b = corners[index + 1];
+      const level = Math.abs(a.y - b.y) < 0.01;
+      const low = level ? Math.min(a.x, b.x) : Math.min(a.y, b.y);
+      const high = level ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
+      const reach = level ? width / 2 + lead : tall / 2;
+      const middle = (low + high) / 2;
+      const steps = Math.floor(Math.floor((high - low) / 2 + reach) / SCAN_STEP);
+      const offsets = [0];
+      for (let n = 1; n <= steps; n += 1) offsets.push(-n * SCAN_STEP, n * SCAN_STEP);
+      for (const offset of offsets) {
+        for (const gap of SCAN_GAPS) {
+          const spots = level
+            ? [{x: middle + offset + lead / 2, y: a.y - gap - tall / 2 + 4, anchor: 'middle', side: 'horizontal'},
+              {x: middle + offset + lead / 2, y: a.y + gap + tall / 2 + 4, anchor: 'middle', side: 'horizontal'}]
+            : [{x: a.x + gap + 4, y: middle + offset + 3, anchor: 'start', side: 'vertical'},
+              {x: a.x - gap - width - lead + 4, y: middle + offset + 3, anchor: 'start', side: 'vertical'}];
+          for (const spot of spots) {
+            const nudged = keepEdgeLabelClearOfNodes(item, spot.x, spot.y, spot.side, clearance);
+            if (!nudged.blocked && Math.abs(nudged.x - spot.x) <= 0.5 && Math.abs(nudged.y - spot.y) <= 0.5
+                && nearOwnWire(item, nudged, spot.side, corners)
+                && !chipCrossesWire(item, {...nudged, side: spot.side})) {
+              return {x: nudged.x, y: nudged.y, anchor: spot.anchor, side: spot.side};
+            }
+          }
+        }
+      }
+    }
+    return null;
+  };
   // A box another wire runs through, 1 px in from its edges (captions.py
-  // crosses), over every wire but this one.
+  // crosses), over every wire but this one, kept captionKeep off.
   const otherWiresThrough = corners => {
     const own = JSON.stringify(corners.map(point => [point.x, point.y]));
     const others = collectingCaptions ? captionWires.filter(points => points !== corners
       && JSON.stringify(points.map(point => [point.x, point.y])) !== own) : [];
-    return box => others.some(points => points.some((a, index) => {
-      const b = points[index + 1];
-      if (!b) return false;
-      if (Math.abs(a.y - b.y) < 0.01) {
-        return Math.min(a.x, b.x) < box.x + box.width - 1 && Math.max(a.x, b.x) > box.x + 1
-          && box.y + 1 < a.y && a.y < box.y + box.height - 1;
-      }
-      if (Math.abs(a.x - b.x) < 0.01) {
-        return Math.min(a.y, b.y) < box.y + box.height - 1 && Math.max(a.y, b.y) > box.y + 1
-          && box.x + 1 < a.x && a.x < box.x + box.width - 1;
-      }
-      return false;
-    }));
+    return box => others.some(points => wireThrough(points, keptBox(box, corners)));
   };
   // Points along the wire, then the middle of each of its legs: a short
   // level leg between stacked cards has room where the long run up a
@@ -881,17 +1057,19 @@
     }
     return null;
   };
-  const besideOnWire = (item, corners, ratios, clearance) => {
+  // strict: off every other wire; else only a numbered chip is.
+  const besideOnWire = (item, corners, ratios, clearance, strict = true) => {
     for (const ratio of ratios) {
       const right = besideWire(alongPolyline(corners, ratio));
-      // a numbered chip with no clear spot right of a vertical wire tries its left
-      const sides = [[right, false]];
-      if (captionLead(item.edge) && right.side === 'vertical') sides.push([leftOfWire(item, right), true]);
+      // a chip with no clear spot right of a vertical wire, or above a level
+      // one -- another wire there, or a card -- tries the wire's other side
+      // (builders/captions.py beside_wire)
+      const sides = [[right, false], [leftOfWire(item, right), true]];
       for (const [spot, left] of sides) {
         const nudged = keepEdgeLabelClearOfNodes(item, spot.x, spot.y, spot.side, clearance);
         if (!nudged.blocked && Math.hypot(nudged.x - spot.x, nudged.y - spot.y) <= CAPTION_NEAR
             && awayFromWire(nudged, spot) <= CAPTION_BESIDE && !ontoWire(item, nudged, spot, left)
-            && !chipCrossesWire(item, {...nudged, side: spot.side})
+            && !((strict || captionLead(item.edge)) && chipCrossesWire(item, {...nudged, side: spot.side}))
             && nearOwnWire(item, nudged, spot.side, corners)) {
           return {x: nudged.x, y: nudged.y, anchor: spot.anchor, side: spot.side};
         }
@@ -909,77 +1087,127 @@
     const alone = trunkRatios.filter(ratio => !sharesRun(alongPolyline(trunkCorners, ratio), trunkCorners));
     const trunk = alone.length > 0 && alone.length < trunkRatios.length;
     const midAlone = !trunk || !sharesRun(alongPolyline(trunkCorners, 0.5), trunkCorners);
-    if (midAlone && !first.blocked && drift(first) <= CAPTION_NEAR && awayFromWire(first, automatic) <= CAPTION_BESIDE
-        && !ontoWire(item, first, automatic) && !chipCrossesWire(item, {...first, side: automatic.side})
-        && nearOwnWire(item, first, automatic.side, trunkCorners)) {
-      return settle(first);
-    }
-    if (trunk) {
-      for (const clearance of [PORT_CLEARANCE, 8, 4]) {
-        const own = besideOnWire(item, trunkCorners, alone, clearance);
-        if (own) return own;
+    const corners = captionCorners(item);
+    // The nearer fallbacks: each holds only while the chip still stands
+    // within CAPTION_REACH of its wire and, strict, no other wire runs
+    // through it; past that, the caption goes on the wire.
+    const nearer = strict => {
+      const crossed = (spot, side) => strict && chipCrossesWire(item, {...spot, side});
+      const firstNamed = nearOwnWire(item, first, automatic.side, corners) && !crossed(first, automatic.side);
+      if (!first.blocked && drift(first) <= CAPTION_NEAR && firstNamed) return settle(first);
+      // Nudged well off the wire to clear a card: before accepting that, look
+      // for a spot elsewhere along the wire that needs no such nudge. A
+      // caption belongs on its wire; which part of the wire matters less.
+      for (const ratio of [0.5, 0.3, 0.7, 0.15, 0.85, 0.4, 0.6]) {
+        const spot = besideWire(alongPolyline(corners, ratio));
+        const nudged = keepEdgeLabelClearOfNodes(item, spot.x, spot.y, spot.side);
+        if (!nudged.blocked && Math.hypot(nudged.x - spot.x, nudged.y - spot.y) <= CAPTION_NEAR
+            && nearOwnWire(item, nudged, spot.side, corners) && !crossed(nudged, spot.side)) {
+          return {x: nudged.x, y: nudged.y, anchor: spot.anchor, side: spot.side};
+        }
       }
-    }
-    // A caption beside its wire before one pushed off it: along the whole
-    // wire with full port room, then its middle with less (builders/
-    // captions.py beside_wire). 11 px captions pushed more of them off than
-    // 9 px ones did, and 16 to 24 px off reads as another wire's.
-    {
-      const corners = captionCorners(item);
+      if (!first.blocked && drift(first) <= CAPTION_DRIFT && firstNamed) return settle(first);
+      // Between two stacked glyphs the corridor is the wire's own length, so
+      // full port clearance finds room only past the neighbour's caption band,
+      // a hundred pixels from a thirty-pixel wire. Ask again with less room.
+      for (const clearance of [8, 4]) {
+        const closer = keepEdgeLabelClearOfNodes(item, automatic.x, automatic.y, automatic.side, clearance);
+        if (!closer.blocked && drift(closer) <= CAPTION_DRIFT
+            && nearOwnWire(item, closer, automatic.side, corners)
+            && !crossed(closer, automatic.side)) return settle(closer);
+      }
+      // Before settling far from the wire, try every point along it with less
+      // port room: beside a short hop between stacked cards, a spot that keeps
+      // 8 px off the ports still reads as the wire's caption; one nudged a
+      // card's height away does not.
+      for (const clearance of [8, 4]) {
+        for (const ratio of [0.5, 0.3, 0.7]) {
+          const spot = besideWire(alongPolyline(corners, ratio));
+          const nudged = keepEdgeLabelClearOfNodes(item, spot.x, spot.y, spot.side, clearance);
+          if (!nudged.blocked && Math.hypot(nudged.x - spot.x, nudged.y - spot.y) <= CAPTION_NEAR
+              && nearOwnWire(item, nudged, spot.side, corners) && !crossed(nudged, spot.side)) {
+            return {x: nudged.x, y: nudged.y, anchor: spot.anchor, side: spot.side};
+          }
+        }
+      }
+      return null;
+    };
+    // Every spot that keeps off the other wires, in order (captions.py
+    // strict_pass).
+    const strictPass = () => {
+      if (midAlone && !first.blocked && drift(first) <= CAPTION_NEAR && awayFromWire(first, automatic) <= CAPTION_BESIDE
+          && !ontoWire(item, first, automatic) && !chipCrossesWire(item, {...first, side: automatic.side})
+          && nearOwnWire(item, first, automatic.side, trunkCorners)) {
+        return settle(first);
+      }
+      if (trunk) {
+        for (const clearance of [PORT_CLEARANCE, 8, 4]) {
+          const own = besideOnWire(item, trunkCorners, alone, clearance);
+          if (own) return own;
+        }
+      }
+      // A caption beside its wire before one pushed off it: along the whole
+      // wire with full port room, then its middle with less (builders/
+      // captions.py beside_wire). 11 px captions pushed more of them off
+      // than 9 px ones did, and 16 to 24 px off reads as another wire's.
       for (const [ratios, clearance] of [
         [[0.5, 0.3, 0.7, 0.15, 0.85, 0.4, 0.6], PORT_CLEARANCE], [[0.5, 0.3, 0.7], 8], [[0.5, 0.3, 0.7], 4],
       ]) {
         const along = besideOnWire(item, corners, ratios, clearance);
         if (along) return along;
       }
-    }
-    const corners = captionCorners(item);
-    // Each nearer fallback holds only while the chip still stands within
-    // CAPTION_REACH of its wire; past that, the caption goes on the wire.
-    const firstNamed = nearOwnWire(item, first, automatic.side, corners);
-    if (!first.blocked && drift(first) <= CAPTION_NEAR && firstNamed) return settle(first);
-    // Nudged well off the wire to clear a card: before accepting that, look
-    // for a spot elsewhere along the wire that needs no such nudge. A
-    // caption belongs on its wire; which part of the wire matters less.
-    for (const ratio of [0.5, 0.3, 0.7, 0.15, 0.85, 0.4, 0.6]) {
-      const spot = besideWire(alongPolyline(corners, ratio));
-      const nudged = keepEdgeLabelClearOfNodes(item, spot.x, spot.y, spot.side);
-      if (!nudged.blocked && Math.hypot(nudged.x - spot.x, nudged.y - spot.y) <= CAPTION_NEAR
-          && nearOwnWire(item, nudged, spot.side, corners)) {
-        return {x: nudged.x, y: nudged.y, anchor: spot.anchor, side: spot.side};
-      }
-    }
-    if (!first.blocked && drift(first) <= CAPTION_DRIFT && firstNamed) return settle(first);
-    // Between two stacked glyphs the corridor is the wire's own length, so
-    // full port clearance finds room only past the neighbour's caption band,
-    // a hundred pixels from a thirty-pixel wire. Ask again with less room.
-    for (const clearance of [8, 4]) {
-      const closer = keepEdgeLabelClearOfNodes(item, automatic.x, automatic.y, automatic.side, clearance);
-      if (!closer.blocked && drift(closer) <= CAPTION_DRIFT
-          && nearOwnWire(item, closer, automatic.side, corners)) return settle(closer);
-    }
-    // Before settling far from the wire, try every point along it with less
-    // port room: beside a short hop between stacked cards, a spot that keeps
-    // 8 px off the ports still reads as the wire's caption; one nudged a
-    // card's height away does not.
-    for (const clearance of [8, 4]) {
-      for (const ratio of [0.5, 0.3, 0.7]) {
-        const spot = besideWire(alongPolyline(corners, ratio));
-        const nudged = keepEdgeLabelClearOfNodes(item, spot.x, spot.y, spot.side, clearance);
-        if (!nudged.blocked && Math.hypot(nudged.x - spot.x, nudged.y - spot.y) <= CAPTION_NEAR
-            && nearOwnWire(item, nudged, spot.side, corners)) {
-          return {x: nudged.x, y: nudged.y, anchor: spot.anchor, side: spot.side};
-        }
-      }
-    }
-    // Only a spot far off the wire is left: beside it, clear of what is drawn
-    // alone, wins -- a numbered caption's 24 px chip on a 28 px hop between
-    // stacked glyphs has no room for port clearance, and settled a hundred
-    // pixels away on the frame's edge (builders/captions.py).
+      const near = nearer(true);
+      if (near) return near;
+      // Only a spot far off the wire is left: beside it, clear of what is
+      // drawn alone, wins -- a numbered caption's 24 px chip on a 28 px hop
+      // between stacked glyphs has no room for port clearance, and settled a
+      // hundred pixels away on the frame's edge (builders/captions.py).
+      // Every straight run of the wire is tried, either side and a few gaps
+      // off, then every point along it with less room, before the chip goes
+      // on the wire itself, then every run again, finer.
+      return besideRuns(item, corners, 8) || besideRuns(item, corners, 4)
+        || besideOnWire(item, corners, [0.5, 0.3, 0.7], 0)
+        || besideOnWire(item, corners, LINE_RATIOS, 4) || besideOnWire(item, corners, LINE_RATIOS, 0)
+        || besideRuns(item, corners, 0)
+        || onOwnWire(item, corners)
+        || nearOwnWireSpot(item, corners)
+        || scanRuns(item, corners, 4) || scanRuns(item, corners, 0);
+    };
+    // First with the other wires kept WIRE_KEEP off the chip, then with them
+    // only kept out of it.
     {
-      const tight = besideOnWire(item, corners, [0.5, 0.3, 0.7], 0) || onOwnWire(item, corners)
-        || nearOwnWireSpot(item, corners);
-      if (tight) return tight;
+      let spot;
+      try {
+        // first also farther than the own wire (captions.py OWN_MARGIN)
+        captionKeep = WIRE_KEEP;
+        captionOwn = true;
+        spot = strictPass();
+        if (!spot) {
+          captionOwn = false;
+          spot = strictPass();
+        }
+        if (!spot) {
+          captionKeep = 0;
+          spot = strictPass();
+        }
+      } finally {
+        captionKeep = 0;
+        captionOwn = false;
+      }
+      if (spot) return spot;
+    }
+    // No spot keeps off the other wires: the spots beside the wire and the
+    // nearer ones again, a wire through them or not, before one far from the
+    // wire (the checker names the wire through it).
+    for (const [ratios, clearance] of [
+      [[0.5, 0.3, 0.7, 0.15, 0.85, 0.4, 0.6], PORT_CLEARANCE], [[0.5, 0.3, 0.7], 8], [[0.5, 0.3, 0.7], 4],
+    ]) {
+      const along = besideOnWire(item, corners, ratios, clearance, false);
+      if (along) return along;
+    }
+    {
+      const near = nearer(false) || besideOnWire(item, corners, [0.5, 0.3, 0.7], 0, false);
+      if (near) return near;
     }
     if (!first.blocked) return settle(first);
     for (const ratio of [0.5, 0.3, 0.7, 0.15, 0.85, 0.4, 0.6]) {
@@ -1068,7 +1296,7 @@
     const selectedEdge = isEdgeSelected(item.edge.id);
     const basePaint = edgeThemeStroke(item.edge) || colors.wire;
     const paint = selectedEdge && !item.edge.style?.stroke ? colors.selectedWire : basePaint;
-    const baseWidth = Number(item.edge.style?.width) || item.edge.width || 1.4;
+    const baseWidth = Number(item.edge.style?.width) || item.edge.width || WIRE_WIDTH;
     const width = selectedEdge ? Math.max(2.2, baseWidth) : baseWidth;
     const dashValue = edgeDash(item.edge);
     const dash = dashValue ? ` stroke-dasharray="${escapeText(dashValue)}"` : '';
@@ -1095,8 +1323,31 @@
   // Captions draw in their own layer above the cards. A caption sits at the
   // midpoint of the gap between two cards and is usually wider than that gap,
   // so inside the edge layer it vanishes under whichever card it overhangs --
-  // "CDC extract" renders as "ext". Above the cards it stays whole, and its
-  // backing chip keeps it legible over a line or a frame border.
+  // "CDC extract" renders as "ext". Above the cards it stays whole. It is
+  // plain text with a halo of the paper round its letters, so a line behind
+  // it never runs through a letter: a bordered chip round each of twenty
+  // captions read as clutter (builders/captions.py HALO). The box it is
+  // placed by stays, unpainted, to be grabbed and to be measured.
+  // The halo of a caption centred at x, y: the ground of the smallest
+  // tinted frame round that point (frame_style.FramePaint.ground, carried in
+  // each frame's look), else the paper's. A halo of the paper on a tinted
+  // subnet drew a white box round every letter, a black one on the dark
+  // canvas (builders/captions.py ground_at). A frame whose fill a person
+  // changed has no known ground and is passed over.
+  const captionGround = (x, y, paper) => {
+    let best = null;
+    (state.boundaries || []).filter(boundaryIsVisible).forEach(drawn => {
+      const frame = darkCanvas() && drawn.dark ? {...drawn, ...drawn.dark} : drawn;
+      if (frame.style?.fill || !frame.ground || !frame.fill || frame.fill === 'none') return;
+      const fx = Number(frame.x) || 0;
+      const fy = Number(frame.y) || 0;
+      const width = Number(frame.width) || 0;
+      const height = Number(frame.height) || 0;
+      if (!(fx <= x && x <= fx + width && fy <= y && y <= fy + height)) return;
+      if (!best || width * height < best.area) best = {area: width * height, ground: frame.ground};
+    });
+    return best ? best.ground : paper;
+  };
   const edgeLabelMarkup = item => {
     if (!item.edge.label) return '';
     const colors = canvasPalette();
@@ -1126,8 +1377,8 @@
            <text data-edge-step-number="${step}" x="${stepX}" y="${stepY + STEP.numberSize * 0.36}" fill="#ffffff" font-family="'${escapeText(labelStyle.fontFamily)}',sans-serif" font-size="${STEP.numberSize}" font-weight="700" text-anchor="middle" pointer-events="none">${stepMarkText(mark, step)}</text>`
       : '';
     return `<g data-edge-label="${escapeText(item.edge.id)}" data-edge-id="${escapeText(item.edge.id)}" data-placement-mode="${labelPosition.mode}" data-label-x="${labelPosition.x}" data-label-y="${labelPosition.y}" data-selected="${selectedEdge}"${currentFlow && !currentFlow.edges.has(item.edge.id) ? ' data-focus-dimmed="true"' : ''} transform="translate(${labelPosition.x} ${labelPosition.y})" role="button" aria-label="Move connector label ${escapeText(item.edge.label)}">
-           <rect class="edge-label-mask" x="${maskX}" y="${maskY}" width="${labelWidth + lead}" height="${maskHeight}" rx="3" fill="${colors.card}" stroke="${selectedEdge ? colors.accent : colors.border}" data-chip-stroke="${colors.border}" stroke-width="1" pointer-events="all"/>
-           <text x="${textX}" y="0" fill="${escapeText(labelStyle.textColor)}" fill-opacity="${Number(labelStyle.opacity) / 100}" font-family="'${escapeText(labelStyle.fontFamily)}',${monoFace(labelStyle.fontFamily) ? 'monospace' : 'sans-serif'}" font-size="${Number(labelStyle.fontSize)}" font-weight="${escapeText(String(labelStyle.fontWeight))}" letter-spacing="${monoFace(labelStyle.fontFamily) ? '0.08em' : '0'}" text-anchor="${labelPosition.anchor}" pointer-events="none">${escapeText(item.edge.label)}</text>
+           <rect class="edge-label-mask" x="${maskX}" y="${maskY}" width="${labelWidth + lead}" height="${maskHeight}" rx="3" fill="none" stroke="${selectedEdge ? colors.accent : 'none'}" data-chip-stroke="none" stroke-width="1" pointer-events="all"/>
+           <text x="${textX}" y="0" fill="${escapeText(labelStyle.textColor)}" fill-opacity="${Number(labelStyle.opacity) / 100}" stroke="${escapeText(captionGround(labelPosition.x + maskX + (labelWidth + lead) / 2, labelPosition.y - 4, darkCanvas() ? colors.canvas : colors.card))}" stroke-width="${CAPTION_HALO}" stroke-linejoin="round" paint-order="stroke" font-family="'${escapeText(labelStyle.fontFamily)}',${monoFace(labelStyle.fontFamily) ? 'monospace' : 'sans-serif'}" font-size="${Number(labelStyle.fontSize)}" font-weight="${escapeText(String(labelStyle.fontWeight))}" letter-spacing="${monoFace(labelStyle.fontFamily) ? '0.08em' : '0'}" text-anchor="${labelPosition.anchor}" pointer-events="none">${escapeText(item.edge.label)}</text>
            ${stepMarkup}
          </g>`;
   };

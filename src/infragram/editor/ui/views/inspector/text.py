@@ -14,8 +14,8 @@ CONTENT = (("name", "Name"), ("detail", "Description"))
 LINE_KINDS = (("solid", "Solid"), ("dashed", "Dashed"), ("dotted", "Dotted"))
 DIRECTIONS = (("forward", "One way"), ("both", "Both ways"), ("none", "None"))
 
-#: Where a connector leaves its source and arrives at its target. A node has
-#: one connection point a side; "auto" lets the router choose.
+#: Where a connector leaves its source and arrives at its target: one of a
+#: node's four sides; "auto" lets the router choose.
 SIDES = (
     ("auto", "Automatic"),
     ("top", "Top"),

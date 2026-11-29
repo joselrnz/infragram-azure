@@ -5,13 +5,22 @@ answer it gives in-process, and what it answers with.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..cli.user.options import DISPLAYS, LIBRARIES, RENDERERS, ROUTINGS, SIZES, THEMES
+from ..cli.user.options import (
+    CROSSINGS,
+    DISPLAYS,
+    LIBRARIES,
+    RENDERERS,
+    ROUTINGS,
+    SIZES,
+    THEMES,
+)
 
 
 class Tool(BaseModel):
@@ -24,7 +33,13 @@ class Tool(BaseModel):
     description: str
     properties: dict[str, dict[str, Any]]
     required: tuple[str, ...] = ()
+    #: Writes nothing (the hints a client shows before a call).
     read_only: bool = False
+    #: Can replace a file that is there: with ``force``, or one it always rewrites.
+    destructive: bool = False
+    #: The same call twice leaves what one call left.
+    idempotent: bool = True
+    #: Reaches past this machine (a live cloud account).
     open_world: bool = False
     #: The ``infragram`` command line for the arguments, or None for a tool answered in-process.
     argv: Callable[[dict[str, Any]], list[str]] | None = None
@@ -32,12 +47,20 @@ class Tool(BaseModel):
     answer: Callable[[dict[str, Any]], tuple[str, dict[str, Any]]] | None = None
     #: What a tool does before its command runs (compose_source writes the file); says what it did.
     prepare: Callable[[dict[str, Any]], str] | None = None
+    #: The files a command refuses to replace without ``--force`` whatever wrote
+    #: them: the server passes ``--force`` when each is still as the server wrote it.
+    targets: Callable[[dict[str, Any]], list[str]] | None = None
     #: The schema of the tool's ``structuredContent``.
     output: dict[str, Any] = Field(default_factory=dict)
     #: The command is run with ``--json``: what it prints on stdout comes back
     #: as the data's ``result``, and its other lines (files written, notes)
     #: are read from stderr as usual.
     json_result: bool = False
+
+    @property
+    def export_options(self) -> dict[str, dict[str, Any]]:
+        """The options grouped under ``export``, or none."""
+        return self.properties.get("export", {}).get("properties", {})
 
     def listing(self) -> dict[str, Any]:
         return {
@@ -52,9 +75,9 @@ class Tool(BaseModel):
             },
             "outputSchema": self.output or _COMMAND_OUTPUT,
             "annotations": {
-                "title": self.title,
                 "readOnlyHint": self.read_only,
-                "destructiveHint": False,
+                "destructiveHint": self.destructive,
+                "idempotentHint": self.idempotent,
                 "openWorldHint": self.open_world,
             },
         }
@@ -70,7 +93,8 @@ def _strings(description: str) -> dict[str, Any]:
 
 
 def _flag(description: str, default: bool = False) -> dict[str, Any]:
-    return {"type": "boolean", "description": description, "default": default}
+    flag: dict[str, Any] = {"type": "boolean", "description": description}
+    return {**flag, "default": True} if default else flag
 
 
 def _price_flags(value: Any) -> list[str]:
@@ -86,87 +110,101 @@ def _count(description: str) -> dict[str, Any]:
     return {"type": "integer", "minimum": 1, "description": description}
 
 
-_EXPORT = {
+#: Replacing files: what every writing tool says about ``force``.
+_FORCE = _flag(
+    "replace a file the server did not write, or one edited since; only when the user asked"
+)
+_PRICES = _string(
+    "Azure component prices: the shipped tables (default, offline), Azure's live public "
+    "prices, or off",
+    enum=["table", "live", "off"],
+)
+_INFRACOST = _string("price from an `infracost breakdown --format json` file")
+
+#: The export options a call names most, at the top of each export tool.
+_COMMON = {
     "formats": _string(
         "comma-separated: template, html, svg, png, drawio, terraform, terraform-modules "
-        "(default html,svg,png; without a browser for the PNG, html,svg)"
+        "(default html,svg,png)"
     ),
-    "output_dir": _string("where the files go (default ./dist)"),
+    "output_dir": _string("where the files go (default dist)"),
+    "theme": _string("the SVG and PNG theme", enum=list(THEMES)),
     "display": _string("how components draw in the SVG and PNG", enum=list(DISPLAYS)),
-    "write_looks": _string(
-        "with display both: write both card and icon files, or the document's own look",
-        enum=["both", "document"],
-    ),
-    "theme": _string("the theme the SVG and PNG are drawn in", enum=list(THEMES)),
-    "scale": {
-        "type": "number",
-        "minimum": 1,
-        "maximum": 4,
-        "description": "PNG scale from 1 through 4 (default 3)",
-    },
-    "background": _string("behind the diagram: paper (default), transparent, or a hex colour"),
-    "libraries": _string(
-        "the component libraries the HTML embeds: only what is drawn (smallest), the "
-        "project's own, or every installed one",
-        enum=list(LIBRARIES),
-    ),
-    "drawio_icons": _string(
-        "with formats drawio: draw.io's own stencils where one matches (native) or "
-        "Infragram's artwork everywhere (embedded)",
-        enum=["native", "embedded"],
-    ),
-    "no_embed": _flag(
-        "leave the SVG and PNG bare; by default each carries its document, so exporting "
-        "the picture redraws it"
-    ),
-    "verify": _flag("check every file written with the shipped checker", True),
-    "prices": _string(
-        "where each Azure component's approximate monthly price comes "
-        "from: the price tables shipped with Infragram (table, the default; no network), the "
-        "cloud's public prices fetched now where Infragram can (live), or none (off); the "
-        "page adds it up in its Cost tab",
-        enum=["table", "live", "off"],
+    "size": _string(
+        "canvas: fit (default) or a preset the drawing is scaled into", enum=list(SIZES)
     ),
     "view": _string(
-        "draw one part of the diagram on its own: a frame by id or caption (a subscription, a "
-        "resource group, a VNet), a view the diagram declares, a rule (tag:env=prod, "
-        "category:networking, name:*-prod-*), or all"
+        "draw one part: a frame id or caption, a declared view, a rule (tag:env=prod, "
+        "category:networking), or all"
     ),
-    "infracost": _string(
-        "price each component from an `infracost breakdown --format json` file, joined by "
-        "the Terraform address it was drawn from"
-    ),
-    "size": _string(
-        "the canvas the SVG and PNG are drawn on: fit (cropped to the drawing, the default) or "
-        "a preset, the drawing centred and scaled to fit",
-        enum=list(SIZES),
-    ),
-    "renderer": _string(
-        "what draws the SVG and PNG: the editor runtime (default) or the static renderer",
-        enum=list(RENDERERS),
-    ),
-    "routing": _string(
-        "how the wires run in the SVG and PNG: around the cards (default) or direct",
-        enum=list(ROUTINGS),
-    ),
-    "terraform_zip": _flag(
-        "with formats terraform or terraform-modules: each skeleton as a .zip, as the page's "
-        "Download menu gives it, instead of a folder"
-    ),
-    "title": _string("the title the exported diagram carries, in place of the document's own"),
-    "status": _string(
-        'where the drawing stands, drawn on the picture: "CURRENT -- verified <date>", "TARGET", '
-        '"PROPOSED"'
-    ),
-    "offline": _flag("kept for older callers: a render never loads anything from another machine"),
-    "timeout": {
-        "type": "number",
-        "exclusiveMinimum": 0,
-        "description": "seconds a page may take to draw before the export gives up (default 120)",
-    },
-    "preview": _flag("attach the PNG written, to see the diagram (formats must include png)"),
-    "force": _flag("replace files that already exist; only when the user asked to"),
+    "no_title": _flag("draw no title and description above the picture"),
+    "preview": _flag("attach the PNG written"),
+    "force": _FORCE,
 }
+
+#: The export options a call rarely names, grouped under ``export``.
+_TEXT: dict[str, Any] = {"type": "string"}
+_BOOL: dict[str, Any] = {"type": "boolean"}
+
+
+def _choice(values: Any) -> dict[str, Any]:
+    return {"type": "string", "enum": list(values)}
+
+
+#: The export options a call rarely names, grouped under ``export``; the
+#: group's description says what each is, so each costs a client little.
+_RARE: dict[str, dict[str, Any]] = {
+    "write_looks": _choice(["both", "document"]),
+    "scale": {"type": "number", "minimum": 1, "maximum": 4},
+    "background": _TEXT,
+    "libraries": _choice(LIBRARIES),
+    "drawio_icons": _choice(["native", "embedded"]),
+    "no_embed": _BOOL,
+    "verify": {"type": "boolean", "default": True},
+    "prices": _choice(["table", "live", "off"]),
+    "infracost": _TEXT,
+    "renderer": _choice(RENDERERS),
+    "routing": _choice(ROUTINGS),
+    "crossings": _choice(CROSSINGS),
+    "terraform_zip": _BOOL,
+    "title": _TEXT,
+    "status": _TEXT,
+    "timeout": {"type": "number", "exclusiveMinimum": 0},
+}
+_RARE_TEXT = (
+    "rarely needed: write_looks (with display both: both looks or the document's own); "
+    "scale (PNG, default 3); background (paper, transparent or a hex colour); "
+    "libraries the HTML embeds; drawio_icons (draw.io stencils or Infragram artwork); "
+    "no_embed (pictures without their document); verify (check what is written); prices "
+    "(shipped tables, live public prices, or off); infracost (an infracost breakdown JSON); "
+    "renderer; routing (wires around cards or direct); crossings (gap, bridge or plain, in "
+    "place of the diagram's own); terraform_zip; title (in place of the "
+    "document's); status (drawn on the picture, e.g. TARGET); timeout (seconds a page may take)"
+)
+
+
+#: Accepted from older callers and ignored: a render never loads anything from elsewhere.
+RETIRED = ("offline",)
+
+
+def _export(*leave_out: str) -> dict[str, dict[str, Any]]:
+    """The export arguments: the common ones, and the rare ones as one ``export`` object."""
+    rare = {key: value for key, value in _RARE.items() if key not in leave_out}
+    text = _RARE_TEXT
+    for key in leave_out:
+        text = re.sub(rf"; {key}( \([^)]*\))?", "", text)
+    return {
+        **{key: value for key, value in _COMMON.items() if key not in leave_out},
+        "export": {
+            "type": "object",
+            "description": text,
+            "properties": rare,
+            "additionalProperties": False,
+        },
+    }
+
+
+_EXPORT = _export()
 
 
 def _export_options(args: dict[str, Any]) -> list[str]:
@@ -186,6 +224,7 @@ def _export_options(args: dict[str, Any]) -> list[str]:
         ("size", "--size"),
         ("renderer", "--renderer"),
         ("routing", "--routing"),
+        ("crossings", "--crossings"),
         ("title", "--title"),
         ("status", "--status"),
         ("timeout", "--timeout"),
@@ -194,8 +233,8 @@ def _export_options(args: dict[str, Any]) -> list[str]:
             out += [flag, str(args[key])]
     for key, flag in (
         ("no_embed", "--no-embed"),
+        ("no_title", "--no-title"),
         ("terraform_zip", "--terraform-zip"),
-        ("offline", "--offline"),
     ):
         if args.get(key):
             out.append(flag)
@@ -232,34 +271,22 @@ def _optional(flag: str, value: Any) -> list[str]:
 
 
 # ------------------------------------------------------------ what a tool answers with
-_FILE = {
-    "type": "object",
-    "properties": {
-        "kind": {"type": "string"},
-        "path": {"type": "string"},
-        "bytes": {"type": "integer"},
-    },
-    "required": ["kind", "path", "bytes"],
-}
-_CHECK = {
-    "type": "object",
-    "properties": {
-        "path": {"type": "string"},
-        "ok": {"type": "boolean"},
-        "message": {"type": "string"},
-    },
-    "required": ["path", "ok", "message"],
-}
+#: What a command tool answers with as data. Kept to names and types: the
+#: listing is read by every client on every start, and the text says the rest.
+_LIST: dict[str, Any] = {"type": "array", "items": {"type": "object"}}
+_WORDS: dict[str, Any] = {"type": "array", "items": {"type": "string"}}
 _COMMAND_OUTPUT: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "command": {"type": "string", "description": "the infragram command line run"},
+        "command": {"type": "string"},
         "exit_code": {"type": "integer"},
         "ok": {"type": "boolean"},
-        "files": {"type": "array", "items": _FILE, "description": "every file written"},
-        "checks": {"type": "array", "items": _CHECK, "description": "each file checked"},
-        "notes": {"type": "array", "items": {"type": "string"}},
-        "errors": {"type": "array", "items": {"type": "string"}},
+        "workdir": {"type": "string"},
+        "files": _LIST,
+        "checks": _LIST,
+        "notes": _WORDS,
+        "errors": _WORDS,
+        "prices": _LIST,
     },
     "required": ["command", "exit_code", "ok", "files", "checks", "notes", "errors"],
 }
@@ -268,10 +295,7 @@ _JSON_OUTPUT: dict[str, Any] = {
     **_COMMAND_OUTPUT,
     "properties": {
         **_COMMAND_OUTPUT["properties"],
-        "result": {
-            "type": ["object", "array", "null"],
-            "description": "what the command printed as JSON (its --json output)",
-        },
+        "result": {"type": ["object", "array", "null"]},
     },
 }
 
@@ -356,71 +380,101 @@ def _examples(_args: dict[str, Any]) -> tuple[str, dict[str, Any]]:
 
 def _write_source(args: dict[str, Any]) -> str:
     """compose_source: the diagram file's text, written where compose reads it."""
+    from .workdir import remember, resolve, untouched
+
     target = Path(args.get("spec") or "diagram.py")
     if target.suffix != ".py":
         raise ArgumentError("spec is a .py file name")
-    here = Path.cwd().resolve()
-    resolved = (here / target).resolve()
-    if not resolved.is_relative_to(here):
-        raise ArgumentError("spec stays inside the folder the server runs in")
+    resolved = resolve(target)
+    if resolved.is_dir():
+        raise ArgumentError(f"{resolved} is a folder; spec names the .py file to write")
     text = str(args["source"])
+    replaced = ""
     if resolved.is_file():
         if resolved.read_text(encoding="utf-8", errors="replace") == text:
-            return f"{target} unchanged"
-        if not args.get("force"):
-            raise ArgumentError(f"{target} exists; pass force only if the user asked to replace it")
+            remember([resolved])
+            return f"{resolved} unchanged"
+        if untouched(resolved):
+            replaced = ", replacing what this server wrote there"
+        elif not args.get("force"):
+            raise ArgumentError(
+                f"{resolved} exists and this server did not write it, or it was edited since; "
+                "pass force: true only if the user asked to replace it, or choose another spec"
+            )
+        else:
+            replaced = ", replacing the file there (force)"
     resolved.parent.mkdir(parents=True, exist_ok=True)
     resolved.write_text(text, encoding="utf-8", newline="\n")
-    return f"wrote {target} ({len(text.encode('utf-8'))} bytes)"
+    remember([resolved])
+    return f"wrote {resolved} ({len(text.encode('utf-8'))} bytes{replaced})"
 
 
 def _object(properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
     return {"type": "object", "properties": properties, "required": required}
 
 
+def _new_target(args: dict[str, Any]) -> list[str]:
+    """The file new_diagram writes, named as the command names it."""
+    from ..cli.user.new import _document
+
+    if args.get("template"):
+        return [str(_document(Path(args.get("path") or str(args["template"]))))]
+    if not args.get("example"):
+        return []
+    target = Path(args.get("path") or f"{Path(str(args['example'])).stem}.py")
+    return [str(target if target.suffix == ".py" else target.with_suffix(".py"))]
+
+
+def _recipe_target(args: dict[str, Any]) -> list[str]:
+    out = Path(str(args["svg"]))
+    return [str(out if out.suffix.lower() == ".svg" else out.with_suffix(".svg"))]
+
+
+_SOURCE = "a document, a diagram file, or a page or picture carrying one"
+
 TOOLS: tuple[Tool, ...] = (
     Tool(
         name="compose",
         title="Compose a diagram file",
-        description="Run a Python diagram file (with Diagram(...), frames as with-blocks) and export "
-        "the diagram it builds: an editable HTML editor, an SVG and a PNG, and on request "
-        "a draw.io file and its Terraform skeleton.",
+        description="Run a Python diagram file (with Diagram(...), frames as with-blocks) and "
+        "export its diagram: an editable HTML page, an SVG and a PNG; draw.io and a Terraform "
+        "skeleton on request.",
         properties={"spec": _string("the diagram file (.py)"), **_EXPORT},
         required=("spec",),
+        destructive=True,
         argv=lambda a: ["compose", a["spec"], *_export_options(a)],
     ),
     Tool(
         name="compose_source",
         title="Compose diagram code",
-        description="Write a Python diagram file from its text and compose it, for a host without "
-        "file tools: the same as writing the file and calling compose. An existing file is "
-        "replaced only with force.",
+        description="Write a diagram file from its text, then compose it (for a host without "
+        "file tools). Send a fixed version to the same spec: a file this server wrote is "
+        "replaced; any other needs force.",
         properties={
             "source": _string("the diagram file's Python text"),
             "spec": _string("the file to write (default diagram.py)"),
             **_EXPORT,
         },
         required=("source",),
+        destructive=True,
         prepare=_write_source,
         argv=lambda a: ["compose", a.get("spec") or "diagram.py", *_export_options(a)],
     ),
     Tool(
         name="export_project",
         title="Export a document",
-        description="Export a .infragram.json document, or an exported SVG or PNG that carries its "
-        "document, to HTML, SVG and PNG, and on request draw.io and its Terraform skeleton.",
-        properties={
-            "document": _string("the .infragram.json document, or a picture carrying one"),
-            **_EXPORT,
-        },
+        description="Export a .infragram.json document, or a picture carrying one, to HTML, SVG "
+        "and PNG; draw.io and Terraform on request.",
+        properties={"document": _string("the .infragram.json document, or a picture"), **_EXPORT},
         required=("document",),
+        destructive=True,
         argv=lambda a: ["export:project", a["document"], *_export_options(a)],
     ),
     Tool(
         name="check",
         title="Check documents and pages",
-        description="Check .infragram.json documents and exported pages (HTML, SVG, PNG): structure, "
-        "real components, and for an SVG the picture itself.",
+        description="Check .infragram.json documents and exported HTML, SVG and PNG: structure, "
+        "real components, and an SVG's picture.",
         properties={"paths": _strings("the files to check")},
         required=("paths",),
         read_only=True,
@@ -430,15 +484,15 @@ TOOLS: tuple[Tool, ...] = (
         name="verify_render",
         title="Verify a render",
         description="Render a diagram several times, prove the passes identical, and check the "
-        "picture in both looks (cards and bare icons).",
+        "picture in both looks. With output_dir it writes the rendered SVGs there.",
         properties={
             "sources": _strings("exported pages or .infragram.json documents"),
             "passes": _count("renders to compare (default 3)"),
             "display": _string("looks to check", enum=["project", "card", "icon", "both"]),
-            "output_dir": _string("keep the rendered SVGs here"),
+            "output_dir": _string("write the rendered SVGs here, replacing any there"),
         },
         required=("sources",),
-        read_only=True,
+        destructive=True,
         argv=lambda a: [
             "verify:render",
             *map(str, a["sources"]),
@@ -450,14 +504,13 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="check_policy",
         title="Check a diagram's policy",
-        description="Check a diagram against the policy rules (a database in a public subnet, the "
-        "internet reaching a database or a private subnet, SSH, RDP or every port open to the "
-        "internet), and a Terraform folder with Checkov or Trivy when one is installed.",
+        description="Check a diagram against the policy rules (a database in a public subnet, "
+        "the internet reaching a database or private subnet, SSH, RDP or all ports open), and a "
+        "Terraform folder with Checkov or Trivy when installed.",
         properties={
             "sources": _strings("documents, diagram files, pages, or Terraform folders"),
             "scanner": _string(
-                "for a folder: the scanner (default auto)",
-                enum=["auto", "checkov", "trivy", "none"],
+                "for a folder (default auto)", enum=["auto", "checkov", "trivy", "none"]
             ),
             "strict": _flag("fail when anything is found"),
         },
@@ -476,21 +529,21 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="check_terraform",
         title="Check a diagram's Terraform",
-        description="Show that a diagram's Terraform works without deploying it: terraform fmt, init "
-        "and validate offline, then a plan against mocked providers. Nothing is created "
-        "and no cloud is called. Takes documents, diagram files, exported pages or "
-        "Terraform folders. Needs the Terraform CLI.",
+        description="Show a diagram's Terraform works without deploying it: fmt, init and "
+        "validate offline, then a plan against mocked providers; no cloud is called. Writes each "
+        "plan as <output_dir>/<folder>.plan.txt, replacing it. Needs the Terraform CLI.",
         properties={
             "sources": _strings("documents, diagram files, pages or Terraform folders"),
             "style": _string(
                 "for a diagram: which skeleton", enum=["both", "resources", "modules"]
             ),
-            "output_dir": _string("where each plan goes as <folder>.plan.txt (default ./dist)"),
-            "var_files": _strings(".tfvars files with the user's values"),
+            "output_dir": _string("where the plans go (default dist)"),
+            "var_files": _strings(".tfvars files"),
             "variables": _strings("NAME=VALUE pairs, as terraform plan -var takes them"),
             "keep": _string("keep the checked copies in this new or empty folder"),
         },
         required=("sources",),
+        destructive=True,
         argv=lambda a: [
             "check:terraform",
             *map(str, a["sources"]),
@@ -504,18 +557,18 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="diff",
         title="Draw what changed",
-        description="What changed between two versions of a diagram: elements and wires added, "
-        "changed and removed, reported and drawn on the second with the marks a Terraform "
-        "plan uses. Either side may be a document, a diagram file, or a page or picture "
-        "that carries its document.",
+        description="What changed between two versions of a diagram (each a document, diagram "
+        "file or picture carrying one): elements and wires added, changed and removed, reported "
+        "and drawn on the second with Terraform plan marks.",
         properties={
             "before": _string("the earlier version"),
             "after": _string("the later version"),
             "report_only": _flag("report what changed; draw nothing"),
-            "comment": _string("also write the change report as Markdown for a pull request"),
+            "comment": _string("also write the report as Markdown for a pull request"),
             **_EXPORT,
         },
         required=("before", "after"),
+        destructive=True,
         json_result=True,
         output=_JSON_OUTPUT,
         argv=lambda a: [
@@ -531,10 +584,9 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="views",
         title="List a diagram's views",
-        description="What view can draw from a diagram: the views it declares, with their rules, "
-        "and every frame by level (a subscription, a resource group, a VPC, a namespace), "
-        "each with the components it holds.",
-        properties={"source": _string("a document, a diagram file, or a page or picture")},
+        description="What view can draw: the views a diagram declares, with their rules, and "
+        "every frame by level with the components it holds.",
+        properties={"source": _string(_SOURCE)},
         required=("source",),
         read_only=True,
         json_result=True,
@@ -544,24 +596,20 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="export_set",
         title="Export a set of diagrams",
-        description="Export every diagram in a folder (*.py diagram files and *.infragram.json "
-        "documents), one folder per diagram with a copy of its source, every file checked, "
-        "and the set's README with the command that rebuilds it.",
+        description="Export every diagram in a folder (*.py and *.infragram.json): one folder "
+        "each with a copy of its source, every file checked, and a README that rebuilds the set.",
         properties={
             "folder": _string("the folder holding the diagrams"),
             "passes": {
                 "type": "integer",
                 "minimum": 0,
-                "description": "renders compared per page (default 3; 0 skips the render gate)",
+                "description": "renders compared per page (default 3; 0 skips)",
             },
             "jobs": _count("diagrams drawn at once (default 1)"),
-            **{
-                key: value
-                for key, value in _EXPORT.items()
-                if key not in ("view", "title", "verify", "preview")
-            },
+            **_export("view", "title", "verify", "preview"),
         },
         required=("folder",),
+        destructive=True,
         argv=lambda a: [
             "export:set",
             a["folder"],
@@ -574,17 +622,17 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="costs",
         title="Add up what a diagram costs",
-        description="What a diagram costs, added up: the total, each frame's and each priced "
-        "component's, from the prices it carries, the cloud's published prices (prices) or an "
-        "Infracost breakdown joined by Terraform address (infracost).",
+        description="What a diagram costs: the total, each frame's and each priced component's, "
+        "from the prices it carries, the cloud's prices or an Infracost breakdown.",
         properties={
-            "source": _string("a document, a diagram file, or a page or picture carrying one"),
-            "prices": _EXPORT["prices"],
-            "infracost": _EXPORT["infracost"],
+            "source": _string(_SOURCE),
+            "prices": _PRICES,
+            "infracost": _INFRACOST,
             "csv": _string("also write the rollup as CSV to this file"),
-            "force": _flag("with csv: replace a file this tool did not write; only when asked to"),
+            "force": _FORCE,
         },
         required=("source",),
+        destructive=True,
         json_result=True,
         output=_JSON_OUTPUT,
         argv=lambda a: [
@@ -600,19 +648,19 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="import_terraform",
         title="Draw existing Terraform",
-        description="Draw what a Terraform configuration folder, a plan (terraform show -json) or a "
-        "state declares: an editable diagram file, a report of every resource, and the "
-        "diagram exported. A plan's changes are marked on the cards; corrections kept in "
-        "<diagram>.overrides.toml apply on every import.",
+        description="Draw a Terraform configuration folder, plan (terraform show -json) or "
+        "state: an editable diagram file, a report of every resource, and the export. A plan's "
+        "changes are marked; corrections in <diagram>.overrides.toml apply on every import.",
         properties={
             "source": _string("a configuration folder, a plan or state JSON, or terraform.tfstate"),
-            "var_files": _strings(".tfvars files, as terraform plan -var-file takes them"),
+            "var_files": _strings(".tfvars files"),
             "variables": _strings("NAME=VALUE pairs, as terraform plan -var takes them"),
             "comment": _string("also write the plan's changes as Markdown to this file"),
             **_IMPORT,
-            **_EXPORT,
+            **_export("title"),
         },
         required=("source",),
+        destructive=True,
         argv=lambda a: [
             "import:terraform",
             a["source"],
@@ -626,20 +674,21 @@ TOOLS: tuple[Tool, ...] = (
         name="import_diagram",
         title="Draw another tool's diagram",
         description="Draw a draw.io, Mermaid, PlantUML, Excalidraw or Visio file, or a Markdown "
-        "page's diagram blocks, as an Infragram diagram: an editable diagram file per "
-        "diagram, a report of what each shape was drawn as, and the diagram exported.",
+        "page's diagram blocks: a diagram file per diagram, a report of each shape, and the "
+        "export.",
         properties={
             "source": _string("the file to read"),
             "format": _string(
-                "what the file is (default: told by its name, then its contents)",
+                "default: told by its name, then its contents",
                 enum=["drawio", "mermaid", "plantuml", "excalidraw", "visio", "markdown"],
             ),
-            "pages": _strings("only these diagrams of the file, by title or 1-based number"),
+            "pages": _strings("only these diagrams, by title or 1-based number"),
             "list_only": _flag("list the diagrams the file holds and stop"),
             **_IMPORT,
-            **_EXPORT,
+            **_export("title"),
         },
         required=("source",),
+        destructive=True,
         argv=lambda a: [
             "import:diagram",
             a["source"],
@@ -652,26 +701,25 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="discover",
         title="Draw a live cloud account",
-        description="Draw a live Azure estate or a Kubernetes cluster, "
-        "read-only through the cloud's own CLI or kubectl as the user is signed in (list, "
-        "describe and get calls only): an editable diagram file, a report, and the diagram "
-        "exported.",
+        description="Draw a live Azure estate or a Kubernetes cluster, read-only through az or "
+        "kubectl as the user is signed in: a diagram file, a report, and the export.",
         properties={
             "cloud": _string("the cloud to read", enum=["azure", "kubernetes"]),
             "subscription": _string("the Azure subscription"),
-            "resource_groups": _strings("Azure resource groups to read"),
+            "resource_groups": _strings("Azure resource groups"),
             "source": _string(
-                "Azure only: how to read it, cli (one az list call per kind, the default) or "
-                "resource-graph (one Azure Resource Graph query)",
+                "Azure: az list calls (cli, default) or one Resource Graph query",
                 enum=["cli", "resource-graph"],
             ),
-            "context": _string("the kubeconfig context (Kubernetes)"),
-            "namespaces": _strings("Kubernetes namespaces to read (default: every one)"),
-            "include_system": _flag("Kubernetes: also draw kube-system and the other system ones"),
+            "context": _string("the kubeconfig context"),
+            "namespaces": _strings("Kubernetes namespaces (default: all)"),
+            "include_system": _flag("Kubernetes: also kube-system and the other system ones"),
             **_IMPORT,
-            **_EXPORT,
+            **_export("title"),
         },
         required=("cloud",),
+        destructive=True,
+        idempotent=False,
         open_world=True,
         argv=lambda a: [
             f"discover:{a['cloud']}",
@@ -688,38 +736,39 @@ TOOLS: tuple[Tool, ...] = (
         name="export_azure",
         title="Draw Azure inventory or a saved snapshot",
         description="Read Azure Resource Graph through the signed-in az session, across selected "
-        "subscriptions, and draw network or resource-group views. Save a raw snapshot to replay "
-        "offline; unknown resource types keep a generic icon and are reported.",
+        "subscriptions, and draw it by network or by resource group (grouping). Save a raw "
+        "snapshot to replay offline; unknown resource types keep a generic icon and are reported.",
         properties={
-            "subscriptions": _strings("Azure subscription names or ids; default the current one"),
-            "all_subscriptions": _flag("read every enabled subscription the az session can see"),
-            "management_groups": _strings(
-                "management group names; read every enabled subscription under them"
-            ),
-            "resource_groups": _strings("resource-group name patterns, with * and ? wildcards"),
+            "subscriptions": _strings("subscription names or ids (default: the current one)"),
+            "all_subscriptions": _flag("every enabled subscription the az session can see"),
+            "management_groups": _strings("every enabled subscription under these groups"),
+            "resource_groups": _strings("resource-group name patterns, * and ? wildcards"),
             "exclude_types": _strings("ARM resource-type patterns to leave out"),
-            "from_snapshot": _string("read this saved Azure snapshot instead of calling Azure"),
+            "from_snapshot": _string("read this saved snapshot instead of calling Azure"),
             "snapshot_out": _string("also save the raw snapshot to this JSON file"),
-            "view": _string("how inventory is grouped", enum=["network", "groups", "both"]),
+            "grouping": _string(
+                "by network, by resource group, or both (two diagrams)",
+                enum=["network", "groups", "both"],
+            ),
+            "view": _string(
+                "deprecated: the old name of grouping", enum=["network", "groups", "both"]
+            ),
             "everything": _flag("include plumbing and resource groups managed by services"),
             "references": _flag("also wire resources to resources their properties reference"),
             "slug": _string("the output file name, without an extension"),
-            **{
-                key: _EXPORT[key]
-                for key in (
-                    "formats",
-                    "output_dir",
-                    "display",
-                    "theme",
-                    "scale",
-                    "background",
-                    "title",
-                    "verify",
-                    "force",
-                    "preview",
-                )
+            **{key: value for key, value in _export("view", "size").items() if key != "export"},
+            "export": {
+                **_EXPORT["export"],
+                "description": "rarely needed: scale (PNG, default 3); background (paper, "
+                "transparent or a hex colour); verify (check what is written); title (in place "
+                "of the drawing's)",
+                "properties": {
+                    key: _RARE[key] for key in ("scale", "background", "verify", "title")
+                },
             },
         },
+        destructive=True,
+        idempotent=False,
         open_world=True,
         argv=lambda a: [
             "export:azure",
@@ -730,7 +779,7 @@ TOOLS: tuple[Tool, ...] = (
             *_repeat("--exclude-type", a.get("exclude_types")),
             *_optional("--from-snapshot", a.get("from_snapshot")),
             *_optional("--snapshot-out", a.get("snapshot_out")),
-            *_optional("--view", a.get("view")),
+            *_optional("--grouping", a.get("grouping") or a.get("view")),
             *(["--all"] if a.get("everything") else []),
             *(["--references"] if a.get("references") else []),
             *_optional("--slug", a.get("slug")),
@@ -747,6 +796,7 @@ TOOLS: tuple[Tool, ...] = (
                 )
                 for part in _optional(flag, a.get(key))
             ],
+            *(["--no-title"] if a.get("no_title") else []),
             *(["--verify"] if a.get("verify", True) else []),
             *(["--force"] if a.get("force") else []),
         ],
@@ -754,18 +804,20 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="new_diagram",
         title="Start a diagram file",
-        description="Start a diagram from a shipped example (list_examples names them), a Python "
-        "file to edit and compose, or from a shipped template (list_templates), an "
-        ".infragram.json document to export: a copy with its own title and slug.",
+        description="Copy a shipped example (list_examples) as a Python diagram file to edit and "
+        "compose, or a template (list_templates) as a .infragram.json document, with its own "
+        "title and slug.",
         properties={
             "example": _string("the example to start from"),
-            "template": _string("or the template to start from, in place of an example"),
+            "template": _string("or the template, in place of an example"),
             "path": _string(
-                "the file to write (default <example>.py, or <template>.infragram.json)"
+                "the file to write (default <example>.py or <template>.infragram.json)"
             ),
-            "title": _string("the diagram's title (default: the example's or template's)"),
-            "force": _EXPORT["force"],
+            "title": _string("the diagram's title"),
+            "force": _FORCE,
         },
+        destructive=True,
+        targets=_new_target,
         argv=lambda a: [
             "new",
             *(["--template", a["template"]] if a.get("template") else [a.get("example") or ""]),
@@ -777,24 +829,22 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="layout_save",
         title="Keep the editor's layout",
-        description="Keep what the user moved or resized in the editor beside a Python diagram "
-        "file: read what the editor saved and write <diagram>.layout.json, which compose "
-        "then draws from. The diagram file itself is never touched.",
+        description="Keep what the user moved in the editor: read what the editor saved and "
+        "write <diagram>.layout.json beside the diagram file (replacing it), which compose then "
+        "draws from. The diagram file is never touched.",
         properties={
-            "saved": _string(
-                "what the editor saved: a downloaded .infragram.json, the saved page, or an "
-                "exported SVG or PNG that carries its document"
-            ),
+            "saved": _string("what the editor saved: a .infragram.json, the page, or a picture"),
             "spec": _string("the diagram file the layout belongs to"),
         },
         required=("saved", "spec"),
+        destructive=True,
         argv=lambda a: ["layout:save", a["saved"], "--for", a["spec"]],
     ),
     Tool(
         name="list_templates",
         title="List the templates",
-        description="List the shipped reference diagrams (.infragram.json templates): file, title, "
-        "kind, libraries and size; each is also a resource to read.",
+        description="List the shipped .infragram.json templates: file, title, kind, libraries "
+        "and size; each is also a resource.",
         properties={},
         read_only=True,
         answer=_templates,
@@ -809,8 +859,8 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="list_examples",
         title="List the examples",
-        description="List the shipped example diagram files new_diagram starts from, with what each "
-        "draws; each is also a resource to read.",
+        description="List the shipped example diagram files new_diagram copies, with what each "
+        "draws; each is also a resource.",
         properties={},
         read_only=True,
         answer=_examples,
@@ -819,16 +869,13 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="find_components",
         title="Find node classes",
-        description="Find the node and frame classes a diagram file imports, by words in their name, "
-        "service, icon or the names architects use (e.g. 's3', 'aks', 'load balancer', 'vpc'); "
-        "answers with import lines, best match first.",
+        description="Find the node and frame classes a diagram file imports by name, service, "
+        "icon or common names ('s3', 'aks', 'load balancer', 'vpc'): import lines, best first.",
         properties={
-            "query": _string("words to match, all of them; leave it out to list a whole library"),
-            "library": _string(
-                "only this library: azure, kubernetes, databricks, frames, patterns..."
-            ),
-            "libraries": _flag("list the libraries, with their names and how many classes each"),
-            "limit": _count("the most to list (default 20 for a query, every one for a library)"),
+            "query": _string("words to match, all of them; leave out to list a whole library"),
+            "library": _string("only this library: azure, kubernetes, databricks, frames..."),
+            "libraries": _flag("list the libraries and how many classes each has"),
+            "limit": _count("the most to list (default 20 for a query, all for a library)"),
         },
         read_only=True,
         answer=_find,
@@ -850,10 +897,9 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="recipes",
         title="List the 3D recipes",
-        description="The 3D items drawn by spec (Iso(..., recipe=...)): every recipe with its "
-        "knobs, types, choices and defaults, the families and their colours, and the badge "
-        "glyphs; with a name, that recipe and a ready-made Iso(...) line.",
-        properties={"name": _string("one recipe to describe (default: all of them)")},
+        description="The 3D items drawn by spec (Iso(..., recipe=...)): each recipe's knobs and "
+        "defaults, the families and badge glyphs; with a name, that recipe and an Iso(...) line.",
+        properties={"name": _string("one recipe (default: all)")},
         read_only=True,
         json_result=True,
         output=_JSON_OUTPUT,
@@ -862,8 +908,7 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="draw_recipe",
         title="Draw one 3D item",
-        description="Render one 3D recipe to an SVG with its knobs, family, colour and badge, to "
-        "see it before placing it in a diagram (needs Playwright and Chromium).",
+        description="Render one 3D recipe to an SVG, to see it before placing it (needs Chromium).",
         properties={
             "name": _string("the recipe"),
             "svg": _string("the SVG to write"),
@@ -872,9 +917,11 @@ TOOLS: tuple[Tool, ...] = (
             "colour": _string("a colour in place of the family's"),
             "glyph": _string("the badge: a glyph name, or path data"),
             "no_badge": _flag("draw no badge"),
-            "force": _EXPORT["force"],
+            "force": _FORCE,
         },
         required=("name", "svg"),
+        destructive=True,
+        targets=_recipe_target,
         argv=lambda a: [
             "recipes",
             a["name"],
@@ -891,8 +938,8 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         name="docs",
         title="Read a reference document",
-        description="The reference documents the skill ships (compose, frames, export, "
-        "providers/azure ...): the list with a line on each, or one of them in full.",
+        description="The skill's reference documents (compose, frames, export, providers/azure...): "
+        "the list, or one in full.",
         properties={"name": _string("the document: compose, export, providers/azure ...")},
         read_only=True,
         argv=lambda a: ["docs", *([a["name"]] if a.get("name") else [])],

@@ -27,6 +27,7 @@ from .components import (
     architecture_boundary_level,
     load_composite_catalog,
     load_provider_component_catalog,
+    primitive_brand_colour,
     primitive_icon_svg,
 )
 from .providers import (
@@ -68,5 +69,6 @@ __all__ = [
     "load_default_provider_mappings",
     "load_default_provider_registry",
     "load_provider_component_catalog",
+    "primitive_brand_colour",
     "primitive_icon_svg",
 ]

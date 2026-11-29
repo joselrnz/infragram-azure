@@ -4,7 +4,7 @@
   "libraries": 3,
   "vendor_icons": 827,
   "unmapped": 30,
-  "shared_primitives": 372,
+  "shared_primitives": 379,
   "frames": 40,
   "frame_groups": 4,
   "starter_stacks": 3,
@@ -4559,13 +4559,43 @@
    "category": "ai-machine-learning"
   },
   {
+   "id": "brand-anthropic",
+   "name": "Anthropic",
+   "category": "ai-machine-learning"
+  },
+  {
+   "id": "brand-claude",
+   "name": "Claude",
+   "category": "ai-machine-learning"
+  },
+  {
+   "id": "brand-gemini",
+   "name": "Gemini",
+   "category": "ai-machine-learning"
+  },
+  {
    "id": "brand-langchain",
    "name": "LangChain",
    "category": "ai-machine-learning"
   },
   {
+   "id": "brand-langgraph",
+   "name": "LangGraph",
+   "category": "ai-machine-learning"
+  },
+  {
    "id": "brand-ollama",
    "name": "Ollama",
+   "category": "ai-machine-learning"
+  },
+  {
+   "id": "brand-openai",
+   "name": "OpenAI",
+   "category": "ai-machine-learning"
+  },
+  {
+   "id": "brand-perplexity",
+   "name": "Perplexity",
    "category": "ai-machine-learning"
   },
   {
@@ -5421,6 +5451,11 @@
   {
    "id": "brand-facebook",
    "name": "Facebook",
+   "category": "identity"
+  },
+  {
+   "id": "brand-google",
+   "name": "Google",
    "category": "identity"
   },
   {

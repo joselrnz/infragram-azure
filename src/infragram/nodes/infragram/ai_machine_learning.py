@@ -19,11 +19,39 @@ class AutomationAgent(_AIMachineLearning):
     TYPE = "Automation agent"
 
 
+class BrandAnthropic(_AIMachineLearning):
+    """Anthropic."""
+
+    ICON = "brand-anthropic"
+    TYPE = "Anthropic"
+
+
+class BrandClaude(_AIMachineLearning):
+    """Claude."""
+
+    ICON = "brand-claude"
+    TYPE = "Claude"
+
+
+class BrandGemini(_AIMachineLearning):
+    """Gemini."""
+
+    ICON = "brand-gemini"
+    TYPE = "Gemini"
+
+
 class BrandLangchain(_AIMachineLearning):
     """LangChain."""
 
     ICON = "brand-langchain"
     TYPE = "LangChain"
+
+
+class BrandLanggraph(_AIMachineLearning):
+    """LangGraph."""
+
+    ICON = "brand-langgraph"
+    TYPE = "LangGraph"
 
 
 class BrandOllama(_AIMachineLearning):
@@ -33,6 +61,20 @@ class BrandOllama(_AIMachineLearning):
     TYPE = "Ollama"
 
 
+class BrandOpenAI(_AIMachineLearning):
+    """OpenAI."""
+
+    ICON = "brand-openai"
+    TYPE = "OpenAI"
+
+
+class BrandPerplexity(_AIMachineLearning):
+    """Perplexity."""
+
+    ICON = "brand-perplexity"
+    TYPE = "Perplexity"
+
+
 class DataJupyter(_AIMachineLearning):
     """Jupyter."""
 
@@ -40,4 +82,15 @@ class DataJupyter(_AIMachineLearning):
     TYPE = "Jupyter"
 
 
-__all__ = ["AutomationAgent", "BrandLangchain", "BrandOllama", "DataJupyter"]
+__all__ = [
+    "AutomationAgent",
+    "BrandAnthropic",
+    "BrandClaude",
+    "BrandGemini",
+    "BrandLangchain",
+    "BrandLanggraph",
+    "BrandOllama",
+    "BrandOpenAI",
+    "BrandPerplexity",
+    "DataJupyter",
+]

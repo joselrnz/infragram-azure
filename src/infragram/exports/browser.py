@@ -144,7 +144,7 @@ margin => {
     // captions and transforms that saved geometry omits.
     const origin = svg.getBoundingClientRect();
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-    svg.querySelectorAll('[data-graph-boundary],[data-graph-node],[data-graph-edge],[data-edge-label],[data-brand-mark],[data-legend-strip],[data-export-title],[data-step-list],[data-status-block]')
+    svg.querySelectorAll('[data-graph-boundary],[data-graph-node],[data-graph-edge],[data-edge-label],[data-brand-mark],[data-legend-strip],[data-export-title],[data-title-block],[data-step-list],[data-status-block]')
         .forEach(element => {
             const rect = element.getBoundingClientRect();
             if (!rect.width && !rect.height) return;

@@ -196,8 +196,8 @@ def skill_alone(scratch: Path) -> Path:
     return launcher
 
 
-def installed_command(folder: Path, says: str, name: str = "infragram") -> None:
-    """A *name* command (``infragram`` by default) that prints *says* and its
+def installed_command(folder: Path, says: str, name: str = "infragram-azure") -> None:
+    """A *name* command (``infragram-azure`` by default) that prints *says* and its
     arguments, and exits 3."""
     folder.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":
@@ -267,7 +267,7 @@ def test_launcher_without_pydantic_runs_the_plugin_through_uvx() -> None:
             flags=("-I", "-S"),
             env={**_ENV, "PATH": str(scratch / "bin")},
         )
-        expected = f"uvx --from {ROOT} infragram check diagram.json"
+        expected = f"uvx --from {ROOT} infragram-azure check diagram.json"
         assert result.returncode == 3 and expected in result.stdout, (
             f"the launcher did not run the plugin through uvx:\n{result.stdout}{result.stderr}"
         )
@@ -291,12 +291,15 @@ def test_a_skill_alone_without_the_package_says_how_to_install_it() -> None:
 
 
 def test_a_skill_alone_runs_the_installed_command() -> None:
-    """uv tool install and pipx put an ``infragram`` command on the PATH, in
-    a Python of its own; the launcher hands it the command line and returns
-    its status. One in the working folder is never taken for it."""
+    """uv tool install and pipx put an ``infragram-azure`` command on the
+    PATH, in a Python of its own; the launcher hands it the command line and
+    returns its status. One in the working folder is never taken for it, and
+    neither is the full edition's ``infragram``, which draws with other
+    libraries."""
     with tempfile.TemporaryDirectory(prefix="launcher-") as temp_dir:
         scratch = Path(temp_dir)
         launcher = skill_alone(scratch)
+        installed_command(scratch / "full", "full edition", name="infragram")
         installed_command(scratch / "bin", "installed")
         installed_command(scratch / "work", "decoy")
         result = launch(
@@ -305,7 +308,10 @@ def test_a_skill_alone_runs_the_installed_command() -> None:
             "diagram.json",
             cwd=scratch / "work",
             flags=("-I", "-S"),
-            env={**_ENV, "PATH": os.pathsep.join((".", str(scratch / "bin")))},
+            env={
+                **_ENV,
+                "PATH": os.pathsep.join((".", str(scratch / "full"), str(scratch / "bin"))),
+            },
         )
         assert result.returncode == 3 and "installed check diagram.json" in result.stdout, (
             f"the launcher did not run the installed command:\n{result.stdout}{result.stderr}"

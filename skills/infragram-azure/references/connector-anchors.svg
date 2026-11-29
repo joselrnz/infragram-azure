@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="680" height="430" viewBox="0 0 680 430" role="img">
   <title>Connector anchoring guidelines</title>
-  <desc>A card's wire meets the card's edge. A bare glyph's wire meets the glyph's own edge (left, right, top) or the underside of its caption from below, never the invisible layout box. The four port dots sit exactly where wires touch.</desc>
+  <desc>A card's wire meets the card's edge. A bare glyph's wire meets the glyph's own edge (left, right, top) or the underside of its caption from below, never the invisible layout box. The four port dots sit exactly where a lone wire touches. Wires sharing a side each get their own point on it; a wire aimed at a frame meets its border.</desc>
   <style>
     .t  { font: 500 14px 'Geist', 'Segoe UI', system-ui, sans-serif; fill: #16191f; }
     .ts { font: 400 12px 'Geist', 'Segoe UI', system-ui, sans-serif; fill: #4a5568; }
@@ -52,6 +52,8 @@
   <text x="56" y="284" class="t">Anchoring guidelines</text>
   <text x="56" y="306" class="ts">1 · A wire touches what is drawn: a card's edge, or the glyph's own edge (left, right, top).</text>
   <text x="56" y="326" class="ts">2 · From below, a wire meets the underside of the caption, never crossing the text.</text>
-  <text x="56" y="346" class="ts">3 · The four port dots sit exactly where wires touch.</text>
+  <text x="56" y="346" class="ts">3 · The four port dots sit exactly where a lone wire touches each side.</text>
   <text x="56" y="366" class="ts">4 · A wire never crosses its own glyph or caption; other wires keep clear of the whole node.</text>
+  <text x="56" y="386" class="ts">5 · Wires sharing one side each get their own point on it, in the order they go, so none cross.</text>
+  <text x="56" y="406" class="ts">6 · A wire aimed at a frame meets the frame's border, not a card inside it.</text>
 </svg>

@@ -68,5 +68,5 @@ def test_committed_icon_index_equals_a_fresh_build() -> None:
         raise AssertionError(
             "skills/infragram-azure/assets/icons/index.json is stale: a fresh build differs "
             f"({fresh['counts']['total']} icons built, {committed['counts']['total']} committed; "
-            f"new {added or 'none'}, gone {gone or 'none'}). Run `infragram build:index` and commit the result."
+            f"new {added or 'none'}, gone {gone or 'none'}). Run `infragram-azure build:index` and commit the result."
         )

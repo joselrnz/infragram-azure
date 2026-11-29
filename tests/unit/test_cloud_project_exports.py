@@ -254,9 +254,13 @@ def test_interactive_hub_spoke_draws_the_built_in_link_kinds_from_the_shared_tab
     from infragram.builders import metrics
 
     dashes = metrics.link_dashes()
-    assert styles["solid"] == (1.4, None)
-    assert styles["dashed"] == (1.0, dashes["dashed"])
-    assert styles["dotted"] == (1.2, dashes["dotted"])
+    # 1.5 px since 2026-11-28 (were 1.4, 1.0 and 1.2): a wire is half a pixel
+    # heavier than a frame's border (render-metrics.json link_widths)
+    widths = metrics.link_widths()
+    assert widths == {"solid": 1.5, "dotted": 1.5, "dashed": 1.5}
+    assert styles["solid"] == (widths["solid"], None)
+    assert styles["dashed"] == (widths["dashed"], dashes["dashed"])
+    assert styles["dotted"] == (widths["dotted"], dashes["dotted"])
 
     lowest = max(
         int(y) + int(height)

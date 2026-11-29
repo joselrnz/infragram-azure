@@ -60,8 +60,11 @@ class Diagram(BaseModel):
     direction: Direction | None = None
     #: The bend every wire takes unless its Edge says otherwise.
     corners: str | None = None
-    crossings: Literal["plain", "bridge"] = "plain"
+    crossings: Literal["gap", "plain", "bridge"] = "gap"
     frame_lines: Literal["thin", "medium", "thick"] = "thin"
+    #: Whether every SVG, PNG and draw.io export carries the title and the
+    #: description above the drawing; ``False`` exports the drawing alone.
+    title_block: bool = True
     legend: tuple[tuple[str, str], ...] = ()
     #: What each tone means, for the legend: {"edge": "public edge / ingress"}.
     tones: tuple[tuple[str, str], ...] = ()
@@ -88,8 +91,9 @@ class Diagram(BaseModel):
         display: DisplayName = "icon",
         direction: Direction | None = None,
         corners: str | None = None,
-        crossings: Literal["plain", "bridge"] = "plain",
+        crossings: Literal["gap", "plain", "bridge"] = "gap",
         frame_lines: Literal["thin", "medium", "thick"] = "thin",
+        title_block: bool = True,
         legend: Iterable[tuple[str, str]] = (),
         tones: Mapping[str, str] | Iterable[tuple[str, str]] = (),
         eyebrow: str = "Architecture",
@@ -109,6 +113,7 @@ class Diagram(BaseModel):
             corners=corners,
             crossings=crossings,
             frame_lines=frame_lines,
+            title_block=title_block,
             legend=tuple(tuple(item) for item in legend),
             tones=_tone_meanings(tones),
             eyebrow=eyebrow,
@@ -236,11 +241,12 @@ class Diagram(BaseModel):
             drawn=self.drawn,
             crossings=self.crossings,
             frame_lines=self.frame_lines,
+            title_block=self.title_block,
             views=self.views,
         )
 
     def export(self, output_dir: str | Path, **kwargs: Any):
-        """Export the document; the same as ``infragram compose`` on the file."""
+        """Export the document; the same as ``infragram-azure compose`` on the file."""
         from .. import compose
 
         return compose.export(self.to_project(), Path(output_dir), **kwargs)

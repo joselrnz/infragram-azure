@@ -9,9 +9,18 @@
   const inferredSides = (source, target, edge) => {
     const dx = (target.x + target.width / 2) - (source.x + source.width / 2);
     const dy = (target.y + target.height / 2) - (source.y + source.height / 2);
+    // Facing sides closer than two stubs leave the arrowhead no straight
+    // run; when the other pair of sides has that room, the wire uses them
+    // (builders/render.py _inferred_sides).
+    const room = 2 * METRICS.router.stub;
+    const across = Math.max(target.x - (source.x + source.width), source.x - (target.x + target.width));
+    const down = Math.max(target.y - (source.y + source.height), source.y - (target.y + target.height));
+    let level = Math.abs(dx) >= Math.abs(dy);
+    if (level && across < room && room <= down) level = false;
+    else if (!level && down < room && room <= across) level = true;
     let sourcePort;
     let targetPort;
-    if (Math.abs(dx) >= Math.abs(dy)) {
+    if (level) {
       sourcePort = dx >= 0 ? 'right' : 'left';
       targetPort = dx >= 0 ? 'left' : 'right';
     } else {
@@ -167,6 +176,25 @@
     return first < 0 || line.length < 2 ? null : Math.floor((first + last + 1) / 2) / (line.length - 1);
   };
 
+  // The stretch of a side the device's drawing reaches -- from the first to
+  // the last line whose first ink is the device -- as fractions along the
+  // side, or null. Mirrors catalog/ink.py usable_span.
+  const inkSpan = (code, side) => {
+    const parts = typeof code === 'string' ? code.split('|') : [];
+    if (parts.length !== INK_SIDES.length || !INK_SIDES.includes(side)) return null;
+    const line = parts[INK_SIDES.indexOf(side)];
+    let first = -1;
+    let last = -1;
+    for (let index = 0; index < line.length; index += 1) {
+      const found = line[index] === '.' ? -1 : INK_LEVELS.indexOf(line[index]);
+      if (found >= 0 && found <= 64 * 0.5) {
+        if (first < 0) first = index;
+        last = index;
+      }
+    }
+    return first < 0 || line.length < 2 ? null : [first / (line.length - 1), last / (line.length - 1)];
+  };
+
   // A side's one connection point sits at the middle of the stretch of that
   // side the device's drawing reaches, so a link meets the middle of a
   // router's body, not the middle of its body and wifi arcs together.
@@ -266,34 +294,165 @@
     return best;
   };
 
-  const edgeGeometry = () => {
-    const resolved = state.edges.map(edge => {
-      const source = nodeById(edge.source);
-      const target = nodeById(edge.target);
-      if (!source || !target || !nodeIsVisible(source) || !nodeIsVisible(target)) return null;
-      return {edge, source, target, ...inferredSides(source, target, edge)};
-    }).filter(Boolean);
-    // Every wire on a side meets at that side's one point: a node has four
-    // connection points, one a side, and wires that share a side share its
-    // point instead of fanning along the edge like a circuit board. The
-    // static renderer anchors the same way.
-    resolved.forEach(item => {
-      item.sourcePoint = portPoint(item.source, item.sourcePort);
-      item.targetPoint = portPoint(item.target, item.targetPort);
+  // A frame a wire was aimed at (`a >> Edge() >> group`), as one end of the
+  // wire: a card-like stand-in the size of the frame's box, so the wire is
+  // routed to its border and arrives straight in there. Only while the card
+  // at the wire's other end stands outside the frame; inside it, the wire
+  // keeps to the card it is seated on (render.py _ends, _frame_node).
+  const frameEnd = (id, other) => {
+    const boundary = id ? boundaryById(id) : null;
+    if (!boundary || !boundaryIsVisible(boundary) || !other || holds(boundary, other)) return null;
+    return {
+      id: `frame:${boundary.id}`, frameId: boundary.id, displayMode: 'card',
+      x: boundary.x, y: boundary.y, width: boundary.width, height: boundary.height,
+    };
+  };
+
+  // The stretch of a side its points may spread along, [start, end] along
+  // the side (render.py _side_span): a card's side less half a gap at either
+  // corner; a bare glyph's, the lines its drawing reaches on that side, else
+  // its ink box; beneath a glyph's caption, the ink box's width.
+  const sideSpan = (node, side) => {
+    const vertical = side === 'left' || side === 'right';
+    if (node.displayMode !== 'icon') {
+      const inset = ROUTE.portGap / 2;
+      let low = vertical ? node.y + inset : node.x + inset;
+      let high = vertical ? node.y + node.height - inset : node.x + node.width - inset;
+      const boundary = node.frameId ? boundaryById(node.frameId) : null;
+      // a frame's border is met clear of its title and corner badges
+      if (boundary) {
+        [boundaryLabelBox(boundary), boundaryBadgeBox(boundary)].filter(Boolean).forEach(box => {
+          const left = box.x;
+          const right = box.x + box.width;
+          const bottom = box.y + box.height;
+          if (right <= left) return;
+          if (side === 'left' && left <= node.x) low = Math.max(low, bottom + inset);
+          else if (side === 'right' && right >= node.x + node.width) low = Math.max(low, bottom + inset);
+          else if (side === 'top') {
+            if (left <= node.x) low = Math.max(low, right + inset);
+            else high = Math.min(high, left - inset);
+          }
+        });
+      }
+      return [low, high];
+    }
+    const box = anchorBox(node);
+    if (side !== 'bottom' && seatable(node)) {
+      const span = inkSpan(node.inkEdges, side);
+      if (span) {
+        const square = glyphSquare(node);
+        const origin = vertical ? square.y : square.x;
+        return [origin + span[0] * square.size, origin + span[1] * square.size];
+      }
+    }
+    return vertical ? [box.y, box.y + box.height] : [box.x, box.x + box.width];
+  };
+
+  // Where every wire leaves and arrives, for the sides each uses now
+  // (render.py _port_plan). A side with one wire meets it at its one point.
+  // Two or more wires on one side of one card, glyph or frame each take
+  // their own point, ROUTE.portGap apart about that point and within the
+  // side's usable stretch, closer when it is short: two wires that left one
+  // point read as one wire that forks, two that arrived at one as one that
+  // merges. They are ordered by where their other ends stand, so they do not
+  // cross: on a left or right side the wire from higher up takes the higher
+  // point, on a top or bottom side the one from further left the left point.
+  // Facing points within ROUTE.straighten of one line are then put on one
+  // line, moving an end that is alone on its side, within its side's stretch.
+  const fanPorts = items => {
+    const middles = items.map(item => [portPoint(item.source, item.sourcePort), portPoint(item.target, item.targetPort)]);
+    // A frame's border is met where the other end's line crosses it, the
+    // nearest point of the side to that end, within the side's stretch; a
+    // card's or a glyph's at the side's one point.
+    const base = items.map((item, index) => {
+      const pair = middles[index].slice();
+      [[0, item.source, item.sourcePort], [1, item.target, item.targetPort]].forEach(([which, node, side]) => {
+        if (!node.frameId) return;
+        const other = middles[index][1 - which];
+        const at = pair[which];
+        const [low, high] = sideSpan(node, side);
+        pair[which] = side === 'left' || side === 'right'
+          ? {x: at.x, y: Math.min(Math.max(other.y, low), high)}
+          : {x: Math.min(Math.max(other.x, low), high), y: at.y};
+      });
+      return pair;
     });
-    // Two ports on facing sides that are within a few pixels of each other's
-    // line are put on one line, so the wire is drawn straight instead of
-    // with a two-pixel jog. The moved port stays on its side.
-    resolved.forEach(item => {
+    const points = base.map(pair => pair.slice());
+    const groups = new Map();
+    const join = (node, side, member) => {
+      const key = `${node.id}\u0000${side}`;
+      if (!groups.has(key)) groups.set(key, {node, side, members: []});
+      groups.get(key).members.push(member);
+    };
+    items.forEach((item, index) => {
+      join(item.source, item.sourcePort, [index, 0]);
+      join(item.target, item.targetPort, [index, 1]);
+    });
+    groups.forEach(({node, side, members}) => {
+      if (members.length < 2) return;
+      const vertical = side === 'left' || side === 'right';
+      const key = ([index, end]) => {
+        const other = base[index][1 - end];
+        return vertical ? other.y : other.x;
+      };
+      const ordered = members.slice().sort((a, b) => key(a) - key(b) || a[0] - b[0] || a[1] - b[1]);
+      const at = base[members[0][0]][members[0][1]];
+      // on a frame, about the middle of the points the wires would meet
+      const centre = node.frameId
+        ? members.reduce((sum, [index, end]) => sum + (vertical ? base[index][end].y : base[index][end].x), 0) / members.length
+        : (vertical ? at.y : at.x);
+      const [low, high] = sideSpan(node, side);
+      const count = ordered.length;
+      const step = Math.min(ROUTE.portGap, Math.max(0, high - low) / count);
+      const first = centre - step * (count - 1) / 2;
+      const last = first + step * (count - 1);
+      let shift = 0;
+      if (first < low) shift = low - first;
+      else if (last > high) shift = high - last;
+      ordered.forEach(([index, end], j) => {
+        const along = first + step * j + shift;
+        points[index][end] = onInk(node, side, vertical ? {x: at.x, y: along} : {x: along, y: at.y});
+      });
+    });
+    items.forEach((item, index) => {
+      let [start, end] = points[index];
+      const aloneOut = groups.get(`${item.source.id}\u0000${item.sourcePort}`).members.length === 1;
+      const aloneIn = groups.get(`${item.target.id}\u0000${item.targetPort}`).members.length === 1;
       const vertical = ['top', 'bottom'].includes(item.sourcePort) && ['top', 'bottom'].includes(item.targetPort);
       const horizontal = ['left', 'right'].includes(item.sourcePort) && ['left', 'right'].includes(item.targetPort);
-      if (vertical && Math.abs(item.sourcePoint.x - item.targetPoint.x) <= ROUTE.straighten) {
-        item.targetPoint = {...item.targetPoint, x: item.sourcePoint.x};
-      } else if (horizontal && Math.abs(item.sourcePoint.y - item.targetPoint.y) <= ROUTE.straighten) {
-        item.targetPoint = {...item.targetPoint, y: item.sourcePoint.y};
+      // an end moves only along its own side's usable stretch, so a wire
+      // straightened off a jog still meets its card or its drawing
+      const within = (node, side, value) => {
+        const [low, high] = sideSpan(node, side);
+        return value >= low && value <= high;
+      };
+      if (vertical && Math.abs(start.x - end.x) <= ROUTE.straighten) {
+        if (aloneIn && within(item.target, item.targetPort, start.x)) end = {...end, x: start.x};
+        else if (aloneOut && within(item.source, item.sourcePort, end.x)) start = {...start, x: end.x};
+      } else if (horizontal && Math.abs(start.y - end.y) <= ROUTE.straighten) {
+        if (aloneIn && within(item.target, item.targetPort, start.y)) end = {...end, y: start.y};
+        else if (aloneOut && within(item.source, item.sourcePort, end.y)) start = {...start, y: end.y};
       }
+      item.sourcePoint = start;
+      item.targetPoint = end;
     });
-    return resolved;
+    return items;
+  };
+
+  const edgeGeometry = () => {
+    const resolved = state.edges.map(edge => {
+      const card = nodeById(edge.source);
+      const other = nodeById(edge.target);
+      if (!card || !other || !nodeIsVisible(card) || !nodeIsVisible(other)) return null;
+      // An end aimed at a frame meets the frame's border (frameEnd).
+      const source = frameEnd(edge.sourceFrame, other) || card;
+      const target = frameEnd(edge.targetFrame, card) || other;
+      return {edge, source, target, ...inferredSides(source, target, edge)};
+    }).filter(Boolean);
+    // Wires that share a side of a node each take their own point on it,
+    // and facing points a few pixels off one line are put on it (fanPorts);
+    // the static renderer plans the same points (render.py _port_plan).
+    return fanPorts(resolved);
   };
 
   // Straight wire an arrowhead needs under it, from the spec: the head and a

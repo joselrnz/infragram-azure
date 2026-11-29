@@ -13,6 +13,9 @@ credentials*
 __pycache__/
 *.py[cod]
 .pytest_cache/
+# What the MCP server wrote in its work folder (mcp/workdir.py); a test run
+# from the checkout makes one here.
+.infragram/
 .ruff_cache/
 .coverage*
 /build/

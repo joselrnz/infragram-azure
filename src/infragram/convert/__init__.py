@@ -1,6 +1,6 @@
 """Diagrams from other tools into infragram diagram files.
 
-``infragram import:diagram`` reads a draw.io, Mermaid, PlantUML, Excalidraw
+``infragram-azure import:diagram`` reads a draw.io, Mermaid, PlantUML, Excalidraw
 or Visio file (or every Mermaid and PlantUML block of a Markdown page),
 matches each shape to a library component, and writes the diagram file the
 composer draws, beside a report of where every shape went:

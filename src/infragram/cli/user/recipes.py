@@ -1,4 +1,4 @@
-"""``infragram recipes``: the vocabulary of the 3D items rendered by spec.
+"""``infragram-azure recipes``: the vocabulary of the 3D items rendered by spec.
 
 ``Iso(..., recipe="server", family="storage", glyph="database", units=3)``
 draws what no shipped icon is, from one of the builders behind the 3D set.
@@ -27,7 +27,7 @@ __all__ = ["main"]
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="infragram recipes",
+        prog="infragram-azure recipes",
         description="List the recipes behind the 3D items a diagram draws by spec "
         "(infragram.nodes.iso.Iso): each builder's knobs with their types, defaults and the "
         "values it tells apart, the families with their colours, and the badge glyphs. Name a "
@@ -68,7 +68,7 @@ def _knobs_json(knobs: tuple[Knob, ...]) -> list[dict[str, Any]]:
 
 def _unknown(name: str, table: dict[str, Any]) -> int:
     near = difflib.get_close_matches(name, list(table), n=3)
-    hint = f"; did you mean {', '.join(near)}?" if near else "; infragram recipes lists them"
+    hint = f"; did you mean {', '.join(near)}?" if near else "; infragram-azure recipes lists them"
     print(f"ERROR: no recipe {name!r}{hint}", file=sys.stderr)
     return 2
 
@@ -92,7 +92,7 @@ def _list_all() -> None:
     table = recipe_knobs()
     print(
         f"# {len(table)} recipes, each knob as `name: type or values = default`; "
-        "infragram recipes NAME shows one, --svg OUT.svg draws it"
+        "infragram-azure recipes NAME shows one, --svg OUT.svg draws it"
     )
     width = max(map(len, table))
     for recipe in sorted(table):
@@ -116,10 +116,10 @@ def _show(recipe: str, knobs: tuple[Knob, ...]) -> None:
     if any(len(knob.choices) > 1 for knob in knobs):
         print("NOTE     a text knob's other values draw what the builder draws for the rest")
     print(f"FAMILY   {', '.join(FAMILY_COLOURS)} (default compute); colour=#rrggbb overrides")
-    print("GLYPH    a glyph name (infragram recipes lists them), path data, or badge=False")
+    print("GLYPH    a glyph name (infragram-azure recipes lists them), path data, or badge=False")
     print("USE      from infragram.nodes.iso import Iso")
     print(f"         {_usage(recipe, knobs)}")
-    print(f"DRAW     infragram recipes {recipe} --svg {recipe}.svg [--set KNOB=VALUE ...]")
+    print(f"DRAW     infragram-azure recipes {recipe} --svg {recipe}.svg [--set KNOB=VALUE ...]")
 
 
 def _browser_missing() -> str | None:

@@ -126,6 +126,7 @@ def _scene_for(project: CloudProject, *, theme: str = "light"):
         drawn_on=project.presentation.drawn,
         crossings=project.presentation.crossings,
         frame_lines=project.presentation.frame_lines,
+        title_block=project.presentation.title_block,
     )
     # A cloud-plus-cloud workspace is branded as multicloud, not with the
     # first provider's mark, and one drawn from shared parts alone carries no

@@ -1,4 +1,4 @@
-"""``infragram compose``: run a Python diagram file and export the picture it
+"""``infragram-azure compose``: run a Python diagram file and export the picture it
 describes.
 
 A diagram file is an ordinary Python module written with ``infragram.author``:
@@ -30,7 +30,7 @@ __all__ = ["build_parser", "main", "project_from_spec", "projects_from_spec"]
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="infragram compose",
+        prog="infragram-azure compose",
         description="Run a Python diagram file and export it to HTML, SVG and PNG.",
     )
     parser.add_argument(
@@ -62,7 +62,7 @@ def project_from_spec(path: Path):
     if len(documents) > 1:
         raise ExportError(
             f"{path.name} describes {len(documents)} diagrams (PROJECTS); "
-            "`infragram compose` exports every one"
+            "`infragram-azure compose` exports every one"
         )
     return documents[0]
 
@@ -162,6 +162,8 @@ def main(argv: list[str] | None = None) -> int:
             + (["--view", options.view] if options.view else [])
             + (["--title", options.title] if options.title is not None else [])
             + (["--status", options.status] if options.status is not None else [])
+            + (["--no-title"] if options.title_block is False else [])
+            + (["--crossings", options.crossings] if options.crossings is not None else [])
         )
         return watch(options.spec, options.output_dir, forwarded, options.port)
     return _compose(options.spec, options, layout=True)

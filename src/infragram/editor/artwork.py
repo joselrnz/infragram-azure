@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 from ..builders.architecture import load_icon_set, load_style, load_theme
-from ..builders.frame_style import frame_glyph_svg, frame_paint
+from ..builders.frame_style import frame_glyph_artwork, frame_glyph_svg, frame_paint, title_pull
 from ..builders.scene import ClusterStyle
 from ..themes import Theme
 
@@ -88,6 +88,35 @@ def _data_uri(data: bytes) -> str:
             return "data:image/svg+xml;charset=utf-8," + _percent_encoded(text)
     encoded = base64.b64encode(data).decode("ascii")
     return f"data:image/svg+xml;base64,{encoded}"
+
+
+@cache
+def _night_brand(brand: str) -> str:
+    """``brand`` as the editor's dark canvas draws a brand mark in it."""
+    from ..exports.palette import dark as dark_theme
+
+    return dark_theme(load_theme("onprem")).brand_mark(brand)
+
+
+def icon_dark(brand: str, theme: Theme | None = None) -> list[str] | None:
+    """How a brand mark painted ``brand`` is drawn on a dark canvas, as
+    ``[brand, lifted]`` for the runtime to swap in its artwork (iconDark),
+    or None when the brand's own colour already reads there.
+
+    Worked out by Theme.brand_mark, the way a page's step marks are
+    (stepMarksDark), so the dark canvas and the dark static picture paint
+    one colour. ``theme`` is the page's own; without one, the dark canvas
+    every library shares (the ground is the canvas token either way)."""
+    if not brand:
+        return None
+    if theme is None:
+        lifted = _night_brand(brand)
+    else:
+        from ..exports.palette import dark as dark_theme
+
+        night = theme if getattr(theme, "dark", False) else dark_theme(theme)
+        lifted = night.brand_mark(brand)
+    return None if lifted == brand else [brand, lifted]
 
 
 def artwork_bytes(icon_uri: str) -> bytes | None:
@@ -193,6 +222,18 @@ def _boundary_icon_uri(reference: str, paint: str, *, repaint: bool = True) -> s
 
 
 @cache
+def _badge_artwork(reference: str) -> bytes | None:
+    """A frame badge's own file, as the static picture draws it."""
+    collection, _, slug = reference.partition(":")
+    try:
+        pack = load_icon_set(collection)
+        icon = pack[slug] if "#" in slug else pack.find(slug)
+    except (KeyError, ValueError):
+        return None
+    markup = getattr(icon, "markup", None)
+    return markup.encode("utf-8") if markup else icon.path.read_bytes()
+
+
 def _boundary_semantic_icon_uri(kind: str, paint: str = "#ffffff") -> str:
     """The generic glyph for a frame kind, from assets/catalog/frame-glyphs.json."""
 
@@ -220,6 +261,13 @@ class FrameVisual(BaseModel):
     label_tracking: str
     label_case: str
     pad: int
+    #: The frame's inside as one opaque colour (frame_style.FramePaint.ground):
+    #: the halo a caption standing on its tint takes.
+    ground: str = ""
+    #: How far the title moves in toward a narrow tab glyph
+    #: (frame_style.title_pull), so it starts as far from the ink as beside
+    #: a glyph that fills its square.
+    label_pull: int = 0
 
 
 def frame_visual(cs: ClusterStyle, theme: Theme, kind: str, *, depth: int = 0) -> dict[str, object]:
@@ -234,11 +282,14 @@ def frame_visual(cs: ClusterStyle, theme: Theme, kind: str, *, depth: int = 0) -
     """
 
     paint = frame_paint(cs, theme, kind, depth=depth)
-    icon_uri = (
+    # A plain grouping draws no tab and no glyph (frame_style BARE_KINDS):
+    # without an icon the runtime seats its title just inside the border.
+    badge_uri = (
         _boundary_icon_uri(paint.badge, paint.glyph_ink, repaint=not paint.paper_tab)
-        if paint.badge
+        if paint.badge and not paint.bare
         else ""
-    ) or _boundary_semantic_icon_uri(kind, paint.glyph_ink)
+    )
+    icon_uri = "" if paint.bare else badge_uri or _boundary_semantic_icon_uri(kind, paint.glyph_ink)
     visual = FrameVisual(
         stroke=paint.stroke,
         fill=paint.fill,
@@ -256,6 +307,16 @@ def frame_visual(cs: ClusterStyle, theme: Theme, kind: str, *, depth: int = 0) -
         label_tracking=paint.label_tracking,
         label_case=paint.label_case,
         pad=paint.pad,
+        ground=paint.ground,
+        # measured on the artwork the picture draws: the badge's own file,
+        # else the kind's generic glyph (builders/render.py _cluster)
+        label_pull=0
+        if paint.bare
+        else title_pull(
+            _badge_artwork(paint.badge) if badge_uri else frame_glyph_artwork(kind),
+            cs.label_icon,
+            paper_tab=paint.paper_tab,
+        ),
     ).model_dump(by_alias=True)
     if not getattr(theme, "dark", False):
         # What this frame looks like on a dark canvas, derived here so the
@@ -305,13 +366,12 @@ def _boundary_preview_uri(label: str, style: dict[str, object]) -> str:
     )
     tab = ""
     label_x = 7
-    if style.get("tabbed"):
-        icon_uri = str(style.get("iconUri") or "")
+    icon_uri = str(style.get("iconUri") or "")
+    # a plain grouping has no tab to preview (frame_style BARE_KINDS)
+    if style.get("tabbed") and icon_uri:
         icon = (
             f'<image href="{escape(icon_uri, quote=True)}" x="4" y="9" '
             'width="12" height="12" preserveAspectRatio="xMidYMid meet"/>'
-            if icon_uri
-            else ""
         )
         tab = f'<rect x="2" y="7" width="16" height="16" fill="{stroke}"/>{icon}'
         label_x = 22

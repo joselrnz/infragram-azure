@@ -79,7 +79,8 @@ def primitive_icon_svg(icon_id: str) -> bytes:
     svg = _primitive_icon_index().get(icon_id)
     if svg is None:
         raise KeyError(f"unknown Infragram primitive icon: {icon_id}")
-    return svg.strip().replace("currentColor", PRIMITIVE_INK).encode("utf-8")
+    paint = _primitive_colours().get(icon_id, PRIMITIVE_INK)
+    return svg.strip().replace("currentColor", paint).encode("utf-8")
 
 
 #: One gallery entry: its ``### id`` heading, then the first ``svg`` block
@@ -88,6 +89,32 @@ _GALLERY_ENTRY = re.compile(
     r"^### (?P<id>\S+)\s*$(?:(?!^### ).)*?^```svg\s*$\n(?P<svg>.*?)\n^```\s*$",
     flags=re.DOTALL | re.MULTILINE,
 )
+
+
+#: A brand mark's colour, written under its glyph in the gallery
+#: (``Colour: #635BFF``): the hex the brand publishes, painted where the
+#: glyph says currentColor instead of the ink.
+_GALLERY_COLOUR = re.compile(
+    r"^### (?P<id>\S+)\s*$(?:(?!^### ).)*?^Colour: (?P<colour>#[0-9A-Fa-f]{6})\b",
+    flags=re.DOTALL | re.MULTILINE,
+)
+
+
+@lru_cache(maxsize=1)
+def _primitive_colours() -> dict[str, str]:
+    """Every brand mark's own colour by artwork slot, from the gallery."""
+
+    colours: dict[str, str] = {}
+    for entry in _GALLERY_COLOUR.finditer(_primitive_icon_document()):
+        colours.setdefault(entry["id"], entry["colour"].upper())
+    return colours
+
+
+def primitive_brand_colour(icon_id: str) -> str:
+    """The colour a brand mark is painted in, as the gallery records it, or
+    an empty string for a glyph drawn in the ink."""
+
+    return _primitive_colours().get(icon_id, "")
 
 
 @lru_cache(maxsize=1)
@@ -542,5 +569,6 @@ __all__ = [
     "architecture_boundary_level",
     "load_composite_catalog",
     "load_provider_component_catalog",
+    "primitive_brand_colour",
     "primitive_icon_svg",
 ]
