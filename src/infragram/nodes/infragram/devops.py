@@ -12,6 +12,13 @@ class _DevOps(_Infragram):
     CATEGORY = "devops"
 
 
+class AlertManager(_DevOps):
+    """Alert manager."""
+
+    ICON = "alert-manager"
+    TYPE = "Alert manager"
+
+
 class ApprovalGate(_DevOps):
     """Approval gate."""
 
@@ -187,6 +194,13 @@ class CIRunner(_DevOps):
     TYPE = "Runner"
 
 
+class FeatureFlags(_DevOps):
+    """Feature flags."""
+
+    ICON = "feature-flags"
+    TYPE = "Feature flags"
+
+
 class GitBranch(_DevOps):
     """Git branch."""
 
@@ -206,6 +220,13 @@ class LanguagePython(_DevOps):
 
     ICON = "language-python"
     TYPE = "Python"
+
+
+class Scheduler(_DevOps):
+    """Scheduler."""
+
+    ICON = "scheduler"
+    TYPE = "Scheduler"
 
 
 class SignedArtifact(_DevOps):
@@ -237,6 +258,7 @@ class TestRunner(_DevOps):
 
 
 __all__ = [
+    "AlertManager",
     "ApprovalGate",
     "BrandAtlassian",
     "BrandBackstage",
@@ -262,9 +284,11 @@ __all__ = [
     "BrandVagrant",
     "CICDPipeline",
     "CIRunner",
+    "FeatureFlags",
     "GitBranch",
     "ITSM",
     "LanguagePython",
+    "Scheduler",
     "SignedArtifact",
     "SoftwareDefect",
     "Terminal",

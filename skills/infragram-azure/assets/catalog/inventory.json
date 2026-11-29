@@ -4,7 +4,7 @@
   "libraries": 3,
   "vendor_icons": 827,
   "unmapped": 30,
-  "shared_primitives": 379,
+  "shared_primitives": 413,
   "frames": 40,
   "frame_groups": 4,
   "starter_stacks": 3,
@@ -4789,6 +4789,11 @@
    "category": "analytics"
   },
   {
+   "id": "app-service",
+   "name": "Service",
+   "category": "compute"
+  },
+  {
    "id": "blade-chassis",
    "name": "Blade chassis",
    "category": "compute"
@@ -4831,6 +4836,11 @@
   {
    "id": "brand-fedora",
    "name": "Fedora",
+   "category": "compute"
+  },
+  {
+   "id": "brand-flyio",
+   "name": "Fly.io",
    "category": "compute"
   },
   {
@@ -4899,6 +4909,11 @@
    "category": "compute"
   },
   {
+   "id": "brand-render",
+   "name": "Render",
+   "category": "compute"
+  },
+  {
    "id": "brand-rocky-linux",
    "name": "Rocky Linux",
    "category": "compute"
@@ -4924,6 +4939,11 @@
    "category": "compute"
   },
   {
+   "id": "brand-vercel",
+   "name": "Vercel",
+   "category": "compute"
+  },
+  {
    "id": "brand-virtualbox",
    "name": "VirtualBox",
    "category": "compute"
@@ -4931,6 +4951,11 @@
   {
    "id": "brand-webassembly",
    "name": "WebAssembly",
+   "category": "compute"
+  },
+  {
+   "id": "bulkhead",
+   "name": "Bulkhead",
    "category": "compute"
   },
   {
@@ -4946,6 +4971,11 @@
   {
    "id": "desktop-client",
    "name": "Desktop client",
+   "category": "compute"
+  },
+  {
+   "id": "domain-model",
+   "name": "Domain model",
    "category": "compute"
   },
   {
@@ -4989,6 +5019,11 @@
    "category": "compute"
   },
   {
+   "id": "oob-controller",
+   "name": "Out-of-band controller",
+   "category": "compute"
+  },
+  {
    "id": "pdu",
    "name": "PDU",
    "category": "compute"
@@ -5024,6 +5059,11 @@
    "category": "compute"
   },
   {
+   "id": "use-case",
+   "name": "Use case",
+   "category": "compute"
+  },
+  {
    "id": "utility-power",
    "name": "Utility power",
    "category": "compute"
@@ -5036,6 +5076,11 @@
   {
    "id": "windows-server",
    "name": "Windows Server",
+   "category": "compute"
+  },
+  {
+   "id": "worker",
+   "name": "Worker",
    "category": "compute"
   },
   {
@@ -5106,6 +5151,11 @@
   {
    "id": "kubernetes-service",
    "name": "Kubernetes service",
+   "category": "containers"
+  },
+  {
+   "id": "pod-disruption-budget",
+   "name": "Pod disruption budget",
    "category": "containers"
   },
   {
@@ -5214,6 +5264,11 @@
    "category": "databases"
   },
   {
+   "id": "connection-pooler",
+   "name": "Connection pooler",
+   "category": "databases"
+  },
+  {
    "id": "generic-cache",
    "name": "Cache",
    "category": "databases"
@@ -5221,6 +5276,11 @@
   {
    "id": "generic-database",
    "name": "Database",
+   "category": "databases"
+  },
+  {
+   "id": "ha-database-cluster",
+   "name": "HA database cluster",
    "category": "databases"
   },
   {
@@ -5232,6 +5292,11 @@
    "id": "search-index",
    "name": "Search index",
    "category": "databases"
+  },
+  {
+   "id": "alert-manager",
+   "name": "Alert manager",
+   "category": "devops"
   },
   {
    "id": "approval-gate",
@@ -5359,6 +5424,11 @@
    "category": "devops"
   },
   {
+   "id": "feature-flags",
+   "name": "Feature flags",
+   "category": "devops"
+  },
+  {
    "id": "git-branch",
    "name": "Git branch",
    "category": "devops"
@@ -5371,6 +5441,11 @@
   {
    "id": "language-python",
    "name": "Python",
+   "category": "devops"
+  },
+  {
+   "id": "scheduler",
+   "name": "Scheduler",
    "category": "devops"
   },
   {
@@ -5509,8 +5584,18 @@
    "category": "identity"
   },
   {
+   "id": "adapter",
+   "name": "Adapter",
+   "category": "integration"
+  },
+  {
    "id": "api-endpoint",
    "name": "API endpoint",
+   "category": "integration"
+  },
+  {
+   "id": "bff",
+   "name": "Backend for frontend",
    "category": "integration"
   },
   {
@@ -5639,6 +5724,11 @@
    "category": "integration"
   },
   {
+   "id": "brand-temporal",
+   "name": "Temporal",
+   "category": "integration"
+  },
+  {
    "id": "brand-thunderbird",
    "name": "Thunderbird",
    "category": "integration"
@@ -5669,6 +5759,11 @@
    "category": "integration"
   },
   {
+   "id": "circuit-breaker",
+   "name": "Circuit breaker",
+   "category": "integration"
+  },
+  {
    "id": "crm",
    "name": "CRM",
    "category": "integration"
@@ -5691,6 +5786,11 @@
   {
    "id": "data-nifi",
    "name": "Apache NiFi",
+   "category": "integration"
+  },
+  {
+   "id": "dead-letter-queue",
+   "name": "Dead-letter queue",
    "category": "integration"
   },
   {
@@ -5734,8 +5834,43 @@
    "category": "integration"
   },
   {
+   "id": "outbox",
+   "name": "Outbox",
+   "category": "integration"
+  },
+  {
    "id": "payment-gateway",
    "name": "Payment gateway",
+   "category": "integration"
+  },
+  {
+   "id": "port",
+   "name": "Port",
+   "category": "integration"
+  },
+  {
+   "id": "pubsub-topic",
+   "name": "Topic",
+   "category": "integration"
+  },
+  {
+   "id": "request-handler",
+   "name": "Handler",
+   "category": "integration"
+  },
+  {
+   "id": "retry-policy",
+   "name": "Retry policy",
+   "category": "integration"
+  },
+  {
+   "id": "saga",
+   "name": "Saga",
+   "category": "integration"
+  },
+  {
+   "id": "schema-registry",
+   "name": "Schema registry",
    "category": "integration"
   },
   {
@@ -5746,6 +5881,11 @@
   {
    "id": "sync-process",
    "name": "Sync / reconcile",
+   "category": "integration"
+  },
+  {
+   "id": "timeout-budget",
+   "name": "Timeout budget",
    "category": "integration"
   },
   {
@@ -5851,6 +5991,11 @@
   {
    "id": "access-switch",
    "name": "Access switch",
+   "category": "networking"
+  },
+  {
+   "id": "api-gateway",
+   "name": "API gateway",
    "category": "networking"
   },
   {
@@ -6044,6 +6189,11 @@
    "category": "networking"
   },
   {
+   "id": "rate-limiter",
+   "name": "Rate limiter",
+   "category": "networking"
+  },
+  {
    "id": "routing-protocol",
    "name": "Routing protocol",
    "category": "networking"
@@ -6056,6 +6206,11 @@
   {
    "id": "vpn-tunnel",
    "name": "VPN tunnel",
+   "category": "networking"
+  },
+  {
+   "id": "vrrp-pair",
+   "name": "Floating IP pair",
    "category": "networking"
   },
   {
@@ -6169,6 +6324,11 @@
    "category": "security"
   },
   {
+   "id": "ddos-protection",
+   "name": "DDoS protection",
+   "category": "security"
+  },
+  {
    "id": "dlp",
    "name": "Data loss prevention",
    "category": "security"
@@ -6214,6 +6374,11 @@
    "category": "security"
   },
   {
+   "id": "policy-engine",
+   "name": "Policy engine",
+   "category": "security"
+  },
+  {
    "id": "privileged-access",
    "name": "Privileged access management",
    "category": "security"
@@ -6247,6 +6412,11 @@
    "id": "zero-trust-gateway",
    "name": "Zero-trust access",
    "category": "security"
+  },
+  {
+   "id": "backup-job",
+   "name": "Backup job",
+   "category": "storage"
   },
   {
    "id": "backup-recovery",

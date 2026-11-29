@@ -206,3 +206,17 @@ class KubernetesService(_Containers):
         brand: str | None = ...,
         **attributes: Any,
     ) -> None: ...
+
+class PodDisruptionBudget(_Containers):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...

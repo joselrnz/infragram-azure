@@ -152,6 +152,13 @@ class DLP(_Security):
     TYPE = "Data loss prevention"
 
 
+class DdosProtection(_Security):
+    """DDoS protection."""
+
+    ICON = "ddos-protection"
+    TYPE = "DDoS protection"
+
+
 class EndpointProtection(_Security):
     """Endpoint protection."""
 
@@ -206,6 +213,13 @@ class PKI(_Security):
 
     ICON = "pki"
     TYPE = "PKI / certificate authority"
+
+
+class PolicyEngine(_Security):
+    """Policy engine."""
+
+    ICON = "policy-engine"
+    TYPE = "Policy engine"
 
 
 class PrivilegedAccess(_Security):
@@ -278,6 +292,7 @@ __all__ = [
     "BrandVaultwarden",
     "BrandVirustotal",
     "DLP",
+    "DdosProtection",
     "EndpointProtection",
     "Firewall",
     "HSM",
@@ -286,6 +301,7 @@ __all__ = [
     "JumpHost",
     "NAC",
     "PKI",
+    "PolicyEngine",
     "PrivilegedAccess",
     "SecretKey",
     "SecurityAlert",

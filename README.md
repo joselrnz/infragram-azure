@@ -105,6 +105,9 @@ Configuration, plan and state imports produce editable diagrams and a report. Pl
 | `new` | start a diagram file from a shipped example (or a document from a template with --template): its own title and slug, ready to compose |
 | `templates` | list the shipped template documents: name, title, libraries, elements and connections; new --template starts from one |
 | `compose` | run a Python diagram file and export it to HTML, SVG and PNG |
+| `classes` | export a class diagram (a Python file using infragram.uml.ClassDiagram, a Mermaid classDiagram or a .classes.json) to SVG, PNG, a page to look at it (HTML), Mermaid, draw.io and JSON |
+| `erd` | export an entity-relationship diagram (a Python file using infragram.uml.ERDiagram, a Mermaid erDiagram or an .erd.json) to SVG, PNG, a page to look at it (HTML), Mermaid, draw.io and JSON |
+| `sequence` | export a sequence diagram (a Python file using infragram.sequence, a Mermaid sequenceDiagram or a .sequence.json) to SVG, PNG, a page to look at it (HTML), Mermaid, draw.io and JSON |
 | `export:project` | render a .infragram.json document to HTML, SVG and PNG |
 | `export:azure` | draw live Azure subscriptions or a saved snapshot, with network or resource-group views |
 | `export:set` | export a folder of diagram files, one folder per diagram, checked, with the set's README |

@@ -66,8 +66,18 @@ __all__ = [
 #: ``terraform`` is the modular skeleton the diagram describes, in
 #: ``<slug>-terraform/``, and ``terraform-modules`` the same through the public
 #: registry's modules, in ``<slug>-terraform-modules/``; ``drawio`` is a draw.io
-#: file (exports/drawio.py).
-EXPORT_FORMATS = ("template", "html", "svg", "png", "drawio", "terraform", "terraform-modules")
+#: file (exports/drawio.py); ``mermaid`` is the picture as Mermaid flowchart
+#: source, ``<slug>.mmd`` (exports/mermaid.py).
+EXPORT_FORMATS = (
+    "template",
+    "html",
+    "svg",
+    "png",
+    "drawio",
+    "mermaid",
+    "terraform",
+    "terraform-modules",
+)
 _SUPPORTED_FORMATS = frozenset(EXPORT_FORMATS)
 #: What draws the SVG and PNG: the editor runtime in a browser (falling back
 #: to the static renderer, with a note, when it cannot), or the static
@@ -85,6 +95,8 @@ class ExportResult:
     png: Path | None = None
     #: The draw.io file, ``<slug>.drawio`` (exports/drawio.py).
     drawio: Path | None = None
+    #: The Mermaid source, ``<slug>.mmd`` (exports/mermaid.py).
+    mermaid: Path | None = None
     #: The icon-display variants ``display="both"`` writes beside the cards,
     #: named ``<slug>-icons.svg`` and ``<slug>-icons.png``.
     svg_icons: Path | None = None
@@ -299,6 +311,7 @@ def export_project(
         "svg": output_dir / f"{project.slug}.svg",
         "png": output_dir / f"{project.slug}.png",
         "drawio": output_dir / f"{project.slug}.drawio",
+        "mermaid": output_dir / f"{project.slug}.mmd",
         "svg_icons": output_dir / f"{project.slug}-icons.svg",
         "png_icons": output_dir / f"{project.slug}-icons.png",
         "terraform": output_dir / f"{project.slug}-terraform{'.zip' * terraform_zip}",
@@ -383,6 +396,12 @@ def export_project(
 
             paths["drawio"].write_text(
                 render_project_drawio(project, icons=drawio_icons), encoding="utf-8", newline="\n"
+            )
+        if "mermaid" in materialized:
+            from .mermaid import render_project_mermaid
+
+            paths["mermaid"].write_text(
+                render_project_mermaid(project), encoding="utf-8", newline="\n"
             )
         for name, (plan, files) in skeletons.items():
             from ..terraform import summary, write_files, write_zip
@@ -554,6 +573,7 @@ def export_project(
         svg=final["svg"] if "svg" in delivered else None,
         png=final["png"] if "png" in delivered else None,
         drawio=final["drawio"] if "drawio" in delivered else None,
+        mermaid=final["mermaid"] if "mermaid" in delivered else None,
         svg_icons=final["svg_icons"] if "svg_icons" in delivered else None,
         png_icons=final["png_icons"] if "png_icons" in delivered else None,
         terraform=final["terraform"] if "terraform" in delivered else None,

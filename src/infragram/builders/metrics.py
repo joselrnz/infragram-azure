@@ -62,6 +62,11 @@ __all__ = [
     "brand",
     "state",
     "state_opacity",
+    "QUADRANTS",
+    "ReviewMark",
+    "ReviewMetrics",
+    "STATUSES",
+    "review",
 ]
 
 
@@ -282,6 +287,44 @@ class FlagMetrics(BaseModel):
         return math.ceil(len(self.label) * self.font * self.advance + 2 * self.pad)
 
 
+class ReviewMark(BaseModel):
+    """One review status as a card draws it: its word and its ink."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str
+    ink: str
+    ink_dark: str = ""
+    #: What the legend says the mark means when the diagram does not.
+    meaning: str = ""
+
+
+class ReviewMetrics(BaseModel):
+    """A review's marks on a card: the status word, the quadrant tag and the
+    dashed border of a gap card (render-metrics.json ``review``)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    font: float
+    weight: int
+    advance: float
+    inset: float
+    height: float
+    gap: float
+    quadrant_ink: str
+    quadrant_ink_dark: str = ""
+    marks: dict[str, ReviewMark]
+    gap_dash: str
+    gap_width: float
+    gap_meaning: str = ""
+    #: How much taller a bare glyph with marks is, for their line.
+    icon_line: float = 14
+    note: str = ""
+
+    def width(self, text: str) -> int:
+        return math.ceil(len(text) * self.font * self.advance)
+
+
 class MarkMetrics(BaseModel):
     """The provider mark's band: ``gap`` below the drawing, ``height`` tall."""
 
@@ -437,6 +480,7 @@ class RenderMetrics(BaseModel):
     card: Card
     frame: FrameMetrics
     flag: FlagMetrics
+    review: ReviewMetrics
     mark: MarkMetrics
     title_block: TitleBlockMetrics
     brand: BrandMetrics
@@ -514,6 +558,17 @@ def tones() -> dict[str, Tone]:
 def flag() -> FlagMetrics:
     """The tag on a card the estate keeps without using."""
     return load().flag
+
+
+def review() -> ReviewMetrics:
+    """A review's marks on a card: status word, quadrant tag, gap border."""
+    return load().review
+
+
+#: The review statuses a card may carry (attributes.status).
+STATUSES = ("present", "partial", "risk", "spof", "missing", "unknown", "n/a")
+#: The four quadrants of the system-design 2x2 a card may be tagged with.
+QUADRANTS = ("Infra HLD", "Infra LLD", "App HLD", "App LLD")
 
 
 def brand() -> BrandMetrics:

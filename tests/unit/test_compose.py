@@ -168,7 +168,14 @@ def test_compose_export_defaults_and_root_wrapping(tmp_path: Path) -> None:
         compose.to_project([], slug="z", title="z", description="z.")
 
 
-@pytest.mark.parametrize("example", sorted((ROOT / "examples").glob("*.py")))
+@pytest.mark.parametrize(
+    "example",
+    sorted(
+        p
+        for p in (ROOT / "examples").glob("*.py")
+        if re.search(r"\bDiagram\(", p.read_text("utf-8"))  # not the sequence, class, schema
+    ),
+)
 def test_shipped_examples_compose_and_export_a_template(example: Path, tmp_path: Path) -> None:
     completed = subprocess.run(
         [

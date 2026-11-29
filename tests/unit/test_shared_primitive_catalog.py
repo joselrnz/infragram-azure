@@ -25,7 +25,12 @@ def _component_map(provider: str, owner: str) -> dict[str, object]:
 def test_shared_primitive_library_exposes_every_shipped_architecture_icon() -> None:
     # A pinned count, so adding or losing a primitive is a decision somebody
     # made rather than a drift nobody noticed.
-    assert len(SHARED_PRIMITIVE_SPECS) == 374
+    # 374, then 23 application parts for system-design views (service,
+    # worker, BFF, handler, use case, ports and adapters, the async plumbing
+    # and the resilience mechanisms).
+    # Then 11 named parts a review asks for (HA, operations, hosting and
+    # workflow brands).
+    assert len(SHARED_PRIMITIVE_SPECS) == 408
     assert {
         "public-users",
         "browser-client",

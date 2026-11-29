@@ -11,6 +11,20 @@ __all__: list[str]
 
 class _Compute(_Infragram): ...
 
+class AppService(_Compute):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
 class BladeChassis(_Compute):
     def __init__(
         self,
@@ -124,6 +138,20 @@ class BrandDell(_Compute):
     ) -> None: ...
 
 class BrandFedora(_Compute):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
+class BrandFlyio(_Compute):
     def __init__(
         self,
         name: str,
@@ -305,6 +333,20 @@ class BrandRedHat(_Compute):
         **attributes: Any,
     ) -> None: ...
 
+class BrandRender(_Compute):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
 class BrandRockyLinux(_Compute):
     def __init__(
         self,
@@ -375,6 +417,20 @@ class BrandTeamviewer(_Compute):
         **attributes: Any,
     ) -> None: ...
 
+class BrandVercel(_Compute):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
 class BrandVirtualbox(_Compute):
     def __init__(
         self,
@@ -417,6 +473,20 @@ class BrandmacOS(_Compute):
         **attributes: Any,
     ) -> None: ...
 
+class Bulkhead(_Compute):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
 class ConsoleServer(_Compute):
     def __init__(
         self,
@@ -446,6 +516,20 @@ class Cooling(_Compute):
     ) -> None: ...
 
 class DesktopClient(_Compute):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
+class DomainModel(_Compute):
     def __init__(
         self,
         name: str,
@@ -571,6 +655,20 @@ class Mainframe(_Compute):
         **attributes: Any,
     ) -> None: ...
 
+class OOBController(_Compute):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
 class PDU(_Compute):
     def __init__(
         self,
@@ -669,6 +767,20 @@ class UnixServer(_Compute):
         **attributes: Any,
     ) -> None: ...
 
+class UseCase(_Compute):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
 class UtilityPower(_Compute):
     def __init__(
         self,
@@ -698,6 +810,20 @@ class VirtualMachine(_Compute):
     ) -> None: ...
 
 class WindowsServer(_Compute):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
+class Worker(_Compute):
     def __init__(
         self,
         name: str,

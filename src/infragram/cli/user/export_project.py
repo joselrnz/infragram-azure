@@ -185,7 +185,7 @@ def _export_one(project, options: argparse.Namespace, view_notes: list[str]) -> 
         print(f"ERROR: {error}", file=sys.stderr)
         return 2
 
-    for label in ("template", "html", "svg", "png", "drawio", "svg_icons", "png_icons"):
+    for label in ("template", "html", "svg", "png", "drawio", "mermaid", "svg_icons", "png_icons"):
         path = getattr(result, label)
         if path is not None:
             print(f"{label.upper():8} {path} ({path.stat().st_size} bytes)")

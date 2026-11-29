@@ -291,6 +291,20 @@ class DLP(_Security):
         **attributes: Any,
     ) -> None: ...
 
+class DdosProtection(_Security):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
 class EndpointProtection(_Security):
     def __init__(
         self,
@@ -390,6 +404,20 @@ class NAC(_Security):
     ) -> None: ...
 
 class PKI(_Security):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
+class PolicyEngine(_Security):
     def __init__(
         self,
         name: str,

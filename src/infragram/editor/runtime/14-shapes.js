@@ -248,7 +248,74 @@
   // the page and the static picture draw it alike.
   const PANEL = METRICS.panel || null;
   const TONES = METRICS.tones || {};
-  const PANEL_SHAPES = ['ellipse', 'hexagon', 'note'];
+  const PANEL_SHAPES = ['ellipse', 'hexagon', 'note', 'stadium', 'external'];
+  // A review's marks on a card (render-metrics.json review): the status word
+  // and quadrant tag in the top-right corner, and the dashed border of a gap
+  // card -- a tier the flows need that nobody built. builders/render.py
+  // _flag draws the same words from the same numbers.
+  const REVIEW = METRICS.review || null;
+  const EXTERNAL_INSET = 3;
+  const isGap = node => Boolean(REVIEW && node.attributes?.gap);
+  const gapStroke = node => (isGap(node)
+    ? ` stroke-dasharray="${REVIEW.gap_dash}" data-gap=""` : '');
+  const reviewWidth = text => Math.ceil(String(text).length * REVIEW.font * REVIEW.advance);
+  // A card's evidence footnote: cards that say what proves them
+  // (attributes.evidence) are numbered from 1 in document order, as
+  // builders/architecture.py numbers them.
+  const evidenceList = node => {
+    const value = node.attributes?.evidence;
+    return (Array.isArray(value) ? value : value ? [value] : []).map(String).filter(item => item.trim());
+  };
+  const evidenceNumber = node => {
+    if (!evidenceList(node).length) return 0;
+    const numbered = state.nodes.filter(item => evidenceList(item).length);
+    return numbered.indexOf(node) + 1;
+  };
+  // the marks a card carries, as [role, value, word, ink]: status, quadrant
+  const reviewMarks = node => {
+    if (!REVIEW) return [];
+    const out = [];
+    const dark = darkCanvas();
+    const status = String(node.attributes?.status || '').trim().toLowerCase();
+    const mark = status && REVIEW.marks[status];
+    if (mark) out.push(['status', status, mark.label, dark && mark.ink_dark ? mark.ink_dark : mark.ink]);
+    const quadrant = String(node.attributes?.quadrant || '').trim();
+    const quiet = dark && REVIEW.quadrant_ink_dark ? REVIEW.quadrant_ink_dark : REVIEW.quadrant_ink;
+    if (quadrant) out.push(['quadrant', quadrant, quadrant, quiet]);
+    // how many copies run (.replicas(3)), before the quadrant tag
+    const replicas = Number(node.attributes?.replicas);
+    if (Number.isInteger(replicas) && replicas > 1) out.push(['replicas', String(replicas), `\u00d7${replicas}`, quiet]);
+    // the footnote that says what proves the card is there, leftmost
+    const footnote = evidenceNumber(node);
+    if (footnote) out.push(['evidence', String(footnote), `[${footnote}]`, quiet]);
+    return out;
+  };
+  // a panel's marks: one line under its detail, the quadrant tag then the
+  // status word (builders/panels.py review_of, REVIEW_JOIN)
+  const REVIEW_JOIN = ' · ';
+  const panelReview = node => reviewMarks(node).reverse();
+  const panelReviewText = node => panelReview(node).map(mark => mark[2]).join(REVIEW_JOIN);
+  // a bare glyph's marks: a line of their own icon_line below the detail,
+  // centred, quadrant tag then status word (render.py _glyph_marks)
+  const glyphMarks = (node, baseline) => {
+    const marks = panelReview(node);
+    if (!marks.length) return '';
+    const spans = marks.map(([role, value, word, ink], index) => `<tspan fill="${REVIEW.quadrant_ink}">${index ? escapeText(REVIEW_JOIN) : ''}</tspan>`
+      + `<tspan data-review-${role}="${escapeText(value)}" fill="${ink}" font-weight="${REVIEW.weight}">${escapeText(word)}</tspan>`).join('');
+    return `<text x="${node.width / 2}" y="${baseline}" font-size="${REVIEW.font}" font-family="'Inter',sans-serif" text-anchor="middle" pointer-events="none">${spans}</text>`;
+  };
+  const reviewWords = (node, right) => {
+    if (!REVIEW) return '';
+    const words = reviewMarks(node);
+    const baseline = REVIEW.inset + REVIEW.height / 2 + REVIEW.font * 0.35;
+    let edge = right;
+    return words.map(([role, value, text, ink]) => {
+      const width = reviewWidth(text);
+      const left = edge - REVIEW.inset - width;
+      edge = left - REVIEW.gap + REVIEW.inset;
+      return `<text data-review-${role}="${escapeText(value)}" x="${left + width}" y="${baseline}" fill="${ink}" font-size="${REVIEW.font}" font-weight="${REVIEW.weight}" font-family="'Inter',sans-serif" text-anchor="end" pointer-events="none">${escapeText(text)}</text>`;
+    }).join('');
+  };
   const panelShape = node => (PANEL_SHAPES.includes(node.attributes?.shape) ? node.attributes.shape : 'rect');
   const panelRows = node => (Array.isArray(node.attributes?.sections)
     ? node.attributes.sections.filter(row => Array.isArray(row) && row.length) : []);
@@ -296,12 +363,14 @@
     const [insetX, insetY] = panelInsets(shape);
     const lane = node.panelIcon ? PANEL.icon_x + PANEL.icon : 0;
     const details = panelDetailLines(node);
+    const marked = panelReview(node).length > 0;
     const heading = Math.max(panelText(node.name || '', PANEL.title_size),
-      ...details.map(line => panelText(line, 0, PANEL.detail_advance)));
+      ...details.map(line => panelText(line, 0, PANEL.detail_advance)),
+      marked ? panelText(panelReviewText(node), 0, PANEL.detail_advance) : 0);
     let need = heading + 2 * (PANEL.pad_x + lane);
     panelRows(node).forEach(row => { need = Math.max(need, row.reduce((sum, cell) => sum + cellNeed(cell), 0)); });
     const width = Math.min(PANEL.max_width, Math.max(PANEL.min_width, need + 2 * insetX));
-    const height = PANEL.pad_top + PANEL.title_line + details.length * PANEL.detail_line + PANEL.pad_bottom
+    const height = PANEL.pad_top + PANEL.title_line + (details.length + (marked ? 1 : 0)) * PANEL.detail_line + PANEL.pad_bottom
       + panelRows(node).reduce((sum, row) => sum + rowHeight(row), 0) + 2 * insetY;
     return {width: Math.ceil(width / 4) * 4, height: Math.ceil(height / 4) * 4};
   };
@@ -334,7 +403,7 @@
     return value.length <= budget ? value : `${value.slice(0, budget - 1)}…`;
   };
   const panelInsets = shape => (shape === 'ellipse' ? [PANEL.ellipse_pad, PANEL.ellipse_pad_y]
-    : shape === 'hexagon' ? [PANEL.hex_inset, 0] : [0, 0]);
+    : shape === 'hexagon' || shape === 'stadium' ? [PANEL.hex_inset, 0] : [0, 0]);
   const panelOutline = (shape, w, h) => {
     if (shape === 'ellipse') return `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${w / 2}" ry="${h / 2}"`;
     if (shape === 'hexagon') {
@@ -343,6 +412,7 @@
         .map(([x, y]) => `${x},${y}`).join(' ')}"`;
     }
     if (shape === 'note') return `<path d="M0,0 H${w - PANEL.fold} L${w},${PANEL.fold} V${h} H0 Z"`;
+    if (shape === 'stadium') return `<rect width="${w}" height="${h}" rx="${Math.min(w, h) / 2}"`;
     return `<rect width="${w}" height="${h}" rx="${PANEL.radius}"`;
   };
   const panelMarkup = (node, fill, stroke, outlineStroke, outlineWidth) => {
@@ -355,7 +425,7 @@
     const border = node.style?.stroke ? stroke : own ? own[1] : stroke;
     const [insetX, insetY] = panelInsets(shape);
     const lane = node.panelIcon ? PANEL.icon_x + PANEL.icon : 0;
-    const lines = [`${panelOutline(shape, w, h)} fill="${escapeText(paint)}" stroke="none"/>`];
+    const lines = [`${panelOutline(shape, w, h)} fill="${isGap(node) ? 'none' : escapeText(paint)}" stroke="none"/>`];
     if (node.panelIcon && node.iconUri) {
       const art = drawnIconUri(node);
       lines.push(`<image href="${escapeText(art)}" x="${insetX + PANEL.icon_x}" y="${insetY + PANEL.icon_y}" width="${PANEL.icon}" height="${PANEL.icon}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"${inkFilter(art)}${statePaint(node)}/>`);
@@ -370,7 +440,14 @@
       lines.push(`<text x="${w / 2}" y="${panelBaseline(top, PANEL.detail_line, PANEL.detail_size)}" fill="${colors.secondary}" font-size="${PANEL.detail_size}" font-family="${sans}" text-anchor="middle">${escapeText(panelFit(line, room, PANEL.detail_advance))}</text>`);
       top += PANEL.detail_line;
     });
-    top = insetY + PANEL.pad_top + PANEL.title_line + details.length * PANEL.detail_line + PANEL.pad_bottom;
+    const marks = panelReview(node);
+    if (marks.length) {
+      const spans = marks.map(([role, value, word, ink], index) => `<tspan fill="${colors.secondary}">${index ? escapeText(REVIEW_JOIN) : ''}</tspan>`
+        + `<tspan data-review-${role}="${escapeText(value)}" fill="${ink}" font-weight="${REVIEW.weight}">${escapeText(word)}</tspan>`).join('');
+      lines.push(`<text x="${w / 2}" y="${panelBaseline(top, PANEL.detail_line, PANEL.detail_size)}" font-size="${PANEL.detail_size}" font-family="${sans}" text-anchor="middle">${spans}</text>`);
+      top += PANEL.detail_line;
+    }
+    top = insetY + PANEL.pad_top + PANEL.title_line + (details.length + (marks.length ? 1 : 0)) * PANEL.detail_line + PANEL.pad_bottom;
     panelRows(node).forEach(row => {
       const height = rowHeight(row);
       const widths = cellWidths(row, w);
@@ -414,7 +491,13 @@
       top += height;
     });
     const edge = outlineStroke || border;
-    lines.push(`${panelOutline(shape, w, h)} fill="none" stroke="${escapeText(edge)}" stroke-width="${outlineWidth}"/>`);
+    const width = isGap(node) && outlineWidth === 1 ? REVIEW.gap_width : outlineWidth;
+    lines.push(`${panelOutline(shape, w, h)} fill="none" stroke="${escapeText(edge)}" stroke-width="${width}"${gapStroke(node)}/>`);
+    if (shape === 'external') {
+      // a system outside the one drawn: a second border just inside the first
+      const e = EXTERNAL_INSET;
+      lines.push(`<rect x="${e}" y="${e}" width="${w - 2 * e}" height="${h - 2 * e}" rx="${Math.max(0, PANEL.radius - e)}" fill="none" stroke="${escapeText(edge)}" stroke-width="${width}"${gapStroke(node)}/>`);
+    }
     if (shape === 'note') {
       lines.push(`<path d="M${w - PANEL.fold},0 V${PANEL.fold} H${w}" fill="none" stroke="${escapeText(edge)}" stroke-width="${outlineWidth}"/>`);
     }
@@ -521,7 +604,8 @@
       detailShown ? truncate(node.detail, Math.floor((node.width - 8) / ICON_NODE.detailAdvance)).length * ICON_NODE.detailAdvance : 0)) : node.width;
     const hug = iconOnly
       ? {x: (node.width - hugWidth) / 2 - 6, y: iconY - 6, width: hugWidth + 12,
-        height: (captioned ? iconSize + (detailShown ? ICON_NODE.detailGap + 4 : ICON_NODE.captionGap + 5) : iconSize) + 12}
+        height: (captioned ? iconSize + (detailShown ? ICON_NODE.detailGap + 4 : ICON_NODE.captionGap + 5)
+          + (REVIEW && panelReview(node).length ? REVIEW.icon_line : 0) : iconSize) + 12}
       : {x: 0, y: 0, width: node.width, height: node.height};
     // the Unused word in the corner sits inside the outline, never under it
     if (iconOnly && tag && node.attributes?.unused) {
@@ -561,13 +645,15 @@
         : '';
     return `<g data-graph-node data-sole-selected="${selectedNode && selectedObjects().length === 1}" data-ink="${(Array.isArray(node.ink) ? node.ink : []).join(',')}"${seatable(node) ? ` data-ink-edge="${escapeText(node.inkEdges)}"` : ''} data-node-id="${escapeText(node.id)}" data-component-id="${escapeText(node.componentId)}" data-component-provider="${escapeText(node.componentProvider || '')}" data-component-qualified-id="${escapeText(node.componentQualifiedId || '')}" data-connect-target="${connectTargetId === node.id}" data-display-mode="${iconOnly ? 'icon' : 'card'}" data-layer-id="${escapeText(node.layerId || '')}" data-locked="${itemIsLocked(node)}" data-selected="${selectedNode}" data-focus-dimmed="${focusDimmed}" data-search-match="${searchMatch}" data-search-dimmed="${searchDimmed}" transform="${nodeTransform(node)}" role="group" aria-label="${escapeText(node.name)}">
       ${nativeTitle}${heat}
-      <rect data-node-surface width="${node.width}" height="${node.height}" rx="6" fill="${iconOnly || panel ? 'transparent' : escapeText(fill)}" stroke="${iconOnly || panel ? 'transparent' : selectedNode && !node.style?.stroke ? colors.selection : escapeText(stroke)}" stroke-width="${selectedNode ? 2 : 1}" pointer-events="all"/>
+      <rect data-node-surface width="${node.width}" height="${node.height}" rx="6" fill="${iconOnly || panel ? 'transparent' : isGap(node) ? 'none' : escapeText(fill)}" stroke="${iconOnly || panel ? 'transparent' : selectedNode && !node.style?.stroke ? colors.selection : escapeText(stroke)}" stroke-width="${selectedNode ? 2 : isGap(node) && !iconOnly && !panel ? REVIEW.gap_width : 1}"${iconOnly || panel ? '' : gapStroke(node)} pointer-events="all"/>
       ${panel ? panelMarkup(node, fill, stroke, selectedNode && !node.style?.stroke ? colors.selection : '', selectedNode ? 2 : 1) : ''}
       ${panel ? '' : icon}
+      ${iconOnly && isGap(node) ? `<rect data-gap="" x="${iconX - 4}" y="${iconY - 4}" width="${iconSize + 8}" height="${iconSize + 8}" rx="6" fill="none" stroke="${colors.secondary}" stroke-width="${REVIEW.gap_width}" stroke-dasharray="${REVIEW.gap_dash}" pointer-events="none"/>` : ''}
       ${caption}
       ${iconOnly || panel ? '' : `<text x="${textX}" y="${titleY}" fill="${escapeText(textStyle.textColor)}" fill-opacity="${Number(textStyle.opacity) / 100}" font-family="'${escapeText(textStyle.fontFamily)}',sans-serif" font-size="${Number(textStyle.fontSize)}" font-weight="${escapeText(textStyle.fontWeight)}" text-anchor="${anchor}">${escapeText(truncate(node.name, maxNameChars))}</text>
       ${node.detail ? `<text x="${CARD.text_x}" y="${detailY}" fill="${colors.secondary}" font-family="'Inter',sans-serif" font-size="${CARD.detail_size}">${escapeText(truncate(node.detail, maxDetailChars))}</text>` : ''}`}
       ${flag}
+      ${panel || !REVIEW ? '' : iconOnly ? (captioned ? glyphMarks(node, iconY + iconSize + ICON_NODE.detailGap + REVIEW.icon_line) : '') : reviewWords(node, tag && node.attributes?.unused ? node.width - tag.inset - flagWidth - REVIEW.gap + REVIEW.inset : node.width)}
       ${outline}
       ${ports}
       ${handles}

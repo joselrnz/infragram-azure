@@ -117,6 +117,65 @@
     "ink_dark": "#fdba74",
     "note": "The word on a card the estate keeps without using (attributes.unused): plain text, no pill, inset from the card's top-right corner, inside its box, so it meets no wire or frame title. Its box is ceil(label length * font * advance + 2 * pad) wide, unpainted; its text is centred across it, its baseline at inset + height / 2 + font * 0.35. ink on a light canvas, ink_dark on a dark one (the editor only; exports are light). Drawn the same by the Python renderer and the editor."
   },
+  "review": {
+    "font": 9,
+    "weight": 600,
+    "advance": 0.56,
+    "inset": 3,
+    "height": 12,
+    "gap": 6,
+    "quadrant_ink": "#5b6472",
+    "quadrant_ink_dark": "#a3afbd",
+    "marks": {
+      "present": {
+        "label": "Present",
+        "ink": "#2f6b3a",
+        "ink_dark": "#86c79a",
+        "meaning": "in place, with evidence"
+      },
+      "partial": {
+        "label": "Partial",
+        "ink": "#8a5a00",
+        "ink_dark": "#e0bb5c",
+        "meaning": "partly in place"
+      },
+      "risk": {
+        "label": "Risk",
+        "ink": "#8a5a00",
+        "ink_dark": "#e0bb5c",
+        "meaning": "in place, at risk"
+      },
+      "spof": {
+        "label": "SPOF",
+        "ink": "#b42318",
+        "ink_dark": "#f08a80",
+        "meaning": "single point of failure: one instance carries a critical flow"
+      },
+      "missing": {
+        "label": "Missing",
+        "ink": "#b42318",
+        "ink_dark": "#f08a80",
+        "meaning": "needed, not found"
+      },
+      "unknown": {
+        "label": "Unknown",
+        "ink": "#5b6472",
+        "ink_dark": "#a3afbd",
+        "meaning": "not checked yet"
+      },
+      "n/a": {
+        "label": "N/A",
+        "ink": "#5b6472",
+        "ink_dark": "#a3afbd",
+        "meaning": "not needed here"
+      }
+    },
+    "gap_dash": "5 3",
+    "gap_width": 1.25,
+    "icon_line": 14,
+    "note": "A review's marks on a card (attributes.status, attributes.quadrant, attributes.gap), in plain text, no pill: inset from the card's top-right corner, inside its box, read right to left -- the Unused flag, then the status word in its mark's ink, then the quadrant tag (Infra HLD, App LLD...) in quadrant_ink -- gap px apart, each word ceil(len * font * advance) wide, baseline at inset + height / 2 + font * 0.35. A gap card (a tier the flows need that nobody built) draws its border dashed gap_dash at gap_width with no fill. ink on a light canvas, ink_dark on a dark one. On a panel the marks are a line of their own under the detail lines, quadrant tag then status word, centred; on a bare glyph they are a line icon_line px below the detail line, centred, and the glyph node is icon_line px taller to hold it. Drawn the same by the Python renderer and the editor.",
+    "gap_meaning": "a tier the flows need, not built yet"
+  },
   "mark": {
     "gap": 16,
     "height": 40,

@@ -6,7 +6,9 @@ worker's pods stacked inside it; a control plane drawn as a hexagon and a
 customer as an ellipse. A card becomes a panel when its element carries any
 of these (all in ``attributes``, so a document needs no new fields):
 
-- ``shape``: ``ellipse``, ``hexagon`` or ``note`` (a folded corner); the
+- ``shape``: ``ellipse``, ``hexagon``, ``note`` (a folded corner),
+  ``stadium`` (a person or a role, round-ended as in a context view) or
+  ``external`` (a system outside the one drawn, double-bordered); the
   rectangle is the card's own shape.
 - ``sections``: rows of cells, each ``{"title", "lines", "tone"}`` and an
   optional ``"meter": [value, of]`` (a value on a scale, drawn as dots),
@@ -32,9 +34,11 @@ from typing import Any
 from . import metrics
 
 #: The shapes a card may take besides its own rectangle.
-SHAPES = ("rect", "ellipse", "hexagon", "note")
+SHAPES = ("rect", "ellipse", "hexagon", "note", "stadium", "external")
 #: The shapes that keep a rectangle's room inside, so compartments fit.
-BOXED = ("rect", "note")
+BOXED = ("rect", "note", "external")
+#: How far in from the outer border an external system's second border runs.
+EXTERNAL_INSET = 3
 
 _TEXT = metrics.text()
 #: Width of a character, in em, of the face every label is set in.
@@ -64,6 +68,15 @@ class Panel:
     detail_lines: tuple[str, ...] = ()
     #: A Box is one whatever it says: it has no artwork for a card to show.
     boxed: bool = False
+    #: A review's marks, drawn as one line under the detail lines, centred:
+    #: ``(role, value, word)`` for the quadrant tag then the status word
+    #: (render-metrics.json ``review``). A panel's corner is its title's, or
+    #: air on a round shape, so the marks get a line of their own.
+    review: tuple[tuple[str, str, str], ...] = ()
+
+    @property
+    def review_text(self) -> str:
+        return REVIEW_JOIN.join(word for _, _, word in self.review)
 
     @property
     def active(self) -> bool:
@@ -75,6 +88,29 @@ class Panel:
             or len(self.detail_lines) > 1
             or bool(self.tone)
         )
+
+
+#: What separates the quadrant tag from the status word on a panel's line.
+REVIEW_JOIN = " · "
+
+
+def review_of(attributes: Mapping[str, Any], footnote: int = 0) -> tuple[tuple[str, str, str], ...]:
+    """A review's marks as a panel draws them: the quadrant tag, then the
+    status word, each ``(role, value, word)``."""
+    out: list[tuple[str, str, str]] = []
+    if footnote:
+        out.append(("evidence", str(footnote), f"[{footnote}]"))
+    replicas = attributes.get("replicas")
+    if isinstance(replicas, int) and not isinstance(replicas, bool) and replicas > 1:
+        out.append(("replicas", str(replicas), f"\u00d7{replicas}"))
+    quadrant = str(attributes.get("quadrant") or "").strip()
+    if quadrant:
+        out.append(("quadrant", quadrant, quadrant))
+    status = str(attributes.get("status") or "").strip().casefold()
+    marks = metrics.review().marks
+    if status in marks:
+        out.append(("status", status, marks[status].label))
+    return tuple(out)
 
 
 def tone_names() -> tuple[str, ...]:
@@ -140,7 +176,9 @@ def cells_of(value: Any, where: str = "sections") -> tuple[tuple[Cell, ...], ...
     return tuple(rows)
 
 
-def panel_of(attributes: Mapping[str, Any], detail: str, *, boxed: bool = False) -> Panel:
+def panel_of(
+    attributes: Mapping[str, Any], detail: str, *, boxed: bool = False, footnote: int = 0
+) -> Panel:
     """The panel an element's attributes describe (inactive for a plain card).
 
     ``boxed`` is a Box's: a panel even when it says only a name and a line.
@@ -157,6 +195,7 @@ def panel_of(attributes: Mapping[str, Any], detail: str, *, boxed: bool = False)
         sections=sections,
         detail_lines=tuple(line for line in detail.split("\n")) if detail else (),
         boxed=boxed,
+        review=review_of(attributes, footnote),
     )
 
 
@@ -217,7 +256,8 @@ def row_height(row: Sequence[Cell]) -> float:
 
 def heading_height(panel: Panel) -> float:
     P = metrics.panel()
-    return P.pad_top + P.title_line + len(panel.detail_lines) * P.detail_line + P.pad_bottom
+    lines = len(panel.detail_lines) + (1 if panel.review else 0)
+    return P.pad_top + P.title_line + lines * P.detail_line + P.pad_bottom
 
 
 def side_insets(panel: Panel) -> tuple[float, float]:
@@ -225,7 +265,7 @@ def side_insets(panel: Panel) -> tuple[float, float]:
     P = metrics.panel()
     if panel.shape == "ellipse":
         return P.ellipse_pad, P.ellipse_pad_y
-    if panel.shape == "hexagon":
+    if panel.shape in ("hexagon", "stadium"):
         return P.hex_inset, 0.0
     return 0.0, 0.0
 
@@ -242,6 +282,7 @@ def size(name: str, panel: Panel, has_icon: bool) -> tuple[int, int]:
     heading = max(
         [_text(name, P.title_size)]
         + [_text(line, 0, P.detail_advance) for line in panel.detail_lines]
+        + ([_text(panel.review_text, 0, P.detail_advance)] if panel.review else [])
     )
     need = heading + 2 * (P.pad_x + icon_lane(has_icon))
     for row in panel.sections:

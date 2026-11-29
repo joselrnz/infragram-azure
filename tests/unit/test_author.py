@@ -7,6 +7,7 @@ the diagram a file wrote. The older forms keep working underneath.
 from __future__ import annotations
 
 import importlib.util
+import re
 from pathlib import Path
 
 import pytest
@@ -217,7 +218,14 @@ def test_the_compose_command_picks_up_the_diagram_a_file_wrote(tmp_path: Path) -
     assert latest_diagram() is not None
 
 
-@pytest.mark.parametrize("name", sorted(p.name for p in (ROOT / "examples").glob("*.py")))
+@pytest.mark.parametrize(
+    "name",
+    sorted(
+        p.name
+        for p in (ROOT / "examples").glob("*.py")
+        if re.search(r"\bDiagram\(", p.read_text("utf-8"))  # not the sequence, class, schema
+    ),
+)
 def test_every_shipped_example_builds_and_passes_the_picture_checks(name: str) -> None:
     from infragram.exports import render_project_svg
 

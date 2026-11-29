@@ -12,6 +12,13 @@ class _Networking(_Infragram):
     CATEGORY = "networking"
 
 
+class APIGateway(_Networking):
+    """API gateway."""
+
+    ICON = "api-gateway"
+    TYPE = "API gateway"
+
+
 class AccessSwitch(_Networking):
     """Access switch."""
 
@@ -285,6 +292,13 @@ class PublicInternet(_Networking):
     TYPE = "Public Internet"
 
 
+class RateLimiter(_Networking):
+    """Rate limiter."""
+
+    ICON = "rate-limiter"
+    TYPE = "Rate limiter"
+
+
 class RoutingProtocol(_Networking):
     """Routing protocol."""
 
@@ -304,6 +318,13 @@ class VPNTunnel(_Networking):
 
     ICON = "vpn-tunnel"
     TYPE = "VPN tunnel"
+
+
+class VrrpPair(_Networking):
+    """Floating IP pair."""
+
+    ICON = "vrrp-pair"
+    TYPE = "Floating IP pair"
 
 
 class WANLink(_Networking):
@@ -328,6 +349,7 @@ class WirelessAccessPoint(_Networking):
 
 
 __all__ = [
+    "APIGateway",
     "AccessSwitch",
     "BrandAdguard",
     "BrandAsterisk",
@@ -367,9 +389,11 @@ __all__ = [
     "PatchPanel",
     "Proxy",
     "PublicInternet",
+    "RateLimiter",
     "RoutingProtocol",
     "SatelliteTerminal",
     "VPNTunnel",
+    "VrrpPair",
     "WANLink",
     "WLANController",
     "WirelessAccessPoint",

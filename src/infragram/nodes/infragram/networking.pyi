@@ -11,6 +11,20 @@ __all__: list[str]
 
 class _Networking(_Infragram): ...
 
+class APIGateway(_Networking):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
 class AccessSwitch(_Networking):
     def __init__(
         self,
@@ -557,6 +571,20 @@ class PublicInternet(_Networking):
         **attributes: Any,
     ) -> None: ...
 
+class RateLimiter(_Networking):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
 class RoutingProtocol(_Networking):
     def __init__(
         self,
@@ -586,6 +614,20 @@ class SatelliteTerminal(_Networking):
     ) -> None: ...
 
 class VPNTunnel(_Networking):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
+class VrrpPair(_Networking):
     def __init__(
         self,
         name: str,

@@ -427,6 +427,16 @@ def _node(node: Node, scene: Scene, icon_ids: dict[int, str]) -> str:
         else:
             size = min(40, node.width - 8, node.height - 8)
             lines += _blank_tile(node, scene, size, node.x + (node.width - size) / 2)
+        if node.gap:
+            # a tier the flows need that nobody built: its glyph in a dashed
+            # outline, the same dash a gap card's border takes
+            review, pad = metrics.review(), 4
+            lines.append(
+                f'        <rect data-gap="" x="{left - pad:g}" y="{top - pad:g}" '
+                f'width="{glyph + 2 * pad:g}" height="{glyph + 2 * pad:g}" rx="6" fill="none" '
+                f'stroke="{T["soft"]}" stroke-width="{review.gap_width:g}" '
+                f'stroke-dasharray="{review.gap_dash}"/>'
+            )
         if node.height >= ns.icon_caption_min_height:
             room = node.width - _ICON["caption_pad"]
             lines.append(
@@ -450,7 +460,13 @@ def _node(node: Node, scene: Scene, icon_ids: dict[int, str]) -> str:
         f'        <rect x="{node.x}" y="{node.y}" width="{node.width}" height="{node.height}" '
         f'rx="{ns.radius}" fill="{T["paper"]}"/>',
         f'        <rect x="{node.x}" y="{node.y}" width="{node.width}" height="{node.height}" '
-        f'rx="{ns.radius}" fill="{fill}" stroke="{border}" stroke-width="1"/>',
+        f'rx="{ns.radius}" fill="{"none" if node.gap else fill}" stroke="{border}" '
+        + (
+            f'stroke-width="{metrics.review().gap_width:g}" '
+            f'stroke-dasharray="{metrics.review().gap_dash}" data-gap=""/>'
+            if node.gap
+            else 'stroke-width="1"/>'
+        ),
     ]
     # The card's icon lane, both lines and their room: the editor's numbers
     # (render-metrics.json ``card``).
@@ -507,6 +523,8 @@ def _outline(shape: str, x: float, y: float, w: float, h: float, radius: float) 
         return (
             f'<path d="M{x:g},{y:g} H{x + w - fold:g} L{x + w:g},{y + fold:g} V{y + h:g} H{x:g} Z"'
         )
+    if shape == "stadium":
+        return f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="{min(w, h) / 2:g}"'
     return f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="{radius:g}"'
 
 
@@ -528,7 +546,8 @@ def _panel(node: Node, scene: Scene, icon_ids: dict[int, str], fill: str, border
         # bare glyph's does: a wire has an edge to arrive at, a checker a box
         f'        <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{P.radius:g}" fill="none" stroke="none"/>',
         f'        {_outline(shape, x, y, w, h, P.radius)} fill="{T["paper"]}"/>',
-        f'        {_outline(shape, x, y, w, h, P.radius)} fill="{fill}" stroke="none"/>',
+        f'        {_outline(shape, x, y, w, h, P.radius)} fill="{"none" if node.gap else fill}" '
+        'stroke="none"/>',
     ]
     inset_x, inset_y = panels.side_insets(panel)
     lane = panels.icon_lane(node.icon is not None)
@@ -553,6 +572,25 @@ def _panel(node: Node, scene: Scene, icon_ids: dict[int, str], fill: str, border
             f'        <text x="{cx:g}" y="{panels.baseline(top, P.detail_line, P.detail_size):g}" '
             f'fill="{_detail_ink(T)}" font-size="{P.detail_size:g}" font-family="{sans}" '
             f'text-anchor="middle">{escape(panels.fit(line, room, P.detail_advance))}</text>'
+        )
+        top += P.detail_line
+    if panel.review:
+        # a review's marks: the quadrant tag then the status word, one line
+        review = metrics.review()
+        spans = []
+        for index, (role, value, word) in enumerate(panel.review):
+            ink = review.marks[value].ink if role == "status" else review.quadrant_ink
+            join = escape(panels.REVIEW_JOIN) if index else ""
+            spans.append(
+                f'<tspan fill="{_detail_ink(T)}">{join}</tspan>'
+                f'<tspan data-review-{role}="{escape(value, quote=True)}" fill="{ink}" '
+                f'font-weight="{review.weight}">{escape(word)}</tspan>'
+            )
+        lines.append(
+            f'        <text x="{cx:g}" y="{panels.baseline(top, P.detail_line, P.detail_size):g}" '
+            f'font-size="{P.detail_size:g}" font-family="{sans}" text-anchor="middle">'
+            + "".join(spans)
+            + "</text>"
         )
         top += P.detail_line
     top = y + inset_y + panels.heading_height(panel)
@@ -615,9 +653,23 @@ def _panel(node: Node, scene: Scene, icon_ids: dict[int, str], fill: str, border
             f'        <line x1="{x:g}" y1="{top:g}" x2="{x + w:g}" y2="{top:g}" stroke="{border}" stroke-width="1"/>'
         )
         top += height
-    lines.append(
-        f'        {_outline(shape, x, y, w, h, P.radius)} fill="none" stroke="{border}" stroke-width="1"/>'
+    # a gap card: a tier the flows need that nobody built, dashed
+    review = metrics.review()
+    stroke = (
+        f'stroke-width="{review.gap_width:g}" stroke-dasharray="{review.gap_dash}" data-gap=""'
+        if node.gap
+        else 'stroke-width="1"'
     )
+    lines.append(
+        f'        {_outline(shape, x, y, w, h, P.radius)} fill="none" stroke="{border}" {stroke}/>'
+    )
+    if shape == "external":
+        # a system outside the one drawn: a second border just inside the first
+        e = panels.EXTERNAL_INSET
+        lines.append(
+            f"        {_outline('rect', x + e, y + e, w - 2 * e, h - 2 * e, max(0, P.radius - e))} "
+            f'fill="none" stroke="{border}" {stroke}/>'
+        )
     if shape == "note":
         fold = P.fold
         lines.append(
@@ -628,22 +680,99 @@ def _panel(node: Node, scene: Scene, icon_ids: dict[int, str], fill: str, border
 
 
 def _flag(node: Node) -> list[str]:
-    """The word Unused inside a flagged card's top-right corner, as the editor
-    draws it (render-metrics.json ``flag``)."""
-    if not node.flagged:
-        return []
+    """The words inside a card's top-right corner, as the editor draws them:
+    the word Unused (render-metrics.json ``flag``), then a review's status
+    word and quadrant tag (``review``), read right to left."""
     assert node.width is not None  # drawn after the layout sized it
-    tag = metrics.flag()
-    width = tag.width()
-    left = node.x + node.width - tag.inset - width
-    top = node.y + tag.inset
+    out: list[str] = []
+    right: float = node.x + node.width
+    if node.flagged:
+        tag = metrics.flag()
+        width = tag.width()
+        left = right - tag.inset - width
+        top = node.y + tag.inset
+        out.append(
+            f'        <g data-unused-flag="true"><rect x="{left:g}" y="{top:g}" width="{width}" '
+            f'height="{tag.height:g}" rx="{tag.radius:g}" fill="{tag.fill}" stroke="{tag.stroke}" '
+            f'stroke-width="0.8"/><text x="{left + width / 2:g}" '
+            f'y="{top + tag.height / 2 + tag.font * 0.35:g}" fill="{tag.ink}" '
+            f'font-size="{tag.font:g}" font-weight="{tag.weight}" '
+            f'font-family="\'Inter\',sans-serif" text-anchor="middle">{escape(tag.label)}</text></g>'
+        )
+        right = left - metrics.review().gap + tag.inset
+    review = metrics.review()
+    if node.panel is not None:
+        return out  # a panel draws its marks as a line of its own
+    if node.icon_only:
+        return out + _glyph_marks(node)
+    words: list[tuple[str, str, str]] = []
+    if node.status:
+        mark = review.marks[node.status]
+        words.append(("status", mark.label, mark.ink))
+    if node.quadrant:
+        words.append(("quadrant", node.quadrant, review.quadrant_ink))
+    if node.replicas > 1:
+        words.append(("replicas", f"\u00d7{node.replicas}", review.quadrant_ink))
+    if node.evidence_ref:
+        words.append(("evidence", f"[{node.evidence_ref}]", review.quadrant_ink))
+    baseline = node.y + review.inset + review.height / 2 + review.font * 0.35
+    for role, text, paint in words:
+        width = review.width(text)
+        left = right - review.inset - width
+        value = {
+            "status": node.status,
+            "quadrant": node.quadrant,
+            "evidence": str(node.evidence_ref),
+        }.get(role, str(node.replicas))
+        out.append(
+            f'        <text data-review-{role}="{escape(value, quote=True)}" x="{left + width:g}" '
+            f'y="{baseline:g}" fill="{paint}" font-size="{review.font:g}" '
+            f'font-weight="{review.weight}" font-family="\'Inter\',sans-serif" '
+            f'text-anchor="end">{escape(text)}</text>'
+        )
+        right = left - review.gap + review.inset
+    return out
+
+
+def _glyph_marks(node: Node) -> list[str]:
+    """A review's marks on a bare glyph: one line icon_line below the detail
+    line, centred, the quadrant tag then the status word in its ink; the
+    node is that much taller to hold it (Node.resolve)."""
+    review = metrics.review()
+    if not (node.status or node.quadrant or node.replicas > 1 or node.evidence_ref):
+        return []
+    _, top, glyph = glyph_square(node)
+    baseline = top + glyph + _ICON["detail_gap"] + review.icon_line
+    words = []
+    if node.evidence_ref:
+        words.append(
+            ("evidence", str(node.evidence_ref), f"[{node.evidence_ref}]", review.quadrant_ink)
+        )
+    if node.replicas > 1:
+        words.append(
+            ("replicas", str(node.replicas), f"\u00d7{node.replicas}", review.quadrant_ink)
+        )
+    if node.quadrant:
+        words.append(("quadrant", node.quadrant, node.quadrant, review.quadrant_ink))
+    if node.status:
+        mark = review.marks[node.status]
+        words.append(("status", node.status, mark.label, mark.ink))
+    spans = []
+    for index, (role, value, text, paint) in enumerate(words):
+        join = escape(panels.REVIEW_JOIN) if index else ""
+        spans.append(
+            f'<tspan fill="{review.quadrant_ink}">{join}</tspan>'
+            f'<tspan data-review-{role}="{escape(value, quote=True)}" fill="{paint}" '
+            f'font-weight="{review.weight}">{escape(text)}</tspan>'
+        )
+    cx = node.x + (node.width or 0) / 2
     return [
-        f'        <g data-unused-flag="true"><rect x="{left:g}" y="{top:g}" width="{width}" '
-        f'height="{tag.height:g}" rx="{tag.radius:g}" fill="{tag.fill}" stroke="{tag.stroke}" '
-        f'stroke-width="0.8"/><text x="{left + width / 2:g}" '
-        f'y="{top + tag.height / 2 + tag.font * 0.35:g}" fill="{tag.ink}" '
-        f'font-size="{tag.font:g}" font-weight="{tag.weight}" '
-        f'font-family="\'Inter\',sans-serif" text-anchor="middle">{escape(tag.label)}</text></g>'
+        f'        <text x="{cx:g}" y="{baseline:g}" font-size="{review.font:g}" '
+        f'font-family="'
+        + "'Inter',sans-serif"
+        + '" text-anchor="middle">'
+        + "".join(spans)
+        + "</text>"
     ]
 
 
@@ -937,7 +1066,7 @@ def _mark(scene: Scene) -> list[str]:
     height = scene.style.mark_height
     width = int(round(height / ratio)) if ratio else height
     x = scene.style.canvas.margin_x
-    if (scene.legend or scene.tones) and scene.style.mark_legend_gap:
+    if scene.has_legend and scene.style.mark_legend_gap:
         # With a legend, the lockup sits in the clear gutter above the divider.
         legend_y = scene.height - scene.style.canvas.legend_offset
         y = legend_y - height - scene.style.mark_legend_gap
@@ -2361,7 +2490,10 @@ def _legend(scene: Scene) -> list[str]:
         f'font-family="{style.sans}" letter-spacing="0.14em">LEGEND</text>',
     ]
     x = m
+    authored = dict(scene.legend)
     for kind, text in scene.legend:
+        if kind.startswith("status:") or kind == "gap":
+            continue  # listed from the cards that carry them, below
         if kind.startswith("state:"):
             # a component's state: a small server in the ink at the opacity
             # the state draws artwork at (render-metrics.json state)
@@ -2407,6 +2539,52 @@ def _legend(scene: Scene) -> list[str]:
         out.append(
             f'        <rect data-legend-tone="{escape(name, quote=True)}" x="{x}" y="{y + 35}" '
             f'width="28" height="12" rx="2" fill="{swatch[0]}" stroke="{swatch[1]}" stroke-width="1"/>'
+        )
+        out.append(
+            f'        <text x="{x + 36}" y="{y + 45}" fill="{T["muted"]}" '
+            f'font-size="8.5" font-family="{style.sans}">{escape(text)}</text>'
+        )
+        x += 36 + len(text) * 7 + 48
+    # a review's marks: each status word the cards carry, in its own ink,
+    # then the gap card's dashed border (render-metrics.json review)
+    review = metrics.review()
+    words, gap = scene.review_marks
+    for word in words:
+        mark = review.marks[word]
+        text = authored.get(f"status:{word}") or mark.meaning or mark.label
+        out.append(
+            f'        <text data-legend-status="{escape(word, quote=True)}" x="{x}" y="{y + 45}" '
+            f'fill="{mark.ink_dark if scene.theme.dark and mark.ink_dark else mark.ink}" '
+            f'font-size="{review.font:g}" font-weight="{review.weight}" '
+            f'font-family="{style.sans}">{escape(mark.label)}</text>'
+        )
+        lead = review.width(mark.label) + 8
+        out.append(
+            f'        <text x="{x + lead}" y="{y + 45}" fill="{T["muted"]}" '
+            f'font-size="8.5" font-family="{style.sans}">{escape(text)}</text>'
+        )
+        x += lead + len(text) * 7 + 48
+    # what proves each card is there: its footnote number, name and files
+    for number, name, files in scene.evidence:
+        footnote = f"[{number}]"
+        text = f"{name}: {', '.join(files)}"
+        out.append(
+            f'        <text data-legend-evidence="{number}" x="{x}" y="{y + 45}" '
+            f'fill="{review.quadrant_ink}" font-size="{review.font:g}" '
+            f'font-weight="{review.weight}" font-family="{style.sans}">{escape(footnote)}</text>'
+        )
+        lead = review.width(footnote) + 8
+        out.append(
+            f'        <text x="{x + lead}" y="{y + 45}" fill="{T["muted"]}" '
+            f'font-size="8.5" font-family="{style.sans}">{escape(text)}</text>'
+        )
+        x += lead + len(text) * 7 + 48
+    if gap:
+        text = authored.get("gap") or review.gap_meaning or "Gap"
+        out.append(
+            f'        <rect data-legend-gap="" x="{x}" y="{y + 35}" width="28" height="12" rx="2" '
+            f'fill="none" stroke="{T["ink"]}" stroke-width="{review.gap_width:g}" '
+            f'stroke-dasharray="{review.gap_dash}"/>'
         )
         out.append(
             f'        <text x="{x + 36}" y="{y + 45}" fill="{T["muted"]}" '
@@ -2554,7 +2732,7 @@ def render_svg(scene: Scene) -> str:
     parts += [_node(n, scene, icon_ids) for n in scene.root.walk()]
     parts.append("        </g>")
     parts.append('        <g data-static-meta-layer="true">')
-    if scene.legend or scene.tones:
+    if scene.has_legend:
         parts += ["", "        <!-- Legend strip -->", *_legend(scene)]
     if _step_rows(scene):
         parts += ["", "        <!-- Step list -->", *_step_list(scene)]

@@ -124,6 +124,13 @@ class BrandVitess(_Databases):
     TYPE = "Vitess"
 
 
+class ConnectionPooler(_Databases):
+    """Connection pooler."""
+
+    ICON = "connection-pooler"
+    TYPE = "Connection pooler"
+
+
 class GenericCache(_Databases):
     """Cache."""
 
@@ -136,6 +143,13 @@ class GenericDatabase(_Databases):
 
     ICON = "generic-database"
     TYPE = "Database"
+
+
+class HaDatabaseCluster(_Databases):
+    """HA database cluster."""
+
+    ICON = "ha-database-cluster"
+    TYPE = "HA database cluster"
 
 
 class LanguageSQL(_Databases):
@@ -169,8 +183,10 @@ __all__ = [
     "BrandTimescale",
     "BrandValkey",
     "BrandVitess",
+    "ConnectionPooler",
     "GenericCache",
     "GenericDatabase",
+    "HaDatabaseCluster",
     "LanguageSQL",
     "SearchIndex",
 ]

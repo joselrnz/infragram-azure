@@ -124,7 +124,7 @@ _INFRACOST = _string("price from an `infracost breakdown --format json` file")
 #: The export options a call names most, at the top of each export tool.
 _COMMON = {
     "formats": _string(
-        "comma-separated: template, html, svg, png, drawio, terraform, terraform-modules "
+        "comma-separated: template, html, svg, png, drawio, mermaid, terraform, terraform-modules "
         "(default html,svg,png)"
     ),
     "output_dir": _string("where the files go (default dist)"),

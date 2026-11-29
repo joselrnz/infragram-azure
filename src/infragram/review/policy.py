@@ -11,7 +11,15 @@ lets the internet in is drawn as a wire from the Internet card):
   a private subnet that is no front door (a load balancer, gateway, firewall or
   WAF -- a networking or security component -- is there to be reached);
 - ``admin-port-open-to-internet``: a wire from the internet that lets in SSH
-  (22), RDP (3389) or every port.
+  (22), RDP (3389) or every port;
+- ``single-point-of-failure``: a server, container or data store on the
+  diagram's numbered flow (its critical path) that runs once: no
+  ``.replicas(n)`` above one, no standby or off copy wired from it, and no
+  second card of the same name or component in another frame. A card marked
+  ``.status("spof")``, ``"n/a"`` or ``"present"`` was judged already. Read
+  only on a review picture -- one where a card carries a ``.status()`` or a
+  ``.quadrant()`` -- since a numbered flow elsewhere may be a pipeline's steps
+  rather than a request's path.
 
 The scanners are the user's own: Infragram never installs them, and runs one
 only when it is on the PATH.
@@ -52,7 +60,11 @@ RULES = {
     "internet-reaches-database": "a wire from the internet straight to a database",
     "internet-reaches-private-subnet": "a wire from the internet to something in a private subnet",
     "admin-port-open-to-internet": "a wire from the internet that lets in SSH, RDP or every port",
+    "single-point-of-failure": "a server or data store on the numbered flow that runs once",
 }
+#: The categories whose parts fail on their own: servers, containers and data stores.
+#: A CDN, a gateway or a queue service is the provider's to keep up.
+_FAILS_ALONE = frozenset({"compute", "containers", "databases"})
 #: The scanners, in the order ``auto`` tries them.
 SCANNERS = ("checkov", "trivy")
 #: Shared components that stand for the internet, or anyone on it.
@@ -131,10 +143,87 @@ def _admits_admin(label: str) -> bool:
     )
 
 
+def _part_category(element: TopologyElement) -> str:
+    """The category of what a card draws, a shared part's included."""
+    category = _category(element)
+    component = element.component
+    if category or component is None or component.provider != "infragram":
+        return category
+    from ..catalog import SHARED_PRIMITIVE_SPECS
+
+    return next(
+        (s.category_id for s in SHARED_PRIMITIVE_SPECS if s.service_id == component.service_id),
+        "",
+    )
+
+
+def _spof_findings(elements: dict[str, TopologyElement], parent: dict[str, str]) -> list[Finding]:
+    """Cards on the numbered flow that run once (``single-point-of-failure``)."""
+    reviewed = any(
+        element.attributes.get("status") or element.attributes.get("quadrant")
+        for element in elements.values()
+    )
+    if not reviewed:
+        return []
+    on_flow: dict[str, int] = {}
+    standby_from: set[str] = set()
+    for source in elements.values():
+        for connection in source.connections:
+            target = elements.get(connection.target)
+            if target is None:
+                continue
+            if connection.step is not None and connection.step_flow is None:
+                for end in (source.id, target.id):
+                    on_flow.setdefault(end, connection.step)
+            if str(target.attributes.get("state") or "") in ("standby", "off"):
+                standby_from.add(source.id)
+
+    def twin(element: TopologyElement) -> bool:
+        key = (element.component.service_id if element.component else "", element.name)
+        return any(
+            other.id != element.id
+            and not other.is_frame
+            and (other.component.service_id if other.component else "", other.name) == key
+            and parent.get(other.id) != parent.get(element.id)
+            for other in elements.values()
+        )
+
+    findings = []
+    for element_id, element in elements.items():  # in the document's order
+        step = on_flow.get(element_id)
+        if step is None or element.is_frame or _part_category(element) not in _FAILS_ALONE:
+            continue
+        missing = "missing" in (element.attributes.get("state"), element.attributes.get("status"))
+        if missing:  # not built yet: nothing to fail
+            continue
+        replicas = element.attributes.get("replicas")
+        deployed = element.attributes.get("deployment")
+        if isinstance(deployed, dict) and isinstance(deployed.get("replicas"), int):
+            replicas = max(int(replicas or 0), deployed["replicas"])
+        judged = str(element.attributes.get("status") or "") in ("spof", "n/a", "present")
+        if judged or (isinstance(replicas, int) and replicas > 1) or element_id in standby_from:
+            continue
+        if str(element.attributes.get("state") or "") in ("standby", "off") or twin(element):
+            continue
+        findings.append(
+            Finding(
+                rule="single-point-of-failure",
+                where=element.id,
+                name=element.name,
+                message=f"{element.name} carries step {step} of the numbered flow and runs once: "
+                "no replicas, no standby copy and no twin in another zone (say .replicas(n), "
+                'draw the standby, or mark it .status("spof"))',
+            )
+        )
+    return findings
+
+
 def diagram_findings(project: CloudProject) -> list[Finding]:
     """What the diagram rules flag in *project*, in document order."""
     subnet: dict[str, str] = {}  # element id -> the type of the nearest subnet frame around it
     elements: dict[str, TopologyElement] = {}
+
+    parent: dict[str, str] = {}  # element id -> its frame's id
 
     def visit(element: TopologyElement, around: str) -> None:
         elements[element.id] = element
@@ -142,6 +231,7 @@ def diagram_findings(project: CloudProject) -> list[Finding]:
             subnet[element.id] = around
         inner = element.type if element.type in ("subnet-public", "subnet-private") else around
         for child in element.children:
+            parent[child.id] = element.id
             visit(child, inner)
 
     visit(project.topology, "")
@@ -198,6 +288,7 @@ def diagram_findings(project: CloudProject) -> list[Finding]:
                             severity="error" if _EVERY_PORT.search(connection.label) else "warning",
                         )
                     )
+    findings += _spof_findings(elements, parent)
     return findings
 
 

@@ -19,6 +19,20 @@ class APIEndpoint(_Integration):
     TYPE = "API endpoint"
 
 
+class Adapter(_Integration):
+    """Adapter."""
+
+    ICON = "adapter"
+    TYPE = "Adapter"
+
+
+class BFF(_Integration):
+    """Backend for frontend."""
+
+    ICON = "bff"
+    TYPE = "Backend for frontend"
+
+
 class BPM(_Integration):
     """Workflow / BPM engine."""
 
@@ -194,6 +208,13 @@ class BrandTelegram(_Integration):
     TYPE = "Telegram"
 
 
+class BrandTemporal(_Integration):
+    """Temporal."""
+
+    ICON = "brand-temporal"
+    TYPE = "Temporal"
+
+
 class BrandThunderbird(_Integration):
     """Thunderbird."""
 
@@ -243,6 +264,13 @@ class CRM(_Integration):
     TYPE = "CRM"
 
 
+class CircuitBreaker(_Integration):
+    """Circuit breaker."""
+
+    ICON = "circuit-breaker"
+    TYPE = "Circuit breaker"
+
+
 class DataAirflow(_Integration):
     """Apache Airflow."""
 
@@ -269,6 +297,13 @@ class DataNifi(_Integration):
 
     ICON = "data-nifi"
     TYPE = "Apache NiFi"
+
+
+class DeadLetterQueue(_Integration):
+    """Dead-letter queue."""
+
+    ICON = "dead-letter-queue"
+    TYPE = "Dead-letter queue"
 
 
 class ESB(_Integration):
@@ -327,11 +362,60 @@ class OutboundRequest(_Integration):
     TYPE = "Outbound request"
 
 
+class Outbox(_Integration):
+    """Outbox."""
+
+    ICON = "outbox"
+    TYPE = "Outbox"
+
+
 class PaymentGateway(_Integration):
     """Payment gateway."""
 
     ICON = "payment-gateway"
     TYPE = "Payment gateway"
+
+
+class Port(_Integration):
+    """Port."""
+
+    ICON = "port"
+    TYPE = "Port"
+
+
+class PubsubTopic(_Integration):
+    """Topic."""
+
+    ICON = "pubsub-topic"
+    TYPE = "Topic"
+
+
+class RequestHandler(_Integration):
+    """Handler."""
+
+    ICON = "request-handler"
+    TYPE = "Handler"
+
+
+class RetryPolicy(_Integration):
+    """Retry policy."""
+
+    ICON = "retry-policy"
+    TYPE = "Retry policy"
+
+
+class Saga(_Integration):
+    """Saga."""
+
+    ICON = "saga"
+    TYPE = "Saga"
+
+
+class SchemaRegistry(_Integration):
+    """Schema registry."""
+
+    ICON = "schema-registry"
+    TYPE = "Schema registry"
 
 
 class Slack(_Integration):
@@ -348,6 +432,13 @@ class SyncProcess(_Integration):
     TYPE = "Sync / reconcile"
 
 
+class TimeoutBudget(_Integration):
+    """Timeout budget."""
+
+    ICON = "timeout-budget"
+    TYPE = "Timeout budget"
+
+
 class Webhook(_Integration):
     """Webhook."""
 
@@ -357,6 +448,8 @@ class Webhook(_Integration):
 
 __all__ = [
     "APIEndpoint",
+    "Adapter",
+    "BFF",
     "BPM",
     "BrandBigbluebutton",
     "BrandCamunda",
@@ -382,6 +475,7 @@ __all__ = [
     "BrandStripe",
     "BrandTalend",
     "BrandTelegram",
+    "BrandTemporal",
     "BrandThunderbird",
     "BrandTwilio",
     "BrandZapier",
@@ -389,10 +483,12 @@ __all__ = [
     "BrandZoom",
     "CDC",
     "CRM",
+    "CircuitBreaker",
     "DataAirflow",
     "DataDagster",
     "DataHop",
     "DataNifi",
+    "DeadLetterQueue",
     "ESB",
     "FileTransfer",
     "InboundResponse",
@@ -401,8 +497,16 @@ __all__ = [
     "MessageQueue",
     "MicrosoftTeams",
     "OutboundRequest",
+    "Outbox",
     "PaymentGateway",
+    "Port",
+    "PubsubTopic",
+    "RequestHandler",
+    "RetryPolicy",
+    "Saga",
+    "SchemaRegistry",
     "Slack",
     "SyncProcess",
+    "TimeoutBudget",
     "Webhook",
 ]

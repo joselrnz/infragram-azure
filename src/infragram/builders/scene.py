@@ -352,6 +352,21 @@ class Style(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+def metrics_flag_width() -> int:
+    """The Unused flag's width (render-metrics.json ``flag``)."""
+    from . import metrics
+
+    return metrics.flag().width()
+
+
+def metrics_review():
+    """render-metrics.json ``review``, read late: metrics imports nothing
+    from here, but keeping the import local keeps the load order plain."""
+    from . import metrics
+
+    return metrics.review()
+
+
 class Node(BaseModel):
     """One component box."""
 
@@ -375,6 +390,21 @@ class Node(BaseModel):
     #: A resource the estate keeps without using carries a tag in its
     #: top-right corner (render-metrics.json ``flag``).
     flagged: bool = False
+    #: A review's marks (render-metrics.json ``review``): the status word
+    #: (present, partial, risk, spof, missing, unknown, n/a) and the
+    #: system-design quadrant (Infra HLD ... App LLD), drawn in the card's
+    #: top-right corner beside the Unused flag; ``gap`` draws a tier the
+    #: flows need that nobody built as a dashed, unfilled card.
+    status: str = ""
+    quadrant: str = ""
+    gap: bool = False
+    #: How many copies run (``.replicas(3)``): drawn as ``×3`` before the
+    #: quadrant tag, in the same corner or line.
+    replicas: int = 0
+    #: What proves the card is there (``.evidence(...)``): the files, and the
+    #: footnote number it carries, counted in document order from 1.
+    evidence: tuple[str, ...] = ()
+    evidence_ref: int = 0
     #: ``standby`` or ``off``: the component is not serving, and its artwork
     #: is drawn faint (render-metrics.json ``state``). Empty is live.
     state: str = ""
@@ -394,6 +424,21 @@ class Node(BaseModel):
     @property
     def icon_only(self) -> bool:
         return self.display == "icon"
+
+    @property
+    def review_text(self) -> str:
+        """A review's marks as one line: the quadrant tag, then the status
+        word (how a bare glyph and a panel draw them)."""
+        from .panels import REVIEW_JOIN
+
+        words = [f"[{self.evidence_ref}]"] if self.evidence_ref else []
+        if self.replicas > 1:
+            words.append(f"\u00d7{self.replicas}")
+        if self.quadrant:
+            words.append(self.quadrant)
+        if self.status:
+            words.append(metrics_review().marks[self.status].label)
+        return REVIEW_JOIN.join(words)
 
     @property
     def cx(self) -> int:
@@ -427,7 +472,10 @@ class Node(BaseModel):
         if self.icon_only:
             # The caption is centred under the glyph, so only its own width
             # matters; a bare mark never needs the text lane a card has.
-            self.height = self.height or style.node.icon_height
+            # a review's marks take a line of their own under the detail
+            marked = bool(self.status or self.quadrant or self.replicas > 1 or self.evidence_ref)
+            line = metrics_review().icon_line if marked else 0
+            self.height = self.height or int(style.node.icon_height + line)
             if self.width:
                 return
             self.width = style.node.icon_width
@@ -443,6 +491,7 @@ class Node(BaseModel):
                 max(
                     len(self.name) * style.node.title_size * TITLE_ADVANCE,
                     len(self.detail) * CAPTION_DETAIL_ADVANCE,
+                    metrics_review().width(self.review_text) if marked else 0,
                 )
                 + 16
             )
@@ -467,7 +516,20 @@ class Node(BaseModel):
         # Ceil the float to the grid, the way the caption above does. Flooring
         # it first threw away the fraction that pushes a card onto the next
         # 4 px step, so text measured to fit was drawn one character short.
-        needed = max(title, detail)
+        # The corner words (replicas, quadrant tag, status) keep clear of the
+        # icon lane: the card is at least as wide as the lane and the words.
+        corner = 0.0
+        if self.status or self.quadrant or self.replicas > 1 or self.evidence_ref or self.flagged:
+            review = metrics_review()
+            words = self.review_text.split(" \u00b7 ") if self.review_text else []
+            corner = (
+                _CARD["icon_x"]
+                + _CARD["icon"]
+                + sum(review.width(word) + review.gap for word in words)
+                + review.inset
+                + (metrics_flag_width() + review.gap if self.flagged else 0)
+            )
+        needed = max(title, detail, corner)
         self.width = min(ceiling, max(floor, math.ceil(needed / 4) * 4))
         self._fitted = True
 
@@ -1110,6 +1172,37 @@ class Scene(BaseModel):
     tones: list[tuple[str, str]] = Field(default_factory=list)
 
     @property
+    def review_marks(self) -> tuple[tuple[str, ...], bool]:
+        """The review status words the cards carry, in the order the legend
+        lists them, and whether any card is a gap: the legend says what each
+        means without the diagram having to (render-metrics.json review)."""
+        from . import metrics
+
+        nodes = list(self.root.walk())
+        used = {node.status for node in nodes if node.status}
+        return (
+            tuple(word for word in metrics.STATUSES if word in used),
+            any(node.gap for node in nodes),
+        )
+
+    @property
+    def evidence(self) -> list[tuple[int, str, tuple[str, ...]]]:
+        """Each card's footnote: its number, its name and the files that
+        prove it, in number order."""
+        return sorted(
+            (node.evidence_ref, node.name, node.evidence)
+            for node in self.root.walk()
+            if node.evidence_ref
+        )
+
+    @property
+    def has_legend(self) -> bool:
+        """Whether the picture carries a legend strip: one the diagram wrote,
+        tones it explains, or review marks a reader needs told."""
+        words, gap = self.review_marks
+        return bool(self.legend or self.tones or words or gap or self.evidence)
+
+    @property
     def frame_line_scale(self) -> float:
         """What every frame's own border width is drawn at a multiple of."""
         return FRAME_LINES.get(self.frame_lines, 1.0)
@@ -1354,7 +1447,7 @@ def place(scene: Scene) -> Scene:
             # The provider mark has a band of its own below the drawing, so
             # an outermost frame never runs through the lockup.
             footer = max(footer, canvas.mark_gap + style.mark_height + canvas.fit_margin)
-        if scene.legend or scene.tones:
+        if scene.has_legend:
             # The provider mark sits above the legend divider. Reserve both
             # lanes below the topology so fit-mode boundaries never run
             # behind the mark or legend.

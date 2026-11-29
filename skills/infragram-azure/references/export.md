@@ -23,7 +23,7 @@ assets, so it needs no plugin folder.
 
 | Option | Values | Default | What it does |
 |---|---|---|---|
-| `--formats` | any of `template`, `html`, `svg`, `png`, `drawio`, `terraform`, `terraform-modules`, comma-separated | `html,svg,png` | `svg` and `png` are drawn from the page, so they also write the HTML; the document (`template`) is written only when named, since the page carries it and downloads it; `terraform` writes the skeleton folder `<slug>-terraform/` for Azure, `terraform-modules` the same through the public registry's modules to `<slug>-terraform-modules/`; `drawio` writes `<slug>.drawio` (below); none of those three needs a browser |
+| `--formats` | any of `template`, `html`, `svg`, `png`, `drawio`, `mermaid`, `terraform`, `terraform-modules`, comma-separated | `html,svg,png` | `svg` and `png` are drawn from the page, so they also write the HTML; the document (`template`) is written only when named, since the page carries it and downloads it; `terraform` writes the skeleton folder `<slug>-terraform/` for Azure, `terraform-modules` the same through the public registry's modules to `<slug>-terraform-modules/`; `drawio` writes `<slug>.drawio` and `mermaid` writes `<slug>.mmd` (below); none of those four needs a browser |
 | `--output-dir` | a folder | `./dist` | where the files go |
 | `--libraries` | `drawn`, `project`, `all` | `project` | which component libraries the page embeds (below) |
 | `--theme` | `light`, `dark`, `darker` | `light` | the workspace theme the SVG and PNG are drawn in |
@@ -59,6 +59,19 @@ own stencils where the name matches exactly (944 of them), which keeps the
 file small and lets draw.io restyle them and export them to Visio; the rest
 carry Infragram's artwork. Every element keeps `infragram_component`, so
 `import:drawio` reads the file back as the same components.
+
+`--formats mermaid` writes the picture's text twin, `<slug>.mmd`, for a
+README, a wiki or a design doc that renders Mermaid. Frames become
+`subgraph`s holding what they hold; a component is a node labelled with its
+name and detail, shaped by what it is (a person `([ ])`, an external system
+`[[ ]]`, a database `[( )]`, a hexagon `{{ }}`, a note `>]`); a solid wire is
+`-->`, a dashed or dotted one `-.->`, two-way `<-->`, no head `---`, and a
+numbered step leads its label. A card's quadrant tag and review status ride
+in its label (`orders-api [App HLD · Partial]`), a gap card and standby or
+off parts get a class. The ids are the document's, made safe for Mermaid,
+so `import:mermaid` reads the file back with the same parts and wires; it
+reads each part as a plain box, with the quadrant tag and status left in its
+name, and drops text in angle brackets. A `#` in a label is written `#35;`.
 
 **The title above the drawing.** Every SVG, PNG and draw.io file carries
 the diagram's title and its one-line description above the drawing, so a
@@ -122,6 +135,19 @@ artwork with dark details (GitLab's lettering) has only those details drawn
 light. The page also takes `?theme=light` and `?grid=1` (the grid opens hidden) in its address.
 `--background paper` is the theme's own ground; `transparent` takes the
 colour of whatever the picture is placed on.
+
+`--formats mermaid` writes the picture's text twin, `<slug>.mmd`, for a
+README, a wiki or a design doc that renders Mermaid. Frames become
+`subgraph`s holding what they hold; a component is a node labelled with its
+name and detail, shaped by what it is (a person `([ ])`, an external system
+`[[ ]]`, a database `[( )]`, a hexagon `{{ }}`, a note `>]`); a solid wire is
+`-->`, a dashed or dotted one `-.->`, two-way `<-->`, no head `---`, and a
+numbered step leads its label. A card's quadrant tag and review status ride
+in its label (`orders-api [App HLD · Partial]`), a gap card and standby or
+off parts get a class. The ids are the document's, made safe for Mermaid,
+so `import:mermaid` reads the file back with the same parts and wires; it
+reads each part as a plain box, with the quadrant tag and status left in its
+name, and drops text in angle brackets. A `#` in a label is written `#35;`.
 
 ## Views: one part of the diagram, on its own
 

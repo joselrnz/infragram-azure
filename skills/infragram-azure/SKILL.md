@@ -67,10 +67,10 @@ infrastructure that exists or will exist:
 - an editable diagram the user will keep changing, or one they need as HTML,
   SVG and PNG from the same source
 
-Do not use it for flowcharts, sequence diagrams, ER models, timelines or
+Do not use it for general flowcharts, timelines or
 other editorial diagrams, for IP plans, VLAN tables or cabling, or for
 deploying anything. Its prices are an estimate from on-demand list prices,
-never a bill.
+never a bill. Sequence, class and schema diagrams of one flow or module are drawn by `infragram-azure sequence`, `classes` and `erd`.
 
 ## Workflow
 
@@ -110,7 +110,7 @@ The `terraform` and `terraform-modules` formats write Azure skeletons with varia
 - Respect existing user authorization when replacing artifacts; use `--force` only within the requested work.
 - Check connection targets, installed components, frame hierarchy and label clearance before delivery.
 
-General flowcharts, sequences, ER models and editorial diagrams belong to another skill. Other cloud-vendor libraries belong to the full Infragram product. Architecture-level networking is supported; detailed cabling, VLAN and port-engineering documents are outside scope.
+General flowcharts, timelines and editorial diagrams belong to another skill; a system-design request flow, a module's classes and its schema are drawn here (`infragram-azure sequence`, `infragram-azure classes`, `infragram-azure erd`). Other cloud-vendor libraries belong to the full Infragram product. Architecture-level networking is supported; detailed cabling, VLAN and port-engineering documents are outside scope.
 
 ## Before you deliver
 
@@ -140,5 +140,7 @@ General flowcharts, sequences, ER models and editorial diagrams belong to anothe
 | Terraform import, export and checks | [terraform.md](references/terraform.md) |
 | Export formats, costs and Infracost | [export.md](references/export.md) |
 | Editor behavior | [editor.md](references/editor.md) |
+| A sequence diagram: one flow in time order, with its failure path (`infragram-azure sequence`) | [sequence.md](references/sequence.md) |
+| A class diagram or a schema (tables, keys, crow's-foot ends): `infragram-azure classes`, `infragram-azure erd` | [uml.md](references/uml.md) |
 | Provider styling and categories | [provider-themes.md](references/provider-themes.md), [provider-categories.md](references/provider-categories.md) |
 | Shared primitives and exact catalog counts | [primitive-icons.md](references/primitive-icons.md), [inventory.md](references/inventory.md) |

@@ -239,6 +239,35 @@ formats=...)` writes it, the same as the command line.
   server at that state's strength beside the words.
   `examples/azure_dr_strategies.py` draws the same two regions five times,
   Region B more awake in each.
+- A system-design review's marks: `api.quadrant("App HLD")` (or `Infra HLD`,
+  `Infra LLD`, `App LLD`) tags a card with its quadrant of the 2×2 and keeps
+  it as the tag `quadrant`, so `--view "tag:quadrant=App HLD"` draws that
+  quadrant alone; `api.status("partial")` (or `present`, `risk`, `spof`,
+  `missing`, `unknown`, `n/a`) marks what the review found. Both are drawn in
+  plain text, no pill: in a card's top-right corner, on a line of their own
+  under a panel's detail lines, or under a bare glyph's detail (the glyph is
+  `review.icon_line` taller to hold it), the status word in its own ink
+  (`render-metrics.json` `review`). `Box("Rate limit").gap()` draws a tier the
+  flows need that nobody built: its border dashed, unfilled, marked
+  `missing`. The legend lists each mark used with what it means; a
+  `status:<word>` or `gap` key in `legend=` says it in the diagram's own words.
+  `examples/system_design_review.py` draws a whole Infra HLD review.
+- `api.replicas(3)` draws `×3` beside the marks; `api.deployment(replicas=3,
+  zones=2, scale_on="requests per target", minimum=3, maximum=10)` writes the
+  deployment view's facts in a fixed order as the card's detail (`3 replicas
+  · 2 zones · scales on requests per target, 3 to 10`, a line under any detail
+  it has) and keeps them in `deployment`. `api.evidence("infra/container_app.tf:40")`
+  says which files prove the card is there: it carries a footnote, `[1]`,
+  numbered in document order, and the legend lists each number with the card
+  and its files.
+- `Band("Edge", "Infra HLD")` is one layer of a layered overview: a row
+  captioned `Edge · Infra HLD`, tagged with its quadrant, kept in the order
+  written; with `Diagram(..., direction="down")` the bands stack top to
+  bottom, and a plain `Group(..., "group").row()` puts two side by side.
+  `Quadrants()` is the system-design 2x2 as a frame to fill: `with
+  q.infra_hld:`, `q.infra_lld`, `q.app_hld`, `q.app_lld`, each captioned with
+  the question it answers. `examples/system_design_overview.py` and
+  `examples/system_design_quadrants.py` draw both.
 - `web.tags(env="prod", team="shop")` (or a mapping, for keys like
   `app.kubernetes.io/name`) says what tags an element wears. Nothing is
   drawn; in the page a right-click on the canvas lights the components
@@ -340,8 +369,10 @@ contract = Box("Network contract", "default deny").shape("note")
   outlined (a cost, a risk, a maturity; a scale of 1 to 10). The Style tab
   writes it as its own line, `(2/5)`, and draw.io gets the dots as text.
 - A detail with line breaks (`"one\ntwo"`) draws one line each.
-- `.shape("ellipse" | "hexagon" | "note")` draws the box in that shape; only
-  the rectangle and the note carry compartments.
+- `.shape("ellipse" | "hexagon" | "note" | "stadium" | "external")` draws the
+  box in that shape: `stadium` is a person or a role in a context view,
+  `external` a system outside the one drawn (a second border just inside the
+  first). Only the rectangle, the note and the external box carry compartments.
 - `.tone(name)` fills the box (or, as `tone=`, one cell) with a colour that
   means something: `edge`, `private`, `internal`, `correction`, `blocker`,
   `managed`, `neutral`. Say what each means once, and the legend lists it:

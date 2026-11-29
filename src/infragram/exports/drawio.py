@@ -38,7 +38,15 @@ from ..paths import skill_assets
 from ..projects import CloudProject
 from ..themes.colour import hex_rgb
 
-__all__ = ["ICONS", "render_project_drawio"]
+__all__ = [
+    "FONTS",
+    "ICONS",
+    "drawio_edge",
+    "drawio_file",
+    "drawio_title",
+    "drawio_vertex",
+    "render_project_drawio",
+]
 
 #: How components draw: draw.io's stencil where one matches, else the artwork.
 ICONS = ("native", "embedded")
@@ -426,6 +434,128 @@ def render_project_drawio(project: CloudProject, *, icons: str = "native") -> st
         f'<mxfile host="infragram" agent="Infragram Azure">\n'
         f'  <diagram id="{html_escape(project.slug)}" name={quoteattr(project.title)}>\n'
         f'   <mxGraphModel dx="{scene.width}" dy="{scene.height}" grid="1" gridSize="8" guides="1" '
+        'tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0">\n'
+        f"    <root>\n    {body}\n    </root>\n"
+        "   </mxGraphModel>\n  </diagram>\n</mxfile>\n"
+    )
+
+
+# -- the pieces the sequence, class and schema writers share ------------------
+
+#: The house face first, then sans faces every machine has.
+FONTS = "Inter,Helvetica,Arial,sans-serif"
+
+
+def drawio_vertex(
+    cell_id: str,
+    label: str,
+    style: str,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    parent: str = "1",
+    *,
+    tooltip: str = "",
+) -> str:
+    """One shape: ``label`` is draw.io's HTML label (escape plain text first);
+    ``tooltip`` (plain text) is what draw.io shows on hover, which it reads
+    only from an ``<object>`` around the cell."""
+    geometry = f'<mxGeometry x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" as="geometry"/>'
+    if tooltip:
+        return (
+            f'<object id="{cell_id}" label={quoteattr(label)} tooltip={quoteattr(tooltip)}>'
+            f'<mxCell style="{style}" vertex="1" parent="{parent}">{geometry}</mxCell></object>'
+        )
+    return (
+        f'<mxCell id="{cell_id}" value={quoteattr(label)} style="{style}" vertex="1" '
+        f'parent="{parent}">{geometry}</mxCell>'
+    )
+
+
+def drawio_edge(
+    cell_id: str,
+    label: str,
+    style: str,
+    points: list[tuple[float, float]],
+    *,
+    source: tuple[str, float, float, float, float] | None = None,
+    target: tuple[str, float, float, float, float] | None = None,
+) -> str:
+    """A line through ``points`` (absolute). ``source`` and ``target`` are
+    ``(cell id, x, y, width, height)`` of the shape an end sits on: the end is
+    pinned to that spot of the shape, so draw.io keeps the line where it was
+    drawn and moves it with the shape."""
+    ends = []
+    for end, box, point in (("exit", source, points[0]), ("entry", target, points[-1])):
+        if box is not None:
+            _, bx, by, bw, bh = box
+            fx = min(1.0, max(0.0, (point[0] - bx) / bw)) if bw else 0.5
+            fy = min(1.0, max(0.0, (point[1] - by) / bh)) if bh else 0.5
+            ends.append(f"{end}X={fx:.4f};{end}Y={fy:.4f};{end}Dx=0;{end}Dy=0;{end}Perimeter=0;")
+    links = (f' source="{source[0]}"' if source else "") + (
+        f' target="{target[0]}"' if target else ""
+    )
+    between = "".join(f'<mxPoint x="{x:g}" y="{y:g}"/>' for x, y in points[1:-1])
+    return (
+        f'<mxCell id="{cell_id}" value={quoteattr(label)} style="{style}{"".join(ends)}" edge="1" '
+        f'parent="1"{links}><mxGeometry relative="1" as="geometry">'
+        f'<mxPoint x="{points[0][0]:g}" y="{points[0][1]:g}" as="sourcePoint"/>'
+        f'<mxPoint x="{points[-1][0]:g}" y="{points[-1][1]:g}" as="targetPoint"/>'
+        + (f'<Array as="points">{between}</Array>' if between else "")
+        + "</mxGeometry></mxCell>"
+    )
+
+
+def drawio_title(
+    title: str, description: str, x: float, y: float, width: float
+) -> tuple[list[str], float]:
+    """The title and description over a drawing, as two text cells; returns
+    them and the height they take."""
+    words = description.split()
+    lines: list[str] = []
+    for word in words:  # wrap at about the width the picture's text block takes
+        if lines and len(lines[-1]) + len(word) + 1 <= width / (13 * 0.55):
+            lines[-1] += f" {word}"
+        else:
+            lines.append(word)
+    text = f"text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily={FONTS};"
+    cells = [
+        drawio_vertex(
+            "title",
+            html_escape(title),
+            text + "fontSize=20;fontStyle=1;fontColor=#16191f;",
+            x,
+            y,
+            width,
+            28,
+        )
+    ]
+    height = 28
+    if lines:
+        cells.append(
+            drawio_vertex(
+                "description",
+                html_escape(description),
+                text + "fontSize=13;fontColor=#4a5568;",
+                x,
+                y + 32,
+                width,
+                18 * len(lines) + 4,
+            )
+        )
+        height = 32 + 18 * len(lines) + 4
+    return cells, height + 24
+
+
+def drawio_file(slug: str, name: str, cells: list[str], width: float, height: float) -> str:
+    """Cells as an uncompressed ``.drawio`` file (mxfile XML)."""
+    body = "\n    ".join(['<mxCell id="0"/>', '<mxCell id="1" parent="0"/>', *cells])
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<mxfile host="infragram" agent="Infragram Architect">\n'
+        f'  <diagram id="{html_escape(slug)}" name={quoteattr(name)}>\n'
+        f'   <mxGraphModel dx="{width:g}" dy="{height:g}" grid="1" gridSize="8" guides="1" '
         'tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0">\n'
         f"    <root>\n    {body}\n    </root>\n"
         "   </mxGraphModel>\n  </diagram>\n</mxfile>\n"

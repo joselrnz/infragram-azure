@@ -321,6 +321,12 @@ wire from the Internet card, so the rules read those wires too:
 - `admin-port-open-to-internet`: a wire from the internet that lets in SSH
   (22), RDP (3389) or every port. Every port is an error; the rest are
   warnings.
+- `single-point-of-failure`: on a review picture (a card carries
+  `.status()` or `.quadrant()`), a server, container or data store on the
+  numbered flow that runs once: no `.replicas(n)` or deployment copies above
+  one, no standby or off copy wired from it, no card of the same name in
+  another frame. A card marked `.status("spof")`, `"n/a"` or `"present"` was
+  judged already.
 
 A Terraform folder goes to Checkov or Trivy, the first on the PATH, or the
 one `--scanner` names. They are the user's own: nothing installs them, and a

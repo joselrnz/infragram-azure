@@ -12,6 +12,13 @@ class _Storage(_Infragram):
     CATEGORY = "storage"
 
 
+class BackupJob(_Storage):
+    """Backup job."""
+
+    ICON = "backup-job"
+    TYPE = "Backup job"
+
+
 class BackupRecovery(_Storage):
     """Backup / recovery."""
 
@@ -216,6 +223,7 @@ class TapeLibrary(_Storage):
 
 
 __all__ = [
+    "BackupJob",
     "BackupRecovery",
     "BrandBorgbackup",
     "BrandHitachi",

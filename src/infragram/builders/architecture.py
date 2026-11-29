@@ -170,6 +170,41 @@ def _lookup(pack, text: str) -> ProviderIcon | None:
     return None
 
 
+def _evidence_of(element: TopologyElement) -> tuple[str, ...]:
+    """The files that prove a card is there (``attributes.evidence``)."""
+    value = element.attributes.get("evidence")
+    if not value:
+        return ()
+    if isinstance(value, str):
+        value = [value]
+    return tuple(str(item) for item in value if str(item).strip())
+
+
+def _replicas_of(element: TopologyElement) -> int:
+    """How many copies of a component run (``attributes.replicas``), checked;
+    0 when not said."""
+    value = element.attributes.get("replicas")
+    if value in (None, ""):
+        return 0
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"{element.name!r}: replicas is a whole number from 1, not {value!r}")
+    return value
+
+
+def _status_of(element: TopologyElement) -> str:
+    """A review's status word on a component (``partial``, ``missing``...),
+    checked; empty for one no review marked."""
+    from . import metrics
+
+    status = str(element.attributes.get("status") or "").strip().casefold()
+    if status and status not in metrics.STATUSES:
+        raise ValueError(
+            f"{element.name!r}: unknown status {status!r}; use one of "
+            + ", ".join(metrics.STATUSES)
+        )
+    return status
+
+
 def _state_of(element: TopologyElement) -> str:
     """The state a component is drawn in (``standby``, ``off``), checked;
     empty for one that is live."""
@@ -521,6 +556,16 @@ def from_topology(
             return load_style(library), look
         return scene.style, None
 
+    # each card that says what proves it gets the next footnote number, in
+    # document order, the order the editor numbers them in
+    footnotes: dict[str, int] = {}
+    for item in root.walk():
+        if not item.is_frame and _evidence_of(item):
+            footnotes[item.id] = len(footnotes) + 1
+
+    def _footnote(element: TopologyElement) -> int:
+        return footnotes.get(element.id, 0)
+
     def build_into(
         parent: Cluster, element: TopologyElement, depth: int, parent_declared: str | None = None
     ) -> None:
@@ -530,7 +575,9 @@ def from_topology(
             # several detail lines, compartments, a shape or a tone make a
             # panel, as a Box always is: a box whatever the diagram's display
             # (panels.py)
-            panel = panel_of(element.attributes, detail, boxed=element.type == "box")
+            panel = panel_of(
+                element.attributes, detail, boxed=element.type == "box", footnote=_footnote(element)
+            )
             drawn[element.id] = parent.node(
                 name=element.name,
                 ref=element.id,
@@ -540,6 +587,12 @@ def from_topology(
                 accent=accent_for(element, scene.style),
                 display="card" if panel.active else display_of(element, display, icon),
                 flagged=bool(element.attributes.get("unused")),
+                status=_status_of(element),
+                quadrant=str(element.attributes.get("quadrant") or ""),
+                gap=bool(element.attributes.get("gap")),
+                replicas=_replicas_of(element),
+                evidence=_evidence_of(element),
+                evidence_ref=_footnote(element),
                 state=_state_of(element),
                 panel=panel if panel.active else None,
                 **_card_colours(element),

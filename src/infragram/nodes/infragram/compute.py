@@ -12,6 +12,13 @@ class _Compute(_Infragram):
     CATEGORY = "compute"
 
 
+class AppService(_Compute):
+    """Service."""
+
+    ICON = "app-service"
+    TYPE = "Service"
+
+
 class BladeChassis(_Compute):
     """Blade chassis."""
 
@@ -73,6 +80,13 @@ class BrandFedora(_Compute):
 
     ICON = "brand-fedora"
     TYPE = "Fedora"
+
+
+class BrandFlyio(_Compute):
+    """Fly.io."""
+
+    ICON = "brand-flyio"
+    TYPE = "Fly.io"
 
 
 class BrandFreebsd(_Compute):
@@ -159,6 +173,13 @@ class BrandRedHat(_Compute):
     TYPE = "Red Hat"
 
 
+class BrandRender(_Compute):
+    """Render."""
+
+    ICON = "brand-render"
+    TYPE = "Render"
+
+
 class BrandRockyLinux(_Compute):
     """Rocky Linux."""
 
@@ -194,6 +215,13 @@ class BrandTeamviewer(_Compute):
     TYPE = "TeamViewer"
 
 
+class BrandVercel(_Compute):
+    """Vercel."""
+
+    ICON = "brand-vercel"
+    TYPE = "Vercel"
+
+
 class BrandVirtualbox(_Compute):
     """VirtualBox."""
 
@@ -215,6 +243,13 @@ class BrandmacOS(_Compute):
     TYPE = "macOS"
 
 
+class Bulkhead(_Compute):
+    """Bulkhead."""
+
+    ICON = "bulkhead"
+    TYPE = "Bulkhead"
+
+
 class ConsoleServer(_Compute):
     """Console server."""
 
@@ -234,6 +269,13 @@ class DesktopClient(_Compute):
 
     ICON = "desktop-client"
     TYPE = "Desktop client"
+
+
+class DomainModel(_Compute):
+    """Domain model."""
+
+    ICON = "domain-model"
+    TYPE = "Domain model"
 
 
 class FailoverPair(_Compute):
@@ -292,6 +334,13 @@ class Mainframe(_Compute):
     TYPE = "Mainframe"
 
 
+class OOBController(_Compute):
+    """Out-of-band controller."""
+
+    ICON = "oob-controller"
+    TYPE = "Out-of-band controller"
+
+
 class PDU(_Compute):
     """PDU."""
 
@@ -341,6 +390,13 @@ class UnixServer(_Compute):
     TYPE = "UNIX server"
 
 
+class UseCase(_Compute):
+    """Use case."""
+
+    ICON = "use-case"
+    TYPE = "Use case"
+
+
 class UtilityPower(_Compute):
     """Utility power."""
 
@@ -362,7 +418,15 @@ class WindowsServer(_Compute):
     TYPE = "Windows Server"
 
 
+class Worker(_Compute):
+    """Worker."""
+
+    ICON = "worker"
+    TYPE = "Worker"
+
+
 __all__ = [
+    "AppService",
     "BladeChassis",
     "BrandAlmalinux",
     "BrandAlpineLinux",
@@ -372,6 +436,7 @@ __all__ = [
     "BrandCloudstack",
     "BrandDell",
     "BrandFedora",
+    "BrandFlyio",
     "BrandFreebsd",
     "BrandHp",
     "BrandIntel",
@@ -384,17 +449,21 @@ __all__ = [
     "BrandOpensuse",
     "BrandQemu",
     "BrandRedHat",
+    "BrandRender",
     "BrandRockyLinux",
     "BrandRustdesk",
     "BrandSupermicro",
     "BrandSuse",
     "BrandTeamviewer",
+    "BrandVercel",
     "BrandVirtualbox",
     "BrandWebassembly",
     "BrandmacOS",
+    "Bulkhead",
     "ConsoleServer",
     "Cooling",
     "DesktopClient",
+    "DomainModel",
     "FailoverPair",
     "FireSuppression",
     "GPUServer",
@@ -403,6 +472,7 @@ __all__ = [
     "HaCluster",
     "KVMConsole",
     "Mainframe",
+    "OOBController",
     "PDU",
     "PhysicalServer",
     "PrintServer",
@@ -410,7 +480,9 @@ __all__ = [
     "ThinClient",
     "UPS",
     "UnixServer",
+    "UseCase",
     "UtilityPower",
     "VirtualMachine",
     "WindowsServer",
+    "Worker",
 ]

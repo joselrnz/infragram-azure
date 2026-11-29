@@ -28,6 +28,24 @@ COMMANDS: dict[str, tuple[str, str]] = {
         _USER + "compose:main",
         "run a Python diagram file and export it to HTML, SVG and PNG",
     ),
+    "classes": (
+        _USER + "uml:classes_main",
+        "export a class diagram (a Python file using infragram.uml.ClassDiagram, a Mermaid "
+        "classDiagram or a .classes.json) to SVG, PNG, a page to look at it (HTML), Mermaid, draw.io "
+        "and JSON",
+    ),
+    "erd": (
+        _USER + "uml:erd_main",
+        "export an entity-relationship diagram (a Python file using infragram.uml.ERDiagram, a "
+        "Mermaid erDiagram or an .erd.json) to SVG, PNG, a page to look at it (HTML), Mermaid, draw.io "
+        "and JSON",
+    ),
+    "sequence": (
+        _USER + "sequence:main",
+        "export a sequence diagram (a Python file using infragram.sequence, a Mermaid "
+        "sequenceDiagram or a .sequence.json) to SVG, PNG, a page to look at it (HTML), Mermaid, draw.io "
+        "and JSON",
+    ),
     "export:project": (
         _USER + "export_project:main",
         "render a .infragram.json document to HTML, SVG and PNG",

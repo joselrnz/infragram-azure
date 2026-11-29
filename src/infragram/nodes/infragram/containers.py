@@ -110,6 +110,13 @@ class KubernetesService(_Containers):
     TYPE = "Kubernetes service"
 
 
+class PodDisruptionBudget(_Containers):
+    """Pod disruption budget."""
+
+    ICON = "pod-disruption-budget"
+    TYPE = "Pod disruption budget"
+
+
 __all__ = [
     "BrandDocker",
     "BrandHelm",
@@ -125,4 +132,5 @@ __all__ = [
     "KubernetesNode",
     "KubernetesPod",
     "KubernetesService",
+    "PodDisruptionBudget",
 ]

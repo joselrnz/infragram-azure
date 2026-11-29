@@ -803,8 +803,11 @@
       room: state.canvas.fixedSize ? drawn.top : null,
     });
   };
+  // a review's marks on the cards (status words, gap cards) turn the legend
+  // on by themselves: a reader needs to be told what Partial means
+  const reviewMarked = () => Boolean(METRICS.review) && state.nodes.some(node => node.attributes?.status || node.attributes?.gap || evidenceList(node).length);
   const legendEnabled = setting => state.canvas[setting]
-    ?? Boolean(originalProject.presentation?.legend?.length || originalProject.presentation?.tones?.length);
+    ?? Boolean(originalProject.presentation?.legend?.length || originalProject.presentation?.tones?.length || reviewMarked());
   const legendEntries = () => {
     const palette = canvasPalette();
     const visible = new Set(state.nodes.filter(nodeIsVisible).map(node => node.id));
@@ -832,6 +835,8 @@
         entries.set(`authored:${kind}`, {label, type: 'state', opacity: stateOpacity(kind.slice(6)), stroke: palette.text});
         return;
       }
+      // review marks are listed from the cards that carry them, below
+      if (kind.startsWith('status:') || kind === 'gap') return;
       if (edges.some(edge => edge.kind === kind)) return;
       entries.set(`authored:${kind}`, {label, type: 'line', dash: linkStyle(kind)?.dash || EDGE_DASHES[kind] || '',
         direction: 'none', arrow: 'triangle', stroke: linkStyle(kind)?.color || palette.wire});
@@ -842,6 +847,26 @@
       const tone = toneOf(name);
       if (tone) entries.set(`tone:${name}`, {label, type: 'tone', fill: tone[0], stroke: tone[1]});
     });
+    // a review's marks (render-metrics.json review): each status word used,
+    // in its own ink, then the gap card; the diagram may say what each means
+    // with legend keys status:<word> and gap
+    const review = METRICS.review;
+    if (review) {
+      const shown = state.nodes.filter(nodeIsVisible);
+      Object.entries(review.marks).forEach(([word, mark]) => {
+        if (!shown.some(node => String(node.attributes?.status || '').toLowerCase() === word)) return;
+        const ink = darkCanvas() && mark.ink_dark ? mark.ink_dark : mark.ink;
+        entries.set(`status:${word}`, {label: authored.get(`status:${word}`) || mark.meaning || mark.label, type: 'status', word: mark.label, stroke: ink});
+      });
+      // what proves each card is there: its footnote, name and files
+      state.nodes.filter(node => evidenceList(node).length).forEach(node => {
+        const number = evidenceNumber(node);
+        entries.set(`evidence:${number}`, {label: `${node.name}: ${evidenceList(node).join(', ')}`, type: 'status', word: `[${number}]`, stroke: palette.secondary || palette.text});
+      });
+      if (shown.some(node => node.attributes?.gap)) {
+        entries.set('gap', {label: authored.get('gap') || review.gap_meaning || 'Gap', type: 'gap', dash: review.gap_dash, stroke: palette.border});
+      }
+    }
     state.boundaries.filter(boundaryIsVisible).forEach(frame => {
       const drawn = darkCanvas() && frame.dark ? {...frame, ...frame.dark} : frame;
       const dash = drawn.dash || '', stroke = drawn.style?.stroke || drawn.stroke || palette.border;
@@ -888,6 +913,8 @@
       const side = STATE.swatch || 16;
       return `<path data-legend-state d="${escapeText(STATE.glyph || '')}" transform="translate(${x + 8} ${y - 3 - side / 2}) scale(${side / 16})" fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="${entry.opacity}"/>`;
     }
+    if (entry.type === 'status') return `<text data-legend-status x="${x}" y="${y}" fill="${stroke}" font-family="'Inter',sans-serif" font-size="${METRICS.review.font}" font-weight="${METRICS.review.weight}"${String(entry.word).length > 6 ? ' textLength="38" lengthAdjust="spacingAndGlyphs"' : ''}>${escapeText(entry.word)}</text>`;
+    if (entry.type === 'gap') return `<rect data-legend-gap x="${x}" y="${y - 10}" width="32" height="14" rx="3" fill="none" stroke="${stroke}" stroke-width="${METRICS.review.gap_width}" stroke-dasharray="${dash}"/>`;
     if (entry.type === 'frame') return `<rect x="${x}" y="${y - 10}" width="32" height="14" rx="2" fill="none" stroke="${stroke}" stroke-width="1.5" stroke-dasharray="${dash}"/>`;
     const marker = `url(#${id})`;
     return `<defs>${markerMarkup(id, entry.arrow, stroke)}</defs><line x1="${x}" y1="${y - 3}" x2="${x + 32}" y2="${y - 3}" stroke="${stroke}" stroke-width="1.5" stroke-dasharray="${dash}"`

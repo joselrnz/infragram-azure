@@ -1,0 +1,564 @@
+{
+  "description": "The same building block on each platform, for drawing one design on another provider: each row names the block, its layer and, per column, the catalog components that draw it, the usual one first. 'generic' is the shared library's neutral part. An empty column has no catalog component yet. Read by infragram.catalog.equivalents; every id is checked against the catalog by tests/unit/test_equivalents.py.",
+  "columns": [
+    "generic",
+    "aws",
+    "azure",
+    "gcp",
+    "onprem"
+  ],
+  "blocks": [
+    {
+      "id": "cdn",
+      "name": "CDN",
+      "layer": "Edge",
+      "components": {
+        "generic": [
+          "infragram:cdn-edge"
+        ],
+        "aws": [
+          "aws:cloudfront"
+        ],
+        "azure": [
+          "azure:front-door-and-cdn-profiles"
+        ],
+        "gcp": [
+          "gcp:cloud-cdn"
+        ],
+        "onprem": [
+          "onprem:network-nginx"
+        ]
+      }
+    },
+    {
+      "id": "waf",
+      "name": "Web application firewall",
+      "layer": "Edge",
+      "components": {
+        "generic": [
+          "infragram:waf"
+        ],
+        "aws": [
+          "aws:waf"
+        ],
+        "azure": [
+          "azure:web-application-firewall-policies-waf"
+        ],
+        "gcp": [
+          "gcp:cloud-armor"
+        ],
+        "onprem": []
+      }
+    },
+    {
+      "id": "ddos",
+      "name": "DDoS protection",
+      "layer": "Edge",
+      "components": {
+        "generic": [
+          "infragram:ddos-protection"
+        ],
+        "aws": [
+          "aws:shield"
+        ],
+        "azure": [
+          "azure:ddos-protection-plans"
+        ],
+        "gcp": [
+          "gcp:cloud-armor"
+        ],
+        "onprem": [
+          "onprem:iso-ddos-mitigation"
+        ]
+      }
+    },
+    {
+      "id": "dns",
+      "name": "DNS",
+      "layer": "Edge",
+      "components": {
+        "generic": [
+          "infragram:dns-service"
+        ],
+        "aws": [
+          "aws:route-53"
+        ],
+        "azure": [
+          "azure:dns-zones"
+        ],
+        "gcp": [
+          "gcp:cloud-dns"
+        ],
+        "onprem": [
+          "onprem:dns-coredns",
+          "onprem:dns-powerdns"
+        ]
+      }
+    },
+    {
+      "id": "api-gateway",
+      "name": "API gateway",
+      "layer": "Ingress",
+      "components": {
+        "generic": [
+          "infragram:api-gateway"
+        ],
+        "aws": [
+          "aws:api-gateway"
+        ],
+        "azure": [
+          "azure:api-management-services"
+        ],
+        "gcp": [
+          "gcp:apigee",
+          "gcp:cloud-api-gateway"
+        ],
+        "onprem": [
+          "onprem:network-kong"
+        ]
+      }
+    },
+    {
+      "id": "load-balancer",
+      "name": "Load balancer",
+      "layer": "Ingress",
+      "components": {
+        "generic": [
+          "infragram:generic-load-balancer"
+        ],
+        "aws": [
+          "aws:elastic-load-balancing"
+        ],
+        "azure": [
+          "azure:application-gateways",
+          "azure:load-balancers"
+        ],
+        "gcp": [
+          "gcp:cloud-load-balancing"
+        ],
+        "onprem": [
+          "onprem:network-haproxy"
+        ]
+      }
+    },
+    {
+      "id": "kubernetes",
+      "name": "Kubernetes",
+      "layer": "Compute",
+      "components": {
+        "generic": [
+          "infragram:generic-container"
+        ],
+        "aws": [
+          "aws:elastic-kubernetes-service"
+        ],
+        "azure": [
+          "azure:kubernetes-services"
+        ],
+        "gcp": [
+          "gcp:gke"
+        ],
+        "onprem": [
+          "onprem:container-k3s"
+        ]
+      }
+    },
+    {
+      "id": "managed-containers",
+      "name": "Managed containers",
+      "layer": "Compute",
+      "components": {
+        "generic": [
+          "infragram:generic-container"
+        ],
+        "aws": [
+          "aws:elastic-container-service"
+        ],
+        "azure": [
+          "azure:container-apps-environments"
+        ],
+        "gcp": [
+          "gcp:cloud-run"
+        ],
+        "onprem": [
+          "onprem:container-docker"
+        ]
+      }
+    },
+    {
+      "id": "functions",
+      "name": "Serverless functions",
+      "layer": "Compute",
+      "components": {
+        "generic": [
+          "infragram:app-service"
+        ],
+        "aws": [
+          "aws:lambda"
+        ],
+        "azure": [
+          "azure:function-apps"
+        ],
+        "gcp": [
+          "gcp:cloud-functions"
+        ],
+        "onprem": []
+      }
+    },
+    {
+      "id": "vm-group",
+      "name": "VMs that scale",
+      "layer": "Compute",
+      "components": {
+        "generic": [
+          "infragram:virtual-machine"
+        ],
+        "aws": [
+          "aws:ec2-auto-scaling"
+        ],
+        "azure": [
+          "azure:vm-scale-sets"
+        ],
+        "gcp": [
+          "gcp:compute-engine"
+        ],
+        "onprem": [
+          "onprem:proxmox-pve"
+        ]
+      }
+    },
+    {
+      "id": "relational-db",
+      "name": "Relational database",
+      "layer": "Data",
+      "components": {
+        "generic": [
+          "infragram:generic-database"
+        ],
+        "aws": [
+          "aws:aurora",
+          "aws:rds"
+        ],
+        "azure": [
+          "azure:azure-database-postgresql-server",
+          "azure:sql-database"
+        ],
+        "gcp": [
+          "gcp:cloud-sql",
+          "gcp:alloydb"
+        ],
+        "onprem": [
+          "onprem:database-postgresql"
+        ]
+      }
+    },
+    {
+      "id": "cache",
+      "name": "Cache",
+      "layer": "Data",
+      "components": {
+        "generic": [
+          "infragram:generic-cache"
+        ],
+        "aws": [
+          "aws:elasticache",
+          "aws:memorydb"
+        ],
+        "azure": [
+          "azure:azure-managed-redis",
+          "azure:cache-redis"
+        ],
+        "gcp": [
+          "gcp:memorystore"
+        ],
+        "onprem": [
+          "onprem:inmemory-redis"
+        ]
+      }
+    },
+    {
+      "id": "object-storage",
+      "name": "Object storage",
+      "layer": "Data",
+      "components": {
+        "generic": [
+          "infragram:object-storage"
+        ],
+        "aws": [
+          "aws:simple-storage-service"
+        ],
+        "azure": [
+          "azure:storage-accounts"
+        ],
+        "gcp": [
+          "gcp:cloud-storage"
+        ],
+        "onprem": [
+          "onprem:storage-ceph"
+        ]
+      }
+    },
+    {
+      "id": "queue",
+      "name": "Queue",
+      "layer": "Async",
+      "components": {
+        "generic": [
+          "infragram:message-queue"
+        ],
+        "aws": [
+          "aws:simple-queue-service"
+        ],
+        "azure": [
+          "azure:azure-service-bus"
+        ],
+        "gcp": [
+          "gcp:cloud-tasks",
+          "gcp:pubsub"
+        ],
+        "onprem": [
+          "onprem:queue-rabbitmq"
+        ]
+      }
+    },
+    {
+      "id": "pubsub",
+      "name": "Publish/subscribe",
+      "layer": "Async",
+      "components": {
+        "generic": [
+          "infragram:pubsub-topic"
+        ],
+        "aws": [
+          "aws:simple-notification-service",
+          "aws:eventbridge"
+        ],
+        "azure": [
+          "azure:event-grid-topics"
+        ],
+        "gcp": [
+          "gcp:pubsub"
+        ],
+        "onprem": [
+          "onprem:queue-nats",
+          "onprem:queue-kafka"
+        ]
+      }
+    },
+    {
+      "id": "stream",
+      "name": "Event stream",
+      "layer": "Async",
+      "components": {
+        "generic": [
+          "infragram:log-stream"
+        ],
+        "aws": [
+          "aws:kinesis-data-streams",
+          "aws:managed-streaming-for-apache-kafka"
+        ],
+        "azure": [
+          "azure:event-hubs"
+        ],
+        "gcp": [
+          "gcp:pubsub",
+          "gcp:dataflow"
+        ],
+        "onprem": [
+          "onprem:queue-kafka"
+        ]
+      }
+    },
+    {
+      "id": "secrets",
+      "name": "Secrets store",
+      "layer": "Security",
+      "components": {
+        "generic": [
+          "infragram:secret-key"
+        ],
+        "aws": [
+          "aws:secrets-manager"
+        ],
+        "azure": [
+          "azure:key-vaults"
+        ],
+        "gcp": [
+          "gcp:secret-manager"
+        ],
+        "onprem": [
+          "onprem:security-vault"
+        ]
+      }
+    },
+    {
+      "id": "keys",
+      "name": "Key management",
+      "layer": "Security",
+      "components": {
+        "generic": [
+          "infragram:hsm"
+        ],
+        "aws": [
+          "aws:key-management-service"
+        ],
+        "azure": [
+          "azure:key-vaults"
+        ],
+        "gcp": [
+          "gcp:key-management-service"
+        ],
+        "onprem": [
+          "onprem:security-vault"
+        ]
+      }
+    },
+    {
+      "id": "identity",
+      "name": "Identity provider",
+      "layer": "Security",
+      "components": {
+        "generic": [
+          "infragram:identity-provider"
+        ],
+        "aws": [
+          "aws:iam-identity-center",
+          "aws:cognito"
+        ],
+        "azure": [
+          "azure:entra-id"
+        ],
+        "gcp": [
+          "gcp:identity-platform"
+        ],
+        "onprem": [
+          "infragram:brand-keycloak"
+        ]
+      }
+    },
+    {
+      "id": "monitoring",
+      "name": "Metrics and alerts",
+      "layer": "Observability",
+      "components": {
+        "generic": [
+          "infragram:monitoring"
+        ],
+        "aws": [
+          "aws:cloudwatch"
+        ],
+        "azure": [
+          "azure:monitor-monitor",
+          "azure:application-insights"
+        ],
+        "gcp": [
+          "gcp:cloud-monitoring"
+        ],
+        "onprem": [
+          "onprem:monitoring-prometheus",
+          "onprem:monitoring-grafana"
+        ]
+      }
+    },
+    {
+      "id": "tracing",
+      "name": "Tracing",
+      "layer": "Observability",
+      "components": {
+        "generic": [
+          "infragram:monitoring"
+        ],
+        "aws": [
+          "aws:distro-for-opentelemetry"
+        ],
+        "azure": [
+          "azure:application-insights"
+        ],
+        "gcp": [
+          "gcp:trace"
+        ],
+        "onprem": [
+          "onprem:tracing-tempo",
+          "onprem:tracing-jaeger"
+        ]
+      }
+    },
+    {
+      "id": "backup",
+      "name": "Backup",
+      "layer": "Backup and DR",
+      "components": {
+        "generic": [
+          "infragram:backup-recovery"
+        ],
+        "aws": [
+          "aws:backup"
+        ],
+        "azure": [
+          "azure:recovery-services-vaults",
+          "azure:backup-vault"
+        ],
+        "gcp": [],
+        "onprem": [
+          "infragram:brand-veeam"
+        ]
+      }
+    },
+    {
+      "id": "disaster-recovery",
+      "name": "Disaster recovery",
+      "layer": "Backup and DR",
+      "components": {
+        "generic": [
+          "infragram:backup-recovery"
+        ],
+        "aws": [
+          "aws:elastic-disaster-recovery"
+        ],
+        "azure": [
+          "azure:recovery-services-vaults"
+        ],
+        "gcp": [],
+        "onprem": [
+          "infragram:brand-veeam"
+        ]
+      }
+    },
+    {
+      "id": "chaos",
+      "name": "Chaos testing",
+      "layer": "Delivery",
+      "components": {
+        "generic": [],
+        "aws": [
+          "aws:fault-injection-service"
+        ],
+        "azure": [
+          "azure:azure-chaos-studio"
+        ],
+        "gcp": [],
+        "onprem": []
+      }
+    },
+    {
+      "id": "nat",
+      "name": "NAT",
+      "layer": "Network",
+      "components": {
+        "generic": [],
+        "aws": [
+          "aws:vpc-nat-gateway"
+        ],
+        "azure": [
+          "azure:nat"
+        ],
+        "gcp": [
+          "gcp:cloud-nat"
+        ],
+        "onprem": [
+          "onprem:iso-nat-gateway"
+        ]
+      }
+    }
+  ]
+}

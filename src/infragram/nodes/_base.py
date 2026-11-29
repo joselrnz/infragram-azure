@@ -13,11 +13,23 @@ import weakref
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 
+from pydantic import PrivateAttr
+
 from ..models.topology import ComponentRef, TopologyElement
 from ..utils.text import slugify
 from . import _scope
 
-__all__ = ["ROOT_ID", "Element", "Frame", "Group", "release", "reset_counters", "reset_ids"]
+__all__ = [
+    "ROOT_ID",
+    "Band",
+    "Element",
+    "Frame",
+    "Group",
+    "Quadrants",
+    "release",
+    "reset_counters",
+    "reset_ids",
+]
 
 #: The id of the undrawn root a composed document is wrapped in. Reserved:
 #: an auto-id never mints it, and compose refuses a user element that took it.
@@ -331,9 +343,11 @@ class Element(TopologyElement):
         return self
 
     def shape(self, name: str) -> Element:
-        """Draw the box as an ``ellipse`` (a person, a customer), a
-        ``hexagon`` (a managed control plane), a ``note`` (a folded corner,
-        for a contract or a caveat) or the ``rect`` it is."""
+        """Draw the box as an ``ellipse`` (a customer), a ``stadium`` (a
+        person or a role in a context view), an ``external`` system (one
+        outside the system drawn, double-bordered), a ``hexagon`` (a managed
+        control plane), a ``note`` (a folded corner, for a contract or a
+        caveat) or the ``rect`` it is."""
         from ..builders.panels import BOXED, SHAPES
 
         if name not in SHAPES:
@@ -358,6 +372,148 @@ class Element(TopologyElement):
             self.attributes.pop("state", None)
         else:
             self.attributes["state"] = name
+        return self
+
+    # -- a review's marks: what a system-design review found ----------------
+    def status(self, word: str) -> Element:
+        """Mark what a review found: ``present``, ``partial``, ``risk``,
+        ``spof`` (a single point of failure), ``missing``, ``unknown`` or
+        ``n/a``. The word is drawn in plain text in the card's top-right
+        corner, in its own ink, and the legend lists the marks used."""
+        from ..builders.metrics import STATUSES
+
+        word = word.strip().casefold()
+        if word not in STATUSES:
+            raise ValueError(f"{self.name!r}: status is one of {', '.join(STATUSES)}, not {word!r}")
+        self.attributes["status"] = word
+        return self
+
+    def quadrant(self, name: str) -> Element:
+        """Tag the card with its system-design quadrant: ``Infra HLD``,
+        ``Infra LLD``, ``App HLD`` or ``App LLD``. Drawn in quiet text in the
+        card's top-right corner, and kept as the tag ``quadrant``, so
+        ``--view tag:quadrant=App HLD`` draws one quadrant on its own."""
+        from ..builders.metrics import QUADRANTS
+
+        wanted = {q.casefold().replace(" ", ""): q for q in QUADRANTS}
+        found = wanted.get(name.casefold().replace(" ", "").replace("-", ""))
+        if found is None:
+            raise ValueError(
+                f"{self.name!r}: quadrant is one of {', '.join(QUADRANTS)}, not {name!r}"
+            )
+        self.attributes["quadrant"] = found
+        tags = dict(self.attributes.get("tags") or {})
+        tags["quadrant"] = found
+        self.attributes["tags"] = tags
+        return self
+
+    def replicas(self, count: int) -> Element:
+        """Say how many copies run: drawn as ``×3`` beside the quadrant tag,
+        and kept for the Mermaid export. One draws nothing."""
+        if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+            raise ValueError(f"{self.name!r}: replicas is a whole number from 1, not {count!r}")
+        self.attributes["replicas"] = count
+        return self
+
+    def deployment(
+        self,
+        *,
+        replicas: int | None = None,
+        zones: int | None = None,
+        scale_on: str = "",
+        minimum: int | None = None,
+        maximum: int | None = None,
+    ) -> Element:
+        """Say how a deployable runs, the deployment view's facts in a fixed
+        order: copies, zones, the signal it scales on and its bounds.
+
+            api.deployment(replicas=3, zones=2, scale_on="requests per target", minimum=3, maximum=10)
+
+        draws ``3 replicas · 2 zones · scales on requests per target, 3 to
+        10`` as the card's detail (a line under one it already has); the
+        numbers ride in ``deployment``, where the single-point-of-failure
+        check reads the copies too."""
+        facts: dict[str, int | str] = {}
+        for key, value in (
+            ("replicas", replicas),
+            ("zones", zones),
+            ("min", minimum),
+            ("max", maximum),
+        ):
+            if value is None:
+                continue
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or value < (0 if key == "min" else 1)
+            ):
+                raise ValueError(
+                    f"{self.name!r}: deployment {key} is a whole number, not {value!r}"
+                )
+            facts[key] = value
+        if minimum is not None and maximum is not None and minimum > maximum:
+            raise ValueError(
+                f"{self.name!r}: deployment minimum {minimum} is above maximum {maximum}"
+            )
+        if scale_on.strip():
+            facts["scale_on"] = scale_on.strip()
+        if not facts:
+            raise ValueError(f"{self.name!r}: deployment needs at least one fact, like replicas=3")
+        self.attributes["deployment"] = facts
+        parts = []
+        if replicas:
+            parts.append(f"{replicas} replica{'s' * (replicas != 1)}")
+        if zones:
+            parts.append(f"{zones} zone{'s' * (zones != 1)}")
+        if scale_on.strip():
+            bounds = (
+                f", {minimum} to {maximum}"
+                if minimum is not None and maximum is not None
+                else f", min {minimum}"
+                if minimum is not None
+                else f", max {maximum}"
+                if maximum is not None
+                else ""
+            )
+            parts.append(f"scales on {scale_on.strip()}{bounds}")
+        elif minimum is not None or maximum is not None:
+            parts.append(
+                " ".join(
+                    part
+                    for part in (
+                        f"min {minimum}" if minimum is not None else "",
+                        f"max {maximum}" if maximum is not None else "",
+                    )
+                    if part
+                )
+            )
+        line = " \u00b7 ".join(parts)
+        detail = str(self.attributes.get("detail") or "")
+        self.attributes["detail"] = (
+            f"{detail}\n{line}" if detail and line not in detail else line or detail
+        )
+        return self
+
+    def evidence(self, *where: str) -> Element:
+        """Say what proves this card is there: the files and lines a review
+        read (``"billing/client.ts:41"``, ``"infra/rds.tf:12"``). The card
+        carries a footnote number, ``[1]``, beside its marks, and the legend
+        lists each number with its card and files: a picture of a real
+        system says where every box came from."""
+        refs = list(dict.fromkeys(str(item).strip() for item in where if str(item).strip()))
+        if not refs:
+            raise ValueError(f"{self.name!r}: evidence needs a file, like 'infra/rds.tf:12'")
+        current = self.attributes.get("evidence")
+        known = list(current) if isinstance(current, list) else []
+        self.attributes["evidence"] = known + [ref for ref in refs if ref not in known]
+        return self
+
+    def gap(self) -> Element:
+        """Draw this as a gap: a tier the flows need that nobody built yet,
+        its border dashed and unfilled. Marks it ``missing`` too, unless a
+        status is already set."""
+        self.attributes["gap"] = True
+        self.attributes.setdefault("status", "missing")
         return self
 
     def section(
@@ -488,6 +644,111 @@ class Group(TopologyElement, _Scoped):
         )
         _register(self)
         _scope.adopt(self)
+
+
+def _quadrant(owner: str, name: str) -> str:
+    """A system-design quadrant by any spelling (``app hld``, ``Infra-LLD``)."""
+    from ..builders.metrics import QUADRANTS
+
+    wanted = {q.casefold().replace(" ", ""): q for q in QUADRANTS}
+    found = wanted.get(name.casefold().replace(" ", "").replace("-", ""))
+    if found is None:
+        raise ValueError(f"{owner!r}: quadrant is one of {', '.join(QUADRANTS)}, not {name!r}")
+    return found
+
+
+class Band(Group):
+    """One layer of the stack, a horizontal band in a layered overview.
+
+    The system-design plugin's overview draws the stack top to bottom --
+    Clients, Edge, Ingress, Services, Async, Data -- each band tagged with
+    its quadrant and holding what runs there side by side::
+
+        with Diagram("Shop overview", direction="down"):
+            with Band("Edge", "Infra HLD"):
+                cloudfront = ...
+            with Band("Services", "App HLD"):
+                ...
+
+    The caption says both (``Edge · Infra HLD``); the quadrant is kept as the
+    tag ``quadrant`` too, so ``--view "tag:quadrant=Infra HLD"`` finds it. Two
+    bands side by side (Async beside Data) sit in a plain
+    ``Group("Async and data", "group").row()``.
+    """
+
+    def __init__(
+        self, name: str, quadrant: str | None = None, *, id: str | None = None, **attributes: Any
+    ) -> None:
+        tag = _quadrant(name, quadrant) if quadrant else ""
+        caption = f"{name} \u00b7 {tag}" if tag else name
+        super().__init__(caption, "group", id=id or _auto_id(name), flow="row", **attributes)
+        if tag:
+            self.attributes["quadrant"] = tag
+            self.attributes["tags"] = {"quadrant": tag}
+        self.keep_order()
+
+
+#: Each quadrant's caption: its name and the question it answers.
+_QUESTIONS = {
+    "Infra HLD": "what the environment looks like",
+    "Infra LLD": "how each part is defined",
+    "App HLD": "how the software is split",
+    "App LLD": "how each module is built",
+}
+
+
+class Quadrants(Group):
+    """The system-design 2x2 as a frame: Infrastructure above Application,
+    high-level design beside low-level design, each quadrant a frame to
+    fill::
+
+        with Quadrants() as q:
+            with q.infra_hld:
+                aws.Region("eu-west-1")
+            with q.app_lld:
+                Box("PlaceOrder use case")
+
+    The rows are captioned with the domain (Infrastructure, Application) and
+    each quadrant with its name and the question it answers, so the picture
+    teaches the framework it sorts by.
+    """
+
+    _frames: dict[str, Group] = PrivateAttr(default_factory=dict)
+
+    def __init__(self, name: str = "System design", *, id: str | None = None) -> None:
+        super().__init__(name, "group", id=id or _auto_id(name), flow="column")
+        self.keep_order()
+        made: dict[str, Group] = {}
+        with self:
+            for domain, pair in (
+                ("Infrastructure", ("Infra HLD", "Infra LLD")),
+                ("Application", ("App HLD", "App LLD")),
+            ):
+                with Group(domain, "group", flow="row").keep_order():
+                    for quadrant in pair:
+                        frame = Group(
+                            f"{quadrant} \u00b7 {_QUESTIONS[quadrant]}", "group", flow="row"
+                        )
+                        frame.attributes["quadrant"] = quadrant
+                        frame.attributes["tags"] = {"quadrant": quadrant}
+                        made[quadrant] = frame
+        self._frames = made
+
+    @property
+    def infra_hld(self) -> Group:
+        return self._frames["Infra HLD"]
+
+    @property
+    def infra_lld(self) -> Group:
+        return self._frames["Infra LLD"]
+
+    @property
+    def app_hld(self) -> Group:
+        return self._frames["App HLD"]
+
+    @property
+    def app_lld(self) -> Group:
+        return self._frames["App LLD"]
 
 
 class Box(Element):

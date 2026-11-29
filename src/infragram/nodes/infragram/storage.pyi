@@ -11,6 +11,20 @@ __all__: list[str]
 
 class _Storage(_Infragram): ...
 
+class BackupJob(_Storage):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
 class BackupRecovery(_Storage):
     def __init__(
         self,

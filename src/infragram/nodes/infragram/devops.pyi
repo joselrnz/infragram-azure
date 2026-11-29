@@ -11,6 +11,20 @@ __all__: list[str]
 
 class _DevOps(_Infragram): ...
 
+class AlertManager(_DevOps):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
 class ApprovalGate(_DevOps):
     def __init__(
         self,
@@ -361,6 +375,20 @@ class CIRunner(_DevOps):
         **attributes: Any,
     ) -> None: ...
 
+class FeatureFlags(_DevOps):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
 class GitBranch(_DevOps):
     def __init__(
         self,
@@ -390,6 +418,20 @@ class ITSM(_DevOps):
     ) -> None: ...
 
 class LanguagePython(_DevOps):
+    def __init__(
+        self,
+        name: str,
+        detail: str | None = ...,
+        *,
+        role: str | None = ...,
+        id: str | None = ...,
+        icon: str | None = ...,
+        accent: str | None = ...,
+        brand: str | None = ...,
+        **attributes: Any,
+    ) -> None: ...
+
+class Scheduler(_DevOps):
     def __init__(
         self,
         name: str,

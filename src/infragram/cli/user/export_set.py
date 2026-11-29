@@ -59,6 +59,8 @@ ARTIFACTS = (
     "html",
     "svg",
     "png",
+    "drawio",
+    "mermaid",
     "svg_icons",
     "png_icons",
     "terraform",

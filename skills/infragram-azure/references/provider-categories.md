@@ -84,3 +84,25 @@ fails the unit tests.
 - Empty conditional categories stay hidden by default.
 - Category glyphs are provider-neutral interface artwork. Provider service
   icons remain unmodified and retain their provenance metadata.
+
+## The same building block on another platform
+
+A category groups what a provider offers; it does not say which component is
+the same thing elsewhere. That answer lives in
+[`../assets/catalog/equivalents.json`](../assets/catalog/equivalents.json): one
+row per building block a system design names (CDN, WAF, DDoS protection, DNS,
+API gateway, load balancer, Kubernetes, managed containers, functions, VMs
+that scale, relational database, cache, object storage, queue, pub/sub,
+event stream, secrets, key management, identity, metrics, tracing, backup,
+disaster recovery, chaos testing, NAT), its layer, and per column (the shared
+library's neutral part, AWS, Azure, Google Cloud, on premises) the catalog
+components that draw it, the usual one first. An empty column has no catalog
+component yet; the table never names one the catalog cannot draw.
+
+```bash
+infragram-azure find --same-as SimpleQueueService    # or aws:simple-queue-service, or queue
+```
+
+prints the row as import lines; `--json` gives it to a script. In code,
+`infragram.catalog.equivalents.equivalents("aws:lambda", "azure")` returns the
+Azure components for the same block.

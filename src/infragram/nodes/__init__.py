@@ -25,6 +25,6 @@ shape they build, to whatever depth::
 
 from __future__ import annotations
 
-from ._base import Box, Element, Frame, Group, reset_ids
+from ._base import Band, Box, Element, Frame, Group, Quadrants, reset_ids
 
-__all__ = ["Box", "Element", "Frame", "Group", "reset_ids"]
+__all__ = ["Band", "Box", "Element", "Frame", "Group", "Quadrants", "reset_ids"]

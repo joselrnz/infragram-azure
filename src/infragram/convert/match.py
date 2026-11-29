@@ -517,6 +517,9 @@ def _singular(key: str) -> str:
 def _index() -> dict[str, list[tuple[str, str, bool]]]:
     """Every name, id and alias, spoken as words -> (library, service id, strong)."""
     out: dict[str, list[tuple[str, str, bool]]] = {}
+    # a shared part's id that is not its name, and every cloud product's name
+    handles: list[tuple[str, tuple[str, str]]] = []
+    products: set[str] = set()
     for component in load_composite_catalog().components:
         if component.component_kind != "node" or component.service_id not in _drawable(
             component.provider
@@ -526,6 +529,11 @@ def _index() -> dict[str, list[tuple[str, str, bool]]]:
             continue  # the 3D set is asked for by name, never guessed
         entry = (component.provider, component.service_id)
         strong = {words(component.name), words(component.service_id)}
+        if component.provider in _NEUTRAL:
+            if words(component.service_id) != words(component.name):
+                handles.append((words(component.service_id), entry))
+        else:
+            products |= {words(component.name), _singular(words(component.name))}
         # "Azure Cosmos DB" is also "Cosmos DB", "Amazon RDS" also "RDS"
         strong |= {
             key.split(" ", 1)[1]
@@ -546,6 +554,12 @@ def _index() -> dict[str, list[tuple[str, str, bool]]]:
                 out.setdefault(key, []).append(
                     (*entry, len(key) >= 4 and key.replace(" ", "") in spelled)
                 )
+    # a shared part's id is a handle, not its name: where a cloud product is
+    # called that ("app-service", the part named "Service", and Azure's App
+    # Service), the id counts as an alias, so it never outranks the product
+    for key, entry in handles:
+        if key in products and key in out:
+            out[key] = [(*c[:2], False) if c[:2] == entry else c for c in out[key]]
     return out
 
 

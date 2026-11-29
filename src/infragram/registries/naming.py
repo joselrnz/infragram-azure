@@ -187,6 +187,8 @@ UPPER_WORDS = frozenset(
         "ble",
         "lpwan",
         "qr",
+        # application architecture
+        "bff",
     }
 )
 

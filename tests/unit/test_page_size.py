@@ -67,8 +67,13 @@ def test_all_libraries_embeds_the_3d_builder_and_renderer_offline() -> None:
     # their text) took this page just past 4.65 MB, and the download menu's
     # Theme, Display and Size rows with their presets to 4.67 MB. Wires drawn
     # to read zoomed in (2026-11-28: gapPlan, easeJogs, the reworked
-    # spreadWires and keptBox, and their metrics) took it to 4.704 MB.
-    assert len(html.encode("utf-8")) < 4_710_000
+    # spreadWires and keptBox, and their metrics) took it to 4.704 MB. A
+    # system-design review's marks on the cards (status, quadrant, gap card,
+    # person and external shapes) and their legend took it to 4.714 MB.
+    # The rest of the system-design work (replica counts, deployment lines,
+    # evidence footnotes, layer bands and the 2x2 in the runtime, and 34 more
+    # shared primitives in the sidebar) took it to 4.724 MB.
+    assert len(html.encode("utf-8")) < 4_730_000
 
 
 def test_exported_pages_stay_small() -> None:
@@ -96,10 +101,14 @@ def test_exported_pages_stay_small() -> None:
     easeJogs, bordersCrossed, the reworked spreadWires and keptBox), the
     metrics that explain them, and a paper tab painted the ground of its
     tinted frame add about 17 KB, taking azure-api past 2.788 MB and
-    azure-web-app-front-door past 2.975 MB."""
+    azure-web-app-front-door past 2.975 MB. The system-design work (review
+    marks, replica counts, deployment lines, evidence footnotes, layer
+    bands and the 2x2 in the runtime, 34 more shared primitives in the
+    sidebar) adds about 21 KB, taking azure-api past 2.808 MB and
+    azure-web-app-front-door past 2.996 MB."""
     sizes = {
         name: len(render_project_html(_template(name)).encode("utf-8"))
         for name in ("azure-api", "azure-web-app-front-door")
     }
-    assert sizes["azure-api"] < 2_800_000, sizes
-    assert sizes["azure-web-app-front-door"] < 3_000_000, sizes
+    assert sizes["azure-api"] < 2_815_000, sizes
+    assert sizes["azure-web-app-front-door"] < 3_005_000, sizes

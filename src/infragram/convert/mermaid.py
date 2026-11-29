@@ -761,6 +761,11 @@ def read_mermaid(text: str, *, name: str, origin: str | None = None) -> Sketch:
         _architecture(statements, sketch)
     elif kind in {"C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment"}:
         _c4(statements, sketch)
+    elif kind.startswith("sequenceDiagram"):
+        raise MermaidError(
+            f"{name}: a Mermaid sequenceDiagram is a sequence, not an architecture; "
+            "`infragram-azure sequence` draws it"
+        )
     elif kind.startswith(_OTHER_KINDS):
         raise MermaidError(
             f"{name}: a Mermaid {kind} draws no architecture; flowchart, graph, "

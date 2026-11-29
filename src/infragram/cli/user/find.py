@@ -60,6 +60,14 @@ def _parser() -> argparse.ArgumentParser:
         "whole library)",
     )
     parser.add_argument(
+        "--same-as",
+        default=None,
+        metavar="CLASS_OR_ID",
+        help="what draws the same building block on every platform (shared, AWS, Azure, "
+        "Google Cloud, on premises), from the equivalence table: a class name "
+        "(SimpleQueueService), a component id (aws:simple-queue-service) or a block (queue)",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="print the matches as JSON: module, class, title, library, import line",
@@ -144,6 +152,53 @@ def _whole_library(library: str, limit: int | None, as_json: bool) -> int:
     return 0
 
 
+def _same_as(wanted: str, as_json: bool) -> int:
+    """A building block's row: the classes that draw it on each platform."""
+    from ...catalog.equivalents import COLUMNS, block_of
+    from ...catalog.find import node_classes
+
+    by_id: dict[str, Found] = {}
+    by_name: dict[str, Found] = {}
+    libraries = {"infragram"}
+    for hit in node_classes():
+        libraries.add(hit.library)
+        if hit.icon and not hit.frame:
+            by_id.setdefault(f"{hit.library}:{hit.icon}", hit)
+            by_name.setdefault(hit.name.casefold(), hit)
+    named = by_name.get(wanted.casefold())
+    block = block_of(f"{named.library}:{named.icon}" if named else wanted)
+    if block is None:
+        print(
+            f"{wanted!r} is in no building block of the equivalence table "
+            "(assets/catalog/equivalents.json)",
+            file=sys.stderr,
+        )
+        return 1
+    rows = {
+        column: [by_id[cid] for cid in block.components[column] if cid in by_id]
+        for column in COLUMNS
+        # an AWS or Google id still finds its block; this copy lists only what it draws
+        if ("infragram" if column == "generic" else column) in libraries
+    }
+    if as_json:
+        out = {
+            "block": block.id,
+            "name": block.name,
+            "layer": block.layer,
+            "columns": {column: [_row(hit) for hit in hits] for column, hits in rows.items()},
+        }
+        print(json.dumps(out, indent=1))
+        return 0
+    print(f"# {block.name} ({block.layer})")
+    for column, hits in rows.items():
+        print(f"\n## {column}")
+        if not hits:
+            print("(no catalog component yet)")
+        for hit in hits:
+            print(f"{hit.import_line}  # {hit.title}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     from ...catalog.find import find, find_patterns
 
@@ -151,6 +206,8 @@ def main(argv: list[str] | None = None) -> int:
     options = parser.parse_args(sys.argv[1:] if argv is None else argv)
     if options.libraries:
         return _libraries(options.json)
+    if options.same_as:
+        return _same_as(options.same_as, options.json)
     if not options.query:
         if options.library:
             return _whole_library(options.library, options.limit, options.json)
