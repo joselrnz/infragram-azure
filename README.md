@@ -177,8 +177,8 @@ server's work folder, and every answer names files by their absolute path;
 absolute paths work too. The work folder is `--workdir PATH` on the server's
 command line, else the `INFRAGRAM_WORKDIR` environment variable, else the
 folder the client started the server in, which for an editor is the project
-it opened. The server records what it writes in
-`<work folder>/.infragram/written.json`, so sending a fixed diagram again
+it opened. The server records what it writes in your cache folder (one
+record per work folder, never inside it), so sending a fixed diagram again
 replaces its own file without `force`; a file someone else wrote, or one
 edited since, is replaced only with `force`.
 

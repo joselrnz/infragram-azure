@@ -8,8 +8,11 @@ neither is given. A relative path is read against it; an absolute path is
 taken as it is; every answer names files by their absolute paths, so the
 user can find them whatever the client shows.
 
-The server also remembers what it wrote: ``<workdir>/.infragram/written.json``
-maps each path to the SHA-256 of what was written there. A file still exactly
+The server also remembers what it wrote: a record in the user's cache
+(``INFRAGRAM_CACHE``, see iso3d/cache.py), one per work folder, maps each path
+to the SHA-256 of what was written there. It is kept out of the work folder,
+as exports/written.py keeps its own, so a project the server works in gains
+no folder of the server's that could be committed with it. A file still exactly
 as the server left it is the server's to replace, so fixing a diagram that
 failed is sending it again, never ``force``. A file someone else wrote, or one
 of the server's that was edited since, still needs ``force``.
@@ -23,8 +26,21 @@ import threading
 from collections.abc import Iterable
 from pathlib import Path
 
-#: Where the record of written files lives, inside the work folder.
-LEDGER = Path(".infragram") / "written.json"
+
+def ledger(root: Path) -> Path:
+    """Where the record of what the server wrote in work folder *root* lives:
+    the user's cache, one file per folder, named by the folder's path."""
+    import hashlib
+
+    from ..iso3d.cache import cache_root
+
+    key = os.path.normcase(str(root.resolve()))
+    return (
+        cache_root()
+        / "mcp-written"
+        / f"{hashlib.sha256(key.encode('utf-8')).hexdigest()[:32]}.json"
+    )
+
 
 _chosen: Path | None = None
 _lock = threading.Lock()
@@ -72,7 +88,7 @@ def _key(path: Path, root: Path) -> str:
 
 def _load(root: Path) -> dict[str, str]:
     try:
-        data = json.loads((root / LEDGER).read_text(encoding="utf-8"))
+        data = json.loads(ledger(root).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     files = data.get("files") if isinstance(data, dict) else None
@@ -118,8 +134,8 @@ def remember(paths: Iterable[Path]) -> None:
             for key, value in sorted(files.items())
             if (Path(key) if Path(key).is_absolute() else root / key).exists()
         }
-        record = root / LEDGER
         try:
+            record = ledger(root)
             record.parent.mkdir(parents=True, exist_ok=True)
             staging = record.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
             staging.write_text(

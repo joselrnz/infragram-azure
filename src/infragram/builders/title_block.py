@@ -148,8 +148,10 @@ def lay_out(
     spec = metrics.title_block()
     title, description = _words(title), _words(description)
     # A diagram written without a description repeats its title there
-    # (author/diagram.py); the picture says it once.
-    if description.casefold() == title.casefold():
+    # (author/diagram.py); the picture says it once. lower(), as the
+    # runtime's toLowerCase: casefold() also matches ß with ss, and the two
+    # pictures would differ.
+    if description.lower() == title.lower():
         description = ""
     if not title and not description:
         return None

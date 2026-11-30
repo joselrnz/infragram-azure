@@ -308,7 +308,9 @@ def _arguments(tool: Tool, args: dict[str, Any]) -> dict[str, Any]:
     for key in list(args):
         if key not in tool.properties and (key in group or (group and key in RETIRED)):
             value = args.pop(key)
-            if key in group and key not in rare:
+            if key in group and key in rare:
+                raise ArgumentError(f"{key} is given twice, on its own and in export; give it once")
+            if key in group:
                 rare[key] = value
                 flat.add(key)
     unknown = sorted(set(args) - set(tool.properties))

@@ -36,7 +36,12 @@ SIZES: tuple[str, ...] = ("fit", *(name for name in SIZE_PRESETS if name != "fit
 _OPEN_SVG = re.compile(r"<svg\b([^>]*)>", re.IGNORECASE)
 _VIEWBOX = re.compile(r'\bviewBox\s*=\s*"([^"]+)"')
 _GROUND = re.compile(r"<rect\b[^>]*\bdata-export-background=\"\"[^>]*/>")
-_FONT_SIZE = re.compile(r'font-size(?:\s*=\s*"|\s*:\s*)([\d.]+)')
+#: A font size in pixels (or unitless, which SVG reads as pixels); one in
+#: em, rem or a percentage is relative and not counted.
+_FONT_SIZE = re.compile(r'font-size(?:\s*=\s*"|\s*:\s*)([\d.]+)(?:px)?(?![\w%.])')
+#: An icon's artwork and the picture's style sheet: text in them is not the
+#: picture's own (an icon may carry a 3 px word of its own artwork).
+_NOT_TEXT = re.compile(r"<(symbol|style)\b.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
 
 #: Text shorter than this, in pixels at the preset's own size, is too small
 #: to read on a slide or a page: the export says so (exports/project.py).
@@ -122,8 +127,11 @@ def frame_svg(svg: str, size: str, *, inset: float = 0) -> str:
 
 
 def smallest_text(svg: str) -> float | None:
-    """The smallest font size ``svg`` sets, in its own units; None without text."""
-    sizes = [float(value) for value in _FONT_SIZE.findall(svg) if float(value) > 0]
+    """The smallest font size the picture's own text is set in, in its own
+    units; None without text. Icon artwork (``<symbol>``) and the style sheet
+    are left out, and so is a size in relative units."""
+    drawn = _NOT_TEXT.sub("", svg)
+    sizes = [float(value) for value in _FONT_SIZE.findall(drawn) if float(value) > 0]
     return min(sizes) if sizes else None
 
 

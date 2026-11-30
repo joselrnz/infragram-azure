@@ -392,7 +392,8 @@ def _write_source(args: dict[str, Any]) -> str:
     replaced = ""
     if resolved.is_file():
         if resolved.read_text(encoding="utf-8", errors="replace") == text:
-            remember([resolved])
+            # nothing written: a file someone else wrote stays theirs, so
+            # sending its text never makes it the server's to replace
             return f"{resolved} unchanged"
         if untouched(resolved):
             replaced = ", replacing what this server wrote there"

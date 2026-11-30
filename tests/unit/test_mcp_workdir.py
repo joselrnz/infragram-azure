@@ -8,7 +8,7 @@ Held here:
   a server in a folder the user never picks, so the start folder alone put
   diagrams somewhere unknown;
 - replacing files: what the server wrote and nobody touched since
-  (``<workdir>/.infragram/written.json``) is its to replace, so a fixed
+  (recorded in the user's cache, never in the work folder) is its to replace, so a fixed
   diagram is sent again without ``force``; a file someone else wrote or edited
   still needs ``force``;
 - the server's name and command are ``infragram-azure``, so it does not
@@ -39,7 +39,7 @@ import pytest
 
 from infragram.mcp import TOOLS, handle
 from infragram.mcp.run import _read
-from infragram.mcp.workdir import LEDGER, set_workdir, untouched, workdir
+from infragram.mcp.workdir import ledger, set_workdir, untouched, workdir
 from infragram.paths import plugin_root
 
 EXAMPLE = plugin_root() / "examples" / "azure_tenant_to_vm.py"
@@ -174,8 +174,10 @@ def test_a_fixed_diagram_is_sent_again_without_force(tmp_path):
     )
     assert fixed["isError"] is False, fixed["content"][0]["text"]
     assert "replacing what this server wrote there" in fixed["structuredContent"]["notes"][0]
-    ledger = json.loads((tmp_path / LEDGER).read_text(encoding="utf-8"))
-    assert "shop.py" in ledger["files"] and any(key.startswith("dist/") for key in ledger["files"])
+    record = json.loads(ledger(tmp_path).read_text(encoding="utf-8"))
+    assert "shop.py" in record["files"] and any(key.startswith("dist/") for key in record["files"])
+    # the record lives in the cache, never in the user's folder
+    assert not (tmp_path / ".infragram").exists()
     # edited since: the server no longer replaces it on its own
     (tmp_path / "shop.py").write_text("# the user's own edit\n", encoding="utf-8")
     refused = _call("compose_source", {"source": broken, "spec": "shop.py"})
@@ -186,6 +188,21 @@ def test_a_fixed_diagram_is_sent_again_without_force(tmp_path):
         {"source": broken, "spec": "shop.py", "force": True, "formats": "template"},
     )
     assert "replacing the file there (force)" in forced["structuredContent"]["notes"][0]
+
+
+def test_sending_a_users_file_unchanged_does_not_make_it_the_servers(tmp_path):
+    """compose_source with the exact text of a file the user wrote writes
+    nothing, and the file stays theirs: a later change still needs force."""
+    set_workdir(tmp_path)
+    mine = tmp_path / "mine.py"
+    text = "# the user's own" + chr(10)
+    mine.write_text(text, encoding="utf-8", newline=chr(10))
+    same = _call("compose_source", {"source": text, "spec": "mine.py"})
+    assert "unchanged" in same["structuredContent"]["notes"][0]
+    assert not untouched(mine)
+    changed = _call("compose_source", {"source": "# changed" + chr(10), "spec": "mine.py"})
+    assert changed["isError"] is True and "force: true" in changed["content"][0]["text"]
+    assert mine.read_text(encoding="utf-8") == text
 
 
 def test_a_command_that_refuses_any_existing_file_gets_force_for_the_servers_own(tmp_path):
@@ -306,6 +323,10 @@ def test_the_rare_export_options_are_one_group_and_old_names_still_work(tmp_path
         ({"spec": "a.py", "export": {"nope": 1}}, "export takes no nope"),
         ({"spec": "a.py", "export": {"scale": 9}}, "export.scale is a number from 1 through 4"),
         ({"spec": "a.py", "export": "dark"}, "export is an object"),
+        (
+            {"spec": "a.py", "scale": 2, "export": {"scale": 3}},
+            "scale is given twice, on its own and in export",
+        ),
     ):
         answer = _call("compose", arguments)
         assert answer["isError"] and says in answer["content"][0]["text"], arguments
@@ -350,6 +371,27 @@ def http_server():
     for server in servers:
         server.shutdown()
         server.server_close()
+
+
+def test_http_turns_a_chunked_message_away_with_what_to_send(http_server):
+    """A chunked body has no Content-Length: 411 says so, not a parse error."""
+    import http.client
+    from urllib.parse import urlsplit
+
+    url = urlsplit(http_server())
+    connection = http.client.HTTPConnection(url.hostname, url.port, timeout=60)
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}).encode("utf-8")
+    connection.request(
+        "POST",
+        url.path,
+        body=iter([body]),
+        headers={"Content-Type": "application/json", "Transfer-Encoding": "chunked"},
+        encode_chunked=True,
+    )
+    response = connection.getresponse()
+    assert response.status == 411
+    assert "Content-Length" in json.loads(response.read())["error"]
+    connection.close()
 
 
 def test_http_answers_the_protocol_on_localhost(http_server):

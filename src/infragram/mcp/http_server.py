@@ -103,6 +103,18 @@ class _Handler(BaseHTTPRequestHandler):
 
         if self._refused():
             return
+        if "chunked" in self.headers.get("Transfer-Encoding", "").lower():
+            # each message is one JSON body of a known size; a streamed one
+            # would otherwise read as empty and answer a misleading parse error
+            # and close the connection: the chunks still on the way are not
+            # a request of their own
+            self.close_connection = True
+            self._send(
+                411,
+                {"error": "send the message with a Content-Length, not chunked"},
+                {"Connection": "close"},
+            )
+            return
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:

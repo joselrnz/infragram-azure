@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import math
 import re
+import threading
+from collections.abc import Iterator, MutableMapping
 from functools import lru_cache
 from html import escape
 from pathlib import Path
@@ -207,9 +209,50 @@ def state_backing_filter(ground: str) -> str:
     )
 
 
+class _PerThread(MutableMapping):
+    """A dict of one render's state that each thread keeps for itself.
+
+    A render keeps what it worked out (its routes, captions, the frames
+    wires are aimed at, the ground under faint glyphs) in module-level
+    tables keyed by object identity, and clears them when it starts.
+    ``export:set --jobs N`` draws several diagrams at once in threads, and a
+    table every thread shared was cleared by one render while another was
+    still reading it: a faint glyph lost its backing, a frame end its title
+    clearance, and iterating a table another thread changed could fail.
+    Each thread now has its own table under the same name."""
+
+    def __init__(self) -> None:
+        self._local = threading.local()
+
+    @property
+    def _data(self) -> dict:
+        data = getattr(self._local, "data", None)
+        if data is None:
+            data = self._local.data = {}
+        return data
+
+    def __getitem__(self, key):
+        return self._data[key]
+
+    def __setitem__(self, key, value) -> None:
+        self._data[key] = value
+
+    def __delitem__(self, key) -> None:
+        del self._data[key]
+
+    def __iter__(self) -> Iterator:
+        return iter(self._data)
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+    def clear(self) -> None:
+        self._data.clear()
+
+
 #: The ground under each faint bare glyph of the scene being drawn, by node
 #: (``_state_grounds``); filled by ``render_svg`` for the length of a render.
-_STATE_GROUNDS: dict[int, str] = {}
+_STATE_GROUNDS: MutableMapping[int, str] = _PerThread()
 
 
 def _state_grounds(scene: Scene) -> dict[int, str]:
@@ -1351,9 +1394,9 @@ PORT_GAP = float(_ROUTER.get("port_gap", 16))
 
 #: A frame a wire ends on, as the node the router meets, by the frame:
 #: built again when the frame has moved.
-_FRAME_NODES: dict[int, Node] = {}
+_FRAME_NODES: MutableMapping[int, Node] = _PerThread()
 #: And the frame each such node stands for, by the node.
-_FRAME_OF: dict[int, Cluster] = {}
+_FRAME_OF: MutableMapping[int, Cluster] = _PerThread()
 
 
 def _frame_node(cl: Cluster) -> Node:
@@ -1568,7 +1611,7 @@ def _port_plan(scene: Scene, sides: list[tuple[str, str]]) -> list[Ports]:
 #: twice -- once to draw the wire, once to place its caption. On a fifty-node
 #: template that second pass alone costs forty seconds, and it can only ever
 #: return the answer the first pass already found.
-_ROUTE_CACHE: dict[tuple[int, int], Route] = {}
+_ROUTE_CACHE: MutableMapping[tuple[int, int], Route] = _PerThread()
 
 
 def _route_for(link, scene: Scene) -> Route:
@@ -2146,7 +2189,7 @@ def _links(scene: Scene) -> list[str]:
 #: One render's placed captions, keyed by the scene, for the same reason
 #: and lifetime as _ROUTE_CACHE: the canvas grows to hold them before the
 #: picture is written, and the link layer draws them afterwards.
-_CAPTION_CACHE: dict[int, list] = {}
+_CAPTION_CACHE: MutableMapping[int, list] = _PerThread()
 
 
 def _placed_captions(scene: Scene) -> list[tuple[Link, captions.Spot, float, float]]:

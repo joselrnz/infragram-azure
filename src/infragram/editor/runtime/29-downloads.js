@@ -606,7 +606,10 @@
     let markup = exportSvg({margin: preset ? 0 : 32}), textPx = null;
     if (preset) {
       const framed = frameExportSvg(markup, preset);
-      const sizes = [...markup.matchAll(/font-size(?:\s*=\s*"|\s*:\s*)([\d.]+)/g)].map(match => Number(match[1])).filter(size => size > 0);
+      // the picture's own text: not an icon's artwork or the style sheet, and
+      // not a size in em, rem or a percentage (exports/framing.py smallest_text)
+      const drawnText = markup.replace(/<(symbol|style)\b[\s\S]*?<\/\1\s*>/gi, '');
+      const sizes = [...drawnText.matchAll(/font-size(?:\s*=\s*"|\s*:\s*)([\d.]+)(?:px)?(?![\w%.])/g)].map(match => Number(match[1])).filter(size => size > 0);
       markup = framed.markup;
       textPx = sizes.length ? Math.min(...sizes) * framed.scale : null;
     }
